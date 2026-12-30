@@ -87,7 +87,7 @@ what a page can't do on a Mac. How to work in it: [Desktop/AGENTS.md](../../Desk
 - **The window** has no title bar. The traffic lights sit in the sidebar's empty top left; `.desktop-app` in
   `Web/src/styles.css` makes the top rows drag the window. Closing the main window hides it, and the Dock
   icon brings it back; a window of its own closes for good.
-- **A window of its own**, for a chat, a Bot's computer or a Bot's browser, is another page with its own
+- **A window of its own**, for a chat or a tab of its side pane, is another page with its own
   model and connection. Each has at most one: opening it again brings it forward. What pages have to
   agree on goes over a `BroadcastChannel` (`Web/src/model/gateway/otherPages.ts`): which is in front, the
   chat each shows, when you last used one, and who each is to the Bots' computers. So a chat read in one

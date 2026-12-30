@@ -1,7 +1,7 @@
 /**
  * A Bot's card. Who it is, on a wide page a button for a call, Find, its computer, browser and terminal,
  * what it left running, a row for each of its pages (routines, skills, apps, vault, the machine it runs on)
- * and its next routines. In the side panel (`layout: 'panel'`, the Mac) a row opens its page in place with
+ * and its next routines. In the side pane (`layout: 'panel'`, the Mac) a row opens its page in place with
  * a back button, and ⋯ holds the chat's link, window and export, then Rename, picture, Hide and Delete; on
  * a phone (`layout: 'page'`) the Bot is centred at the top, as a contact's info page, with Hide and Delete
  * at the end.

@@ -17,7 +17,7 @@ export function BotCommandsView({ botName, items }: { botName: string; items: re
   const newest = commands.at(-1)?.step
   const newestOutput = newest?.output
   const newestState = newest?.state
-  // Pinned to the newest, as the drawer opens and as commands arrive.
+  // Pinned to the newest, as the tab opens and as commands arrive.
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'end' })
   }, [commands.length, newestOutput, newestState])
@@ -27,13 +27,14 @@ export function BotCommandsView({ botName, items }: { botName: string; items: re
   return (
     <div className="h-full overflow-y-auto p-2.5 font-mono text-[12px] leading-[1.45] select-text" role="log" aria-label={`${botName}’s commands`}>
       <ol className="flex flex-col gap-2.5">
-        {commands.map(({ step, date }) => {
+        {commands.map(({ step, date }, place) => {
           const ending = commandEnding(step)
           return (
-            <li key={step.id} className="flex flex-col gap-[3px]">
+            // By its place: a long chat's history can have one tool call twice.
+            <li key={place} className="flex flex-col gap-[3px]">
               <div className="flex items-baseline gap-2">
                 <span className={cn('size-1.5 shrink-0 translate-y-[-1px] rounded-full', dot(step.state))} aria-hidden="true" />
-                {date !== null && <span className="text-terminal-secondary-ink">{time.format(date)}</span>}
+                {date !== null && <span className="shrink-0 text-terminal-secondary-ink">{time.format(date)}</span>}
                 <span className="break-all whitespace-pre-wrap text-terminal-ink">$ {step.command ?? step.context}</span>
               </div>
               {step.output && <pre className="pl-3.5 break-all whitespace-pre-wrap text-terminal-ink/75">{step.output}</pre>}

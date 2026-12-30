@@ -120,9 +120,9 @@ function signIn(json: unknown): MovedSignIn | null {
 const times = (value: unknown) => Object.fromEntries(Object.entries(fields(value)).flatMap(([id, at]) => (typeof at === 'number' ? [[id, Math.round((at + from2001) * 1000)]] : [])))
 
 /** Defaults both keep under one name, on or off. */
-const switches = ['advancedView', 'showRoutineResults', 'commandReturnToSend', 'messageNotifications', 'needsYouNotifications', 'taskNotifications', 'notificationSound', 'notificationPreviews', 'sidebarUnreadOnly', 'pushToTalkReadsReply', 'showsTerminal']
+const switches = ['advancedView', 'showRoutineResults', 'commandReturnToSend', 'messageNotifications', 'needsYouNotifications', 'taskNotifications', 'notificationSound', 'notificationPreviews', 'sidebarUnreadOnly', 'pushToTalkReadsReply']
 /** …and in words or numbers. */
-const values = ['appearance', 'exportFormat', 'routinesMode', 'terminalTab', 'terminalHeight', 'callEngine', 'callVoice', 'callSpeed', 'callLanguage']
+const values = ['appearance', 'exportFormat', 'routinesMode', 'callEngine', 'callVoice', 'callSpeed', 'callLanguage']
 const holdKeys: Record<string, string | null> = { rightOption: 'AltRight', rightCommand: 'MetaRight', rightControl: 'ControlRight', fn: null }
 /** What a gateway remembers for when you come back, and where this client keeps it. */
 const remembered: Record<string, (gateway: string) => string> = { selectedContact: (id) => `lastChat.${id}`, pushToTalkRecipient: (id) => `pushToTalkRecipient.${id}` }

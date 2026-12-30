@@ -29,8 +29,6 @@ const shell: ShellUI = {
   setShortcutsSheet: nothing,
   newBot: nothing,
   newRoom: nothing,
-  terminalShown: false,
-  setTerminalShown: nothing,
   calling: null,
   startCall: nothing,
   endCall: nothing,

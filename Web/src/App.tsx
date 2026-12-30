@@ -21,6 +21,7 @@ import { firstRun } from '@/model/firstRun'
 import { useModel } from '@/model/observable'
 import { gatewaySetups } from '@/model/setup/gatewaySetup'
 import { AppProvider } from '@/model/react'
+import { hostShells } from '@/model/terminal/terminalRelay'
 import { desktop, serverGone } from '@/lib/desktop'
 import { isOwnWindow } from '@/lib/ownWindow'
 import type { SavedSignInLock } from '@shared/api'
@@ -37,6 +38,7 @@ export function App() {
   useEffect(() => {
     let made: AppModel | null = null
     let stopKeeping = () => {}
+    let stopHosting = () => {}
     let cancelled = false
     api.app().then(
       (info) => {
@@ -47,8 +49,11 @@ export function App() {
         // The gateway in use is the main window's choice.
         made.keepsChoice = !isOwnWindow()
         made.start()
-        // A chat in a window of its own leaves it to the main one.
-        if (!isOwnWindow()) stopKeeping = keepPlugin(made)
+        // A window of its own leaves these to the main one.
+        if (!isOwnWindow()) {
+          stopKeeping = keepPlugin(made)
+          stopHosting = hostShells(made)
+        }
         if (made.isDemo) shadeDemo()
         // The demo's switches for You're In and the first Bot (`?demo-youre-in`, `?demo-first-bot`).
         if (made.isDemo) firstRun(made).showDemo(new URLSearchParams(window.location.search), made.active?.id ?? null)
@@ -66,6 +71,7 @@ export function App() {
     return () => {
       cancelled = true
       stopKeeping()
+      stopHosting()
       made?.stop()
     }
   }, [])

@@ -1,6 +1,6 @@
 // The page's own detector for dates, addresses and numbers.
 import { describe, expect, it } from 'vitest'
-import { calendarFile, copiedPath, detectedEvent, detectedParts, dialled, findDetected, mapsURL, masking, resolveDate, type DetectedItem } from '@/model/chat/detectedText'
+import { calendarFile, copiedPath, detectedEvent, detectedParts, dialled, findDetected, mapsURL, masking, pathInCode, resolveDate, type DetectedItem } from '@/model/chat/detectedText'
 
 // Sunday 13 December 2026, 09:00 local.
 const reference = new Date(2026, 11, 13, 9, 0)
@@ -126,6 +126,22 @@ describe('detectedEvent', () => {
   it('escapes titles', () => {
     const item: DetectedItem = { text: 'at 10:00', kind: { type: 'date', date: Date.now(), duration: 0, allDay: false }, line: 'Lunch; then, docs' }
     expect(calendarFile(detectedEvent(item)!, new Date(), 'test')).toContain('SUMMARY:Lunch\\; then\\, docs')
+  })
+})
+
+describe('pathInCode', () => {
+  it('finds a file with its folder, without the line after it', () => {
+    expect(pathInCode('/Users/me/plan.md')).toEqual({ path: '/Users/me/plan.md', isRelative: false })
+    expect(pathInCode('~/reports/q3.pdf')).toEqual({ path: '~/reports/q3.pdf', isRelative: false })
+    expect(pathInCode('src/app/main.ts:42:7')).toEqual({ path: 'src/app/main.ts', isRelative: true })
+    expect(pathInCode('./notes.md')).toEqual({ path: './notes.md', isRelative: true })
+    expect(pathInCode('.github/workflows/ci.yml')?.path).toBe('.github/workflows/ci.yml')
+  })
+
+  it('leaves what isn’t a file, or could be anywhere', () => {
+    for (const code of ['notes.md', '/model', 'src/app/', 'application/json', '1.5/2.0', 'https://example.com/a.html', 'docs.example.com/a.html', 'cat a/b.txt', '@scope/pkg.js', 'src/*.ts', '<name>/a.md', '$HOME/a.md']) {
+      expect(pathInCode(code), code).toBeNull()
+    }
   })
 })
 

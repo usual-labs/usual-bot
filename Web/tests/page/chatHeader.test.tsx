@@ -4,7 +4,7 @@ import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { setUpMessage } from '@/model/screen/setUpAsk'
 import { labs } from '@/model/settings/labs'
-import { nameOf, openPage, type Page } from './openPage'
+import { nameOf, openPage, type Page, tabs } from './openPage'
 
 const name = () => document.querySelector<HTMLElement>('main:last-of-type header [data-slot=chat-name]')!
 /** The line under the name, as a screen reader reads it. */
@@ -58,9 +58,9 @@ describe('the name over a chat, with its line', () => {
     expect(line()).toMatch(/^\d Bots$/)
   })
 
-  it('has what you can do with the Bot in its menu, and a call beside it', async () => {
+  it('has what you can do with the Bot in its menu, and a call and the side pane beside it', async () => {
     const page = await openPage('/g/{gateway}/c/forge')
-    expect([...document.querySelectorAll('header button')].map(nameOf).slice(1)).toEqual(['Voice Call'])
+    expect([...document.querySelectorAll('header button')].map(nameOf).slice(1)).toEqual(['Voice Call', 'Show Side Pane'])
     await page.menu(name())
     const items = menuItems()
     expect(items.slice(0, 4)).toEqual(['Voice Call', 'Find in Chat', 'Forge’s Computer', 'Forge’s Browser'])
@@ -82,7 +82,7 @@ describe('the name over a chat, with its line', () => {
     await hold(page, 50)
     await page.settle(600)
     expect(findField()).toBeNull()
-    expect(window.location.pathname).toMatch(/profile$/)
+    expect(tabs()).toEqual(['Space', '[Profile]'])
   })
 
   it('has its menu on a click in the chat’s own window, and Find when held', async () => {
@@ -115,13 +115,13 @@ describe('a computer or browser that isn’t set up', () => {
       await page.press(name)
       await page.settle(50)
       expect(page.box().value).toBe(`Morning\n\n${setUpMessage(machine)}`)
-      expect(window.location.pathname).toMatch(/\/c\/scribe\/profile$/)
+      expect(tabs()).toEqual(['Space', '[Profile]'])
     })
   }
 
-  it('has no buttons over a room', async () => {
+  it('has no buttons over a room, which has a side pane', async () => {
     await openPage('/g/{gateway}/r/launch')
-    expect([...document.querySelectorAll('header button')]).toHaveLength(1)
+    expect([...document.querySelectorAll('header button')].map(nameOf).slice(1)).toEqual(['Show Side Pane'])
   })
 })
 

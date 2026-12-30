@@ -1,21 +1,23 @@
 /**
- * Whether this page is one chat in a window of its own: the Mac app makes it so, and in a browser its
- * name says so, which it keeps through a reload. In the Mac app a Bot's computer and its browser have
- * windows of their own too; a browser shows them over the page.
+ * Whether this page is a window of its own: one chat, or one tab of a chat's side pane. The Mac app makes it
+ * so, and in a browser its name says so, which it keeps through a reload.
  */
 import type { DesktopOwnWindow } from '@shared/desktopMac'
 import { desktopMac } from '@/lib/desktop'
 
-/** What a chat's browser window is called, so opening the chat again finds it. */
-export const ownWindowName = (path: string) => `usualbot-chat:${path}`
+const prefix = 'usualbot-chat:'
+/** What a browser window is called, so opening the same thing again finds it. */
+export const ownWindowName = (path: string) => prefix + path
 
-const kinds: readonly string[] = ['chat', 'computer', 'browser'] satisfies DesktopOwnWindow[]
+const kinds: readonly string[] = ['chat', 'computer', 'browser', 'tab'] satisfies DesktopOwnWindow[]
 
 /** What this window is for, when it isn't a main one. */
 export function ownWindowKind(): DesktopOwnWindow | null {
   if (typeof window === 'undefined') return null
   if (desktopMac) return kinds.includes(desktopMac.window) ? (desktopMac.window as DesktopOwnWindow) : null
-  return window.name.startsWith('usualbot-chat:') ? 'chat' : null
+  if (!window.name.startsWith(prefix)) return null
+  const [, screen, tab] = /\/(?:(computer|browser)|(tab)\/[^/]+)$/.exec(window.name) ?? []
+  return tab ? 'tab' : ((screen as DesktopOwnWindow | undefined) ?? 'chat')
 }
 
 export function isOwnWindow(): boolean {

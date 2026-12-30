@@ -85,8 +85,44 @@ export function readTerminalMessage(message: Uint8Array): TerminalMessage | null
   }
 }
 
-/** The shell's output kept for a view opening later: about this much, oldest dropped first. */
+/** About this much output is kept, oldest dropped first. */
 const keptBytes = 512 * 1024
+
+/** What a shell printed, kept for a view opening later, and passed on to the ones that show it. */
+export class ShellOutput {
+  private kept: Uint8Array[] = []
+  private size = 0
+  private readonly viewers = new Set<TerminalListener>()
+
+  add(bytes: Uint8Array) {
+    const copy = bytes.slice()
+    this.kept.push(copy)
+    this.size += copy.length
+    while (this.size > keptBytes && this.kept.length > 1) this.size -= this.kept.shift()!.length
+    for (const viewer of this.viewers) viewer.output(copy)
+  }
+
+  clear() {
+    this.kept = []
+    this.size = 0
+    for (const viewer of this.viewers) viewer.reset()
+  }
+
+  /** The output so far, then what follows. */
+  attach(viewer: TerminalListener): () => void {
+    for (const bytes of this.kept) viewer.output(bytes)
+    this.viewers.add(viewer)
+    return () => void this.viewers.delete(viewer)
+  }
+
+  get text(): string {
+    const decoder = new TextDecoder()
+    return this.kept.map((bytes) => decoder.decode(bytes, { stream: true })).join('')
+  }
+}
+
+/** What shows a shell needs of it: `BotTerminal` here, or one the main window runs (`terminalRelay.ts`). */
+export type ShellModel = Observable & Pick<BotTerminal, 'availability' | 'connection' | 'place' | 'text' | 'refresh' | 'start' | 'attach' | 'send' | 'resize'>
 
 export interface BotTerminalOptions {
   gatewayId: string
@@ -104,10 +140,7 @@ export class BotTerminal extends Observable {
 
   private socket: SocketLike | null = null
   private staleTickets = 0
-  private kept: Uint8Array[] = []
-  private keptSize = 0
-  /** Views showing the shell. Not `listeners`, which is Observable's own. */
-  private readonly viewers = new Set<TerminalListener>()
+  private readonly output = new ShellOutput()
   private readonly options: BotTerminalOptions
   private demoLine = ''
 
@@ -156,9 +189,7 @@ export class BotTerminal extends Observable {
 
   private open() {
     this.stopStream()
-    this.kept = []
-    this.keptSize = 0
-    for (const listener of this.viewers) listener.reset()
+    this.output.clear()
     this.connection = { kind: 'connecting' }
     const socket = this.options.makeSocket(
       relayPath(this.options.gatewayId, {
@@ -203,7 +234,7 @@ export class BotTerminal extends Observable {
     this.write(terminalFrame(TerminalTag.output, text))
   }
 
-  /** The drawer's size in characters. The shell is told, so it wraps where the drawer does. */
+  /** The view's size in characters. The shell is told, so it wraps where the view does. */
   resize(columns: number, rows: number) {
     if (columns === this.columns && rows === this.rows) return
     this.columns = columns
@@ -249,24 +280,17 @@ export class BotTerminal extends Observable {
   }
 
   private keep(bytes: Uint8Array) {
-    const copy = bytes.slice()
-    this.kept.push(copy)
-    this.keptSize += copy.length
-    while (this.keptSize > keptBytes && this.kept.length > 1) this.keptSize -= this.kept.shift()!.length
-    for (const listener of this.viewers) listener.output(copy)
+    this.output.add(bytes)
   }
 
   /** The output so far, for a view that opens now; then `listener` hears what follows. */
   attach(listener: TerminalListener): () => void {
-    for (const bytes of this.kept) listener.output(bytes)
-    this.viewers.add(listener)
-    return () => this.viewers.delete(listener)
+    return this.output.attach(listener)
   }
 
   /** Everything the shell printed and is still kept, as text (Copy All). */
   get text(): string {
-    const decoder = new TextDecoder()
-    return this.kept.map((bytes) => decoder.decode(bytes, { stream: true })).join('')
+    return this.output.text
   }
 
   private ended(code: number, reason: string) {

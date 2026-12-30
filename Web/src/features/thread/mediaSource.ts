@@ -8,6 +8,7 @@ import { fileKind } from '@/features/files/fileKind'
 import { loadFile, type ViewedFile } from '@/features/files/fileSource'
 import { describeError } from '@/gateway/errors'
 import type { PileSize } from '@/model/chat/picturePile'
+import { fileTab, type ShownFile } from '@/model/pane/tabs'
 
 /** Where a conversation's files come from, and what opens one. */
 export interface MediaSource {
@@ -18,8 +19,8 @@ export interface MediaSource {
   isDemo: boolean
   /** Images you sent, by gateway path, before the gateway has them. */
   sentImages?: ReadonlyMap<string, Blob>
-  /** Opens a file in the side panel (the whole page on a phone). */
-  openFile: (file: ViewedFile) => void
+  /** Opens a file in the side pane (over the whole page on a phone). */
+  openFile: (file: ShownFile) => void
   /** Opens a picture full size among the chat's others (PictureViewer.tsx); `profile`: whose files its path names. */
   openPicture?: (path: string, profile: string | null) => void
   /** Opens pictures that came together at their first, with only them to step through. */
@@ -36,11 +37,15 @@ export function useMediaSource(): MediaSource | null {
   return useContext(MediaContext)
 }
 
-/** A file a message names, opened: a picture full size among the chat's others, anything else in the file viewer. */
+/** A file a message names, opened: a picture full size among the chat's others, anything else as a tab. */
 export function openMedia(source: MediaSource | null, file: { name: string; path: string }) {
-  if (!source) return
-  if (source.openPicture && fileKind(file.path) === 'image') source.openPicture(file.path, source.profile)
-  else source.openFile(file)
+  if (source?.openPicture && fileKind(file.path) === 'image') source.openPicture(file.path, source.profile)
+  else openAsTab(source, file)
+}
+
+/** A file a message names, in the side pane, whatever it is. */
+export function openAsTab(source: MediaSource | null, file: { name: string; path: string }) {
+  source?.openFile(fileTab(file.path, source.profile ?? undefined, file.name))
 }
 
 /** The file's name, from its path. */

@@ -10,10 +10,8 @@ import { mimeType } from '@/features/files/fileKind'
 
 export interface ViewedFile {
   name: string
-  path?: string
-  url?: string
+  path: string
   mime?: string
-  size?: number
 }
 
 type DemoMaker = () => Promise<Blob | null>
@@ -40,7 +38,7 @@ export function downloadPath(path: string, profile: string | null, sessionId: st
 export async function loadFile(options: { gatewayId: string; file: ViewedFile; profile: string | null; sessionId: string | null; isDemo: boolean; signal?: AbortSignal }): Promise<Blob> {
   const { file } = options
   const type = mimeType(file.name, file.mime)
-  if (file.path && options.isDemo) {
+  if (options.isDemo) {
     const make = demoFiles.get(file.path)
     if (!make) throw new FileProblem('This file isn’t in the demo.')
     let made = madeDemoFiles.get(file.path)
@@ -57,9 +55,7 @@ export async function loadFile(options: { gatewayId: string; file: ViewedFile; p
   }
   let response: Response
   try {
-    response = file.path
-      ? await gatewayFetch(options.gatewayId, downloadPath(file.path, options.profile, options.sessionId), { signal: options.signal })
-      : await fetch(file.url ?? '', { signal: options.signal })
+    response = await gatewayFetch(options.gatewayId, downloadPath(file.path, options.profile, options.sessionId), { signal: options.signal })
   } catch (error) {
     if ((error as Error)?.name === 'AbortError') throw error
     throw new FileProblem(errorWords.notConnected)

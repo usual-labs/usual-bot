@@ -23,13 +23,13 @@ test.describe('wide page', () => {
     // Keys work once the page has drawn the chat.
     await expect(page.getByRole('heading', { level: 1, name: 'Ops' })).toBeVisible()
     await page.keyboard.press(`${mod}+i`)
-    const profile = page.getByRole('complementary', { name: 'Ops’s Profile' })
+    // A tab of the side pane, so the address stays the chat's.
+    const profile = page.getByRole('tabpanel', { name: 'Profile' })
     await expect(profile.getByRole('heading', { level: 2, name: 'Ops' })).toBeVisible()
-    await expect(page).toHaveURL(/\/c\/ops\/profile$/)
+    await expect(page).toHaveURL(/\/c\/ops$/)
     await expect(profile.getByRole('region', { name: 'Next Up' })).toBeVisible()
 
     await profile.getByRole('button', { name: /^Routines\b/ }).click()
-    await expect(page).toHaveURL(/\/c\/ops\/profile\/routines$/)
     await expect(profile.getByRole('heading', { level: 2, name: 'Routines' })).toBeVisible()
     const backups = profile.getByRole('button', { name: /^Verify last night’s backups/ })
     await expect(backups).toContainText('Last run failed')
@@ -45,12 +45,37 @@ test.describe('wide page', () => {
     // Focus is back on the routine; Esc again goes back a page in the profile, as ⌘[ does on the Mac.
     await expect(backups).toBeFocused()
     await page.keyboard.press('Escape')
-    await expect(page).toHaveURL(/\/c\/ops\/profile$/)
+    await expect(profile.getByRole('heading', { level: 2, name: 'Ops' })).toBeVisible()
     await profile.getByRole('button', { name: /^Routines\b/ }).click()
     await profile.getByRole('button', { name: 'Back to Ops' }).click()
-    await expect(page).toHaveURL(/\/c\/ops\/profile$/)
-    await profile.getByRole('button', { name: 'Close Profile' }).click()
-    await expect(page).toHaveURL(/\/c\/ops$/)
+    await expect(profile.getByRole('heading', { level: 2, name: 'Ops' })).toBeVisible()
+    await page.getByRole('button', { name: 'Close Profile' }).click()
+    await expect(profile).toHaveCount(0)
+  })
+
+  test('opens a file from a Bot’s Space as a tab, and drags the pane wider', async ({ page }) => {
+    await page.goto('/g/demo-work/c/ops')
+    const chat = page.getByRole('main', { name: 'Ops' })
+    await chat.getByRole('button', { name: 'Show Side Pane' }).click()
+    const pane = page.getByRole('complementary', { name: 'Side Pane' })
+    await pane.getByRole('tabpanel', { name: 'Space' }).getByRole('button', { name: /^File, / }).first().click()
+    await expect(pane.getByRole('tab')).toHaveCount(2)
+    await expect(pane.getByRole('tab').last()).toHaveAttribute('aria-selected', 'true')
+
+    const before = (await pane.boundingBox())!
+    await page.mouse.move(before.x, 400)
+    await page.mouse.down()
+    await page.mouse.move(before.x + 60, 400, { steps: 4 })
+    await page.mouse.up()
+    await expect.poll(async () => Math.round((await pane.boundingBox())!.width)).toBe(Math.round(before.width) - 60)
+    // The tabs wait while it's away, and another Bot's pane is as wide.
+    await chat.getByRole('button', { name: 'Hide Side Pane' }).click()
+    await expect(pane).toHaveCount(0)
+    await chat.getByRole('button', { name: 'Show Side Pane' }).click()
+    await expect(pane.getByRole('tab')).toHaveCount(2)
+    await page.goto('/g/demo-work/c/atlas/profile')
+    await expect(pane.getByRole('tabpanel', { name: 'Profile' })).toBeVisible()
+    expect(Math.round((await pane.boundingBox())!.width)).toBe(Math.round(before.width) - 60)
   })
 
   test('shows every Bot’s routines, their week and the Inbox, and replies to a result', async ({ page }) => {

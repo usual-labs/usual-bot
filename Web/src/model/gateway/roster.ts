@@ -4,6 +4,7 @@ import type { RPC } from '@/gateway/rpc'
 import type { Contact } from '@/model/contact'
 import { readBotDeliveries } from '@/model/gateway/chats'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
+import { panesOf } from '@/model/pane/panes'
 import { contactFromProfile, isHiddenRow, parseProfileList, type ProfileRow } from '@/model/roster/profileRow'
 import { contactFromRoom, parseRoomSummary, roomContactId, type RoomSummary } from '@/model/rooms/room'
 import { applyRoomCalls, readRoomCalls } from '@/model/rooms/roomCalls'
@@ -182,8 +183,12 @@ export async function refreshRooms(model: GatewayModel, rpc: RPC): Promise<Conta
     // A room asking for approval writes no event, so one at work is read until it's done.
     if (summary.latestSeq > room.cursor || room.phase !== 'ready' || room.activity !== 'idle') void room.sync()
   }
-  // A room deleted elsewhere takes its draft with it.
-  for (const contact of model.contacts) if (contact.kind === 'room' && !listed.has(contact.id)) model.drafts.forget(contact.id)
+  // A room deleted elsewhere takes its draft and its side pane with it.
+  for (const contact of model.contacts) {
+    if (contact.kind !== 'room' || listed.has(contact.id)) continue
+    model.drafts.forget(contact.id)
+    panesOf(model).forget(contact.id)
+  }
   for (const [id, room] of model.rooms) if (listed.get(id) !== room) room.dispose()
   model.rooms.clear()
   for (const [id, room] of listed) model.rooms.set(id, room)

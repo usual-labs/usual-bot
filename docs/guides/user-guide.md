@@ -77,7 +77,8 @@ list. Pinned chats come first, in the order you put them, then the rest by their
   Mac to open it in its app, or press Space to Quick Look it. Links open in your browser. **Show in Chat**, in each item's
   menu, opens the chat at the message that holds it. The Library lists what this device has loaded:
   while you're offline, or while a chat is still loading or too long to load, it says that older
-  items aren't here.
+  items aren't here. On the Mac, one chat's files, pictures and links are also in its
+  [side pane](#the-side-pane-mac), under **Space**.
 - On the Mac, ⌘1 to ⌘9 open the first nine chats in the sidebar, counting from the pinned chats
   and skipping folded sections. Hold ⌘ for a moment and each of them shows its number. The Go menu
   lists them too.
@@ -91,6 +92,31 @@ list. Pinned chats come first, in the order you put them, then the rest by their
   settings gear at the top left, with a yellow count of the same things when any are waiting. Tap it
   to open Settings, where your gateways come first, and tap the one in use for its details and Sign
   Out.
+
+### The side pane (Mac)
+
+Every Bot has a pane of its own on the right of its chat, for what it made and what it's working on.
+Open it with the button beside the call button, or ⌥⌘S. It works in tabs, as a browser does:
+
+- **Space** is always the first tab: the Bot's files, pictures and links from this chat, newest first and
+  each once. Click a file to open it as a tab, or a link to open it in your browser. Right-click an item, or
+  use its **…**, for **Quick Look**, **Save As** and **Show in Chat**.
+- **+** (⌘T) opens another: the Bot's **Browser** and **Computer**, a **Terminal** if you turned it on in
+  Settings › General, the commands the Bot ran, and its **Profile**. Clicking the Bot's name opens the
+  profile too.
+- **Files** you click in the chat open as tabs, and so does a file's path in a Bot's reply.
+
+Drag a tab to move it along, and the pane's edge to make it wider. A green dot on a tab, or on the pane's
+button, means the Bot is using it now. ⇧⌘[ and ⇧⌘] step through the tabs, and ⌘W closes the one you're
+working in. While you work in the chat, ⌘W closes the window as always.
+
+Right-click a tab and choose **Open in New Window**, or drag it out of the pane, to give it a window of its
+own. **Move Back to Pane** at the top of that window returns it; closing the window closes the tab.
+
+Each Bot keeps its own tabs, on this Mac, until you sign out of the gateway. In a narrow window the pane
+covers the chat; the button at its top right puts it away.
+
+A room's pane has its Space, **Room Details** and the files you open.
 
 ### A chat in its own window (Mac)
 
@@ -453,10 +479,9 @@ sending also puts the keyboard away, and so does a tap anywhere in the chat; tap
   window.
 - **Viewing files.** Click or tap a file in a chat or room, whether a Bot sent it, named it in its
   reply or you attached it, to read it beside the conversation: a PDF, Markdown, plain text or code
-  (its first 2 MB), a picture, audio or a video. On the Mac it opens on the right, where the profile
-  opens, and you can drag its edge to make it wider; on iPhone it opens as its own page. Share it, or
-  on the Mac save it, from the buttons at the top. Opening the profile closes the file, and opening
-  a file closes the profile. Other kinds of file can be shared but not viewed.
+  (its first 2 MB), a picture, audio or a video. On the Mac it opens as a tab of the
+  [side pane](#the-side-pane-mac); on iPhone it opens as its own page. Share it, or
+  on the Mac save it, from the buttons at the top. Other kinds of file can be shared but not viewed.
 - **Audio and video.** Voice replies (Hermes's text to speech), audio files and videos play in the
   chat or room, one at a time; leaving the chat stops them. A voice memo has its waveform, a speed
   button and, when Hermes sent the words it spoke, **Show Transcript**. A video plays in place;
@@ -1024,21 +1049,22 @@ back.
 ## A Bot's computer
 
 A Bot can have a computer of its own: a Linux desktop Hermes runs for the Bot's profile, where it
-browses and uses apps. **Computer** in the Bot's profile (a display) opens it. A green dot
-on it, or **In use** on iPhone, means the Bot is using the computer right now.
+browses and uses apps. **Computer** in the Bot's profile (a display), or in **+** in the Mac's side pane, opens
+it. A green dot on it, or **In use** on iPhone, means the Bot is using the computer right now.
 
 **Setting it up.** Press **Computer** on a Bot that doesn't have one, and a message appears in that Bot's
 own message box, for you to read and send. The Bot reads our short guide, tells you what a computer
 would let it do for you, and asks whether you want it. It changes nothing before you say yes. If your
 Hermes can't run one, it says so and why.
 
-- **Watch.** The Mac opens the screen in a window of its own, so you can keep chatting; iPhone shows
-  it full screen, and you pinch to zoom. The bar at the top says who's in control.
+- **Watch.** The Mac opens the screen as a tab of the [side pane](#the-side-pane-mac), so you can keep
+  chatting, and the tab can have a window of its own; iPhone shows it full screen, and you pinch to zoom. The bar at the top says who's in control.
 - **Take Over** gives you the mouse and keyboard; the Bot waits until you hand it back. On the
   Mac, ⌘ works as Control on the Bot's computer (⌘C copies there), while ⌘Q and ⌘W stay with
   Usual Bot. On iPhone, tap to click, touch and hold to right-click, drag to drag, use two fingers
   to scroll, and the keyboard button to type.
-- **Hand Back** returns control. Closing the window hands it back too. If the connection drops while
+- **Hand Back** returns control. Closing the computer, hiding the side pane or going to another Bot hands it
+  back too; looking at another of the Bot's tabs doesn't. If the connection drops while
   you're in control, you keep it until you hand it back, so the Bot can't carry on behind you, say
   in the middle of a sign-in.
 - If someone else takes over from another app, you go back to watching, and the bar says so.
@@ -1083,8 +1109,8 @@ that runs out of sight on your gateway (Hermes' `browser.use_real_profile`). Wit
 [computer](#a-bots-computer): the Bot explains what it is, then asks whether you want it. It gets your
 browser's sign-ins, so say yes only to a Bot you trust with them. To turn it off again, ask the Bot.
 
-- **Watch.** The Mac opens the page in a window of its own; iPhone shows it full screen, and you
-  pinch to zoom. The bar shows the open tab's title and address, and the view follows the tab the
+- **Watch.** The Mac opens the page as a tab of the [side pane](#the-side-pane-mac); iPhone shows it full
+  screen, and you pinch to zoom. The bar shows the open tab's title and address, and the view follows the tab the
   Bot is on.
 - Watching is all you can do for now: the page doesn't take clicks or typing.
 - When the Bot's browser isn't open, the view says so and picks the page up as soon as the Bot
@@ -1096,20 +1122,19 @@ browser's sign-ins, so say yes only to a Bot you trust with them. To turn it off
 
 ## A Bot's terminal (Mac)
 
-Turn on **Show the terminal** in Settings › General, and every Bot's profile on the Mac has a
-**Terminal** button (a terminal window) beside **Browser** and **Computer**, with a green dot while the Bot is running a command. It and ⌘J
-(**View › Show Terminal**) open a drawer along the bottom of the chat, under the message box, so
-you can keep chatting. ⌘J, the button or **Hide** puts it away. Drag its top edge to make it
-taller. It stays open as you move between Bots, and remembers its height and tab.
+Turn on **Show the terminal** in Settings › General, and ⌘J (**View › Show Terminal**), **Terminal** in the
+Bot's profile, or **+** in its [side pane](#the-side-pane-mac) opens a shell beside the chat. ⌘J puts it away
+again. Open as many as you like, each in its own tab.
 
-- **Shell** opens a shell on your gateway's computer, as the gateway's user, in the folder the Bot
+- **Terminal** is a shell on your gateway's computer, as the gateway's user, in the folder the Bot
   runs its commands in, with `HERMES_HOME` set to the Bot's profile. Click it and type: Control
   keys, arrows and Tab work as in Terminal, ⌘V pastes, and ⌘ shortcuts stay Usual Bot's.
   Right-click to copy everything shown. Full-screen programs such as `vim`, `top` and `less` work too.
-  Hiding the drawer or opening another chat leaves the shell running. Typing `exit` ends it, and
-  **New Shell** starts another. If the connection drops, the gateway stops what ran in it. Commands you type here don't go to the Bot
+  Going to another tab or Bot, or moving the tab to a window of its own, leaves the shell running. Closing the tab
+  or typing `exit` ends it, and **New Shell** starts another. Quitting Usual Bot ends them all; their tabs come
+  back with a fresh shell. If the connection drops, the gateway stops what ran in it. Commands you type here don't go to the Bot
   and cost nothing.
-- **The Bot's Commands** lists the commands the Bot ran in this chat, with what they printed and how
+- **Commands**, in **+** whether or not the terminal is on, lists the commands the Bot ran in this chat, with what they printed and how
   they ended. A chat opened again later shows the commands without their output, because Hermes
   doesn't keep it.
 
@@ -1185,7 +1210,7 @@ Library. Rooms can't be exported: Hermes keeps a room as a log, not a chat it ca
 
 ## A Bot's profile: routines, skills, apps, vault, allowed, phone and machine
 
-Click the Bot's name at the top of the chat (⌘I) to open its profile beside the chat. On iPhone,
+Click the Bot's name at the top of the chat (⌘I) to open its profile in the side pane. On iPhone,
 tap the name or flick the chat to the left. On the Mac it starts with buttons for a **Call**,
 **Find**, and the Bot's **Computer**, **Browser** and, where it has one, **Terminal**; right-click the
 name for the same and more in a menu. On iPhone it has rows for **Computer** and **Browser**, and its **…** menu has **Copy Link** and **Export Chat**. The profile shows this
@@ -1825,6 +1850,10 @@ On the Mac these are also in the menu bar (File, View, Go and Window), and **Hel
 | ⌃⌘S | Mac | Collapse or expand the sidebar |
 | ⇧⌘R | Mac | Open Routines: every Bot's routines and when they run |
 | ⌘, | Mac | Open Settings |
+| ⌥⌘S | Mac | Show or hide the side pane |
+| ⌘T | Mac | Open another tab in the side pane |
+| ⌘W | Mac, while you work in the side pane | Close the tab (⇧⌘W closes the window) |
+| ⇧⌘[ / ⇧⌘] | Mac, side pane open | Previous / next tab |
 | ⌘I | Chat or room | Show the profile or room details |
 | ⌘J | Mac chat | Show or hide the terminal |
 | ⇧⌘E | Mac chat | Export the chat |

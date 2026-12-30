@@ -99,7 +99,7 @@ function ChatSection({ showsSendKey }: { showsSendKey: boolean }) {
           ]}
         />
       )}
-      {showsSendKey && <SettingsToggle label="Show the terminal" note={`A shell on the Hermes computer, under each Bot’s chat. ${isAppleKeyboard() ? '⌘J' : 'Ctrl+J'} opens it.`} checked={preferences.offersTerminal} onChange={(on) => preferences.set('offersTerminal', on)} />}
+      {showsSendKey && <SettingsToggle label="Show the terminal" note={`A shell on the Hermes computer, in each Bot’s side pane. ${isAppleKeyboard() ? '⌘J' : 'Ctrl+J'} opens it.`} checked={preferences.offersTerminal} onChange={(on) => preferences.set('offersTerminal', on)} />}
       {choices && <SettingsToggle label="Check spelling while typing" checked={choices.spellCheck} onChange={(spellCheck) => choose({ spellCheck })} />}
     </SettingsSection>
   )

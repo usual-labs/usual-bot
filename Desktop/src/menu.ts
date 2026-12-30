@@ -4,7 +4,7 @@ import type { DesktopMenuChoice, DesktopMenuState } from '../../Web/shared/deskt
 import { watch } from '../../Web/src/model/watch/watch.js'
 import { usualLink } from '../../Web/shared/usualLinks.js'
 import type { PageIPC } from './fromPage.js'
-import { menuStateFrom, needsRebuild } from './menuState.js'
+import { closesTab, menuStateFrom, needsRebuild } from './menuState.js'
 import type { Windows } from './windows.js'
 
 /** Usual Bot's guide, as Help ▸ Usual Bot Help opens it in the Mac app. */
@@ -134,6 +134,8 @@ export class MenuBar {
       checked: pages.current === address,
       click: () => pages.choose(address)
     })
+    // Its key is the menu's too: a PDF beside the chat is a page of its own, which keeps keys from ours.
+    const closeTab: MenuItemConstructorOptions = { ...page('closeTab'), registerAccelerator: true }
     const servers = pages.current === null || pages.recent.includes(pages.current) ? pages.recent : [pages.current, ...pages.recent]
     const notifications = state?.notifications ?? []
 
@@ -165,6 +167,7 @@ export class MenuBar {
         submenu: [
           page('newBot'),
           page('newRoom'),
+          page('newTab'),
           { label: 'Quick Message', click: pages.showPanel },
           { type: 'separator' },
           page('openInNewWindow'),
@@ -174,7 +177,7 @@ export class MenuBar {
           page('exportChat'),
           page('openEditor'),
           { type: 'separator' },
-          { role: 'close' }
+          ...(closesTab(state) ? [closeTab, { role: 'close', accelerator: 'Shift+CmdOrCtrl+W' } satisfies MenuItemConstructorOptions] : [{ role: 'close' } satisfies MenuItemConstructorOptions])
         ]
       },
       {
@@ -207,6 +210,8 @@ export class MenuBar {
           page('toggleSidebar'),
           page('unreadOnly'),
           page('markAllRead'),
+          { type: 'separator' },
+          page('togglePane'),
           page('details'),
           page('terminal'),
           { label: 'Notifications', enabled: notifications.length > 0, submenu: notifications.map(choice) },
@@ -248,6 +253,9 @@ export class MenuBar {
           { type: 'separator' },
           page('previousChat'),
           page('nextChat'),
+          { type: 'separator' },
+          page('previousTab'),
+          page('nextTab'),
           { type: 'separator' },
           page('routines'),
           ...(state?.chats.length ? [{ type: 'separator' } satisfies MenuItemConstructorOptions] : []),

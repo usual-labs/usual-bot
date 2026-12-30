@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-/** A Bot's computer and its browser in Usual Bot: windows of their own (ChatWindow.tsx), as the Mac app's. */
+/** A Bot's computer and its browser: tabs of its side pane, and windows of their own (TabWindow.tsx). */
 import './browser'
 import { inWindow } from './desktopBridge'
-import { openPage } from './openPage'
+import { openPage, tabs } from './openPage'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -48,14 +48,20 @@ afterEach(() => {
 })
 
 describe('a Bot’s computer', () => {
-  it('opens in a window of its own, and the chat stays', async () => {
+  it('opens as a tab beside the chat, and moves to a window of its own', async () => {
     const page = await openPage('/g/{gateway}/c/ops/profile')
     await page.settle(50)
     await page.press(/^Ops’s Computer/)
-    await page.press(/^Ops’s Browser/)
-    expect(opened).toEqual(['/g/demo-work/c/ops/computer', '/g/demo-work/c/ops/browser'])
-    expect(window.location.pathname).toBe('/g/demo-work/c/ops/profile')
+    expect(tabs()).toEqual(['Space', 'Profile', '[Computer]'])
     expect(page.box()).not.toBeNull()
+    expect(document.querySelectorAll('[data-slot=bot-screen]')).toHaveLength(1)
+    expect(opened).toEqual([])
+
+    await page.menu(document.querySelector('[role=tab][aria-selected=true]')!)
+    await page.press('Open in New Window')
+    expect(opened).toEqual(['/g/demo-work/c/ops/computer'])
+    // Moved, not copied.
+    expect(tabs()).toEqual(['Space', '[Profile]'])
     expect(document.querySelector('[data-slot=bot-screen]')).toBeNull()
   })
 
@@ -67,7 +73,7 @@ describe('a Bot’s computer', () => {
       expect(document.title.endsWith(name)).toBe(true)
       expect(document.querySelector('main h1')?.textContent).toBe(name)
       expect(document.querySelectorAll('[data-slot=bot-screen]')).toHaveLength(1)
-      expect([page.has(/^Close/), page.box()]).toEqual([false, null])
+      expect([page.has(/^Close/), page.has('Move Back to Pane'), page.box()]).toEqual([false, true, null])
       // The chat isn't being read there.
       expect(page.app.active!.visibleContactId).toBeNull()
       document.body.innerHTML = ''
@@ -85,8 +91,11 @@ describe('the computer’s picture', () => {
     return () => act(async () => root.unmount())
   }
 
-  it('has the keys once you take over, all but ⌘Q and ⌘W', async () => {
+  it('has the keys once you take over, all but ⌘Q and ⌘W, which the page hears', async () => {
     const close = await show(screenOf({}))
+    const here: string[] = []
+    const listener = (event: KeyboardEvent) => void here.push(event.key)
+    window.addEventListener('keydown', listener)
     expect(document.activeElement).toBe(drawn.canvas)
     const press = (key: string) => {
       const event = new KeyboardEvent('keydown', { key, metaKey: true, bubbles: true, cancelable: true })
@@ -95,6 +104,8 @@ describe('the computer’s picture', () => {
     }
     expect([press('c'), press('w'), press('q')]).toEqual([true, false, false])
     expect(drawn.heard).toEqual(['c'])
+    expect(here).toEqual(['c', 'w', 'q'])
+    window.removeEventListener('keydown', listener)
     await close()
   })
 
@@ -104,7 +115,7 @@ describe('the computer’s picture', () => {
     const streamRefused = vi.fn()
     const close = await show(screenOf({ streamRefused }))
     expect(streamRefused).toHaveBeenCalled()
-    expect(document.body.textContent).toContain('Ops’s Computer')
+    expect(document.body.textContent).toContain('Hand Back')
     await close()
   })
 })

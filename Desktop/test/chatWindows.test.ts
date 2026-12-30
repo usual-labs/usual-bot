@@ -16,6 +16,9 @@ test('a chat is the same one whichever message its address names', () => {
 test('a Bot’s computer and its browser have windows of their own beside its chat’s', () => {
   assert.deepEqual(ownWindowOf('http://127.0.0.1:5000/g/one/c/forge/computer'), { kind: 'computer', path: '/g/one/c/forge/computer' })
   assert.deepEqual(ownWindowOf('/g/one/c/forge/browser'), { kind: 'browser', path: '/g/one/c/forge/browser' })
+  // A path in it stays one part of the address.
+  assert.deepEqual(ownWindowOf('http://127.0.0.1:5000/g/one/c/forge/tab/file%3A%3A%2Fwork%2Fa%20b.md'), { kind: 'tab', path: '/g/one/c/forge/tab/file%3A%3A%2Fwork%2Fa%20b.md' })
+  assert.deepEqual(ownWindowOf('/g/one/r/launch/tab/space'), { kind: 'tab', path: '/g/one/r/launch/tab/space' })
   // A Bot may be called that.
   assert.deepEqual(ownWindowOf('/g/one/c/computer'), { kind: 'chat', path: '/g/one/c/computer' })
 })

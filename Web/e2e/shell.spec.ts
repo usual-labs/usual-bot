@@ -40,14 +40,12 @@ test.describe('wide page', () => {
     await expect(page.getByRole('main', { name: 'Ops' })).toBeVisible()
     await expect(page.getByRole('heading', { level: 1, name: 'Ops' })).toBeVisible()
 
-    // The name opens the profile beside the chat, and the address keeps it.
+    // The name opens the profile in the side pane, and the address stays the chat's.
     await nameButton(page, 'Ops').click()
-    await expect(page).toHaveURL(/\/c\/ops\/profile$/)
-    await expect(page.getByRole('complementary', { name: 'Ops’s Profile' })).toBeVisible()
-    await page.reload()
-    await expect(page.getByRole('complementary', { name: 'Ops’s Profile' })).toBeVisible()
-    await page.getByRole('button', { name: 'Close Profile' }).click()
+    await expect(page.getByRole('tabpanel', { name: 'Profile' })).toBeVisible()
     await expect(page).toHaveURL(/\/c\/ops$/)
+    await page.getByRole('button', { name: 'Close Profile' }).click()
+    await expect(page.getByRole('tabpanel', { name: 'Space' })).toBeVisible()
 
     // A room opens at its own address.
     await row(page, 'Launch crew').click()

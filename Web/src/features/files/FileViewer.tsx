@@ -1,48 +1,60 @@
 /**
- * A file from a chat beside the conversation (the whole page on a phone): an image, a PDF, a
- * Markdown document, plain text or code, audio or video, with Share and Save As (Download in a browser).
+ * A file from a chat in the side pane (over the whole page on a phone): an image, a PDF, a Markdown
+ * document, plain text or code, audio or video, with Share and Save As (Download in a browser).
  * The file comes down whole first, and is shown from this app's copy: the gateway's download is typed
  * `application/octet-stream`, which a page would only offer to save. Anything else is a file to download.
  */
-import { Download, FileText, FileImage, FileAudio, FileVideo, File as FileIcon, LoaderCircle, RotateCw, Share, X } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { Download, LoaderCircle, RotateCw, Share, X } from 'lucide-react'
+import { memo, useEffect, useState } from 'react'
 import { Streamdown } from 'streamdown'
 import { IconButton } from '@/components/IconButton'
 import { Button } from '@/components/ui/button'
 import { CodeView } from '@/features/files/CodeView'
 import { canShareFile, saveAsLabel, saveFile, shareFile } from '@/features/files/fileActions'
 import { fileKind, type FileKind } from '@/features/files/fileKind'
-import { loadFile, type ViewedFile } from '@/features/files/fileSource'
+import { FileProblem, loadFile } from '@/features/files/fileSource'
+import { fileIcons } from '@/features/pane/tabWords'
 import { describeError } from '@/gateway/errors'
 import { profileOf } from '@/model/contact'
-import { useGateway } from '@/model/react'
+import { type ShownFile, tabKey } from '@/model/pane/tabs'
+import { useGateway, useRoom } from '@/model/react'
+import { roomFileData } from '@/model/rooms/roomFiles'
 
 /** Text past this shows its start, with a note: a browser can't lay out a gigabyte log. */
 const textLimit = 2 * 1024 * 1024
 
-type Phase = { kind: 'loading' } | { kind: 'ready'; url: string; blob: Blob; text: string | null; cut: boolean } | { kind: 'failed'; message: string }
+type Phase = { kind: 'loading' } | { kind: 'waiting' } | { kind: 'ready'; url: string; blob: Blob; text: string | null; cut: boolean } | { kind: 'failed'; message: string }
 
-const icons: Record<FileKind, typeof FileIcon> = { image: FileImage, pdf: FileText, markdown: FileText, text: FileText, audio: FileAudio, video: FileVideo, other: FileIcon }
-
-export function FileViewer(props: { gatewayId: string; file: ViewedFile; onClose: () => void; contactId?: string | null }) {
-  const { gatewayId, file, onClose } = props
+/** `onClose` on a phone, where it covers the page; a tab has its own way out. */
+export function FileViewer({ gatewayId, file, contactId, onClose }: { gatewayId: string; file: ShownFile; contactId: string; onClose?: () => void }) {
   const gateway = useGateway(gatewayId)
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' })
   const [attempt, setAttempt] = useState(0)
-  const kind = fileKind(file.name, file.mime)
-  // Whose files a gateway path names: the chat's Bot, or the gateway's own in a room.
-  const contactId = props.contactId === undefined ? (gateway?.visibleContactId ?? null) : props.contactId
-  const contact = contactId ? (gateway?.contact(contactId) ?? null) : null
-  const profile = contact && contact.kind === 'agent' ? profileOf(contact) : null
+  const room = useRoom(file.kind === 'roomFile' ? contactId : null)
+  const sent = file.kind === 'roomFile' && room ? ([...room.state.files.values()].flat().find((item) => item.attachmentId === file.id) ?? null) : null
+  const kind = fileKind(file.name, sent?.mime)
+  const contact = gateway?.contact(contactId) ?? null
+  // Whose files a gateway path names: the chat's Bot, or in a room the member who named it.
+  const profile = file.kind === 'file' ? (file.profile ?? (contact?.kind === 'agent' ? profileOf(contact) : null)) : null
   const sessionId = contact?.chatId ?? null
   const isDemo = gateway?.isDemo ?? false
-  const key = useMemo(() => [file.path, file.url, file.name, profile, attempt].join('\u0000'), [file.path, file.url, file.name, profile, attempt])
+  // A tab that's back with the app is here before its room is read, or the gateway reached. Once it could be read, losing the gateway changes nothing.
+  const [canRead, setCanRead] = useState(false)
+  if (!canRead && (file.kind === 'roomFile' ? sent !== null || room?.phase !== 'loading' : isDemo || gateway?.linkState.isOnline)) setCanRead(true)
+  const key = [tabKey(file), profile, attempt, canRead, sent === null].join('\u0000')
 
   useEffect(() => {
     const controller = new AbortController()
     let url: string | null = null
-    setPhase({ kind: 'loading' })
-    void loadFile({ gatewayId, file, profile, sessionId, isDemo, signal: controller.signal }).then(
+    setPhase({ kind: canRead ? 'loading' : 'waiting' })
+    if (!canRead) return
+    const bytes =
+      file.kind === 'file'
+        ? loadFile({ gatewayId, file, profile, sessionId, isDemo, signal: controller.signal })
+        : room && sent
+          ? roomFileData(room, sent)
+          : Promise.reject(new FileProblem('Usual Bot couldn’t find this file in the room.'))
+    void bytes.then(
       async (blob) => {
         let text: string | null = null
         let cut = false
@@ -66,7 +78,7 @@ export function FileViewer(props: { gatewayId: string; file: ViewedFile; onClose
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gatewayId, key, isDemo])
 
-  const Icon = icons[kind]
+  const Icon = fileIcons[kind]
   return (
     <section aria-label={file.name} className="flex h-full min-h-0 flex-col bg-pane" data-slot="file-viewer">
       <header className="flex min-h-12 items-center gap-1 border-b border-border py-1.5 pr-2 pl-4">
@@ -80,7 +92,7 @@ export function FileViewer(props: { gatewayId: string; file: ViewedFile; onClose
             <IconButton look="plain" size={32} icon={Download} label={`${saveAsLabel} ${file.name}`} tip={saveAsLabel} onClick={() => saveFile(phase.blob, file.name)} />
           </>
         )}
-        <IconButton look="plain" size={32} icon={X} label="Close" onClick={onClose} />
+        {onClose && <IconButton look="plain" size={32} icon={X} label="Close" onClick={onClose} />}
       </header>
       <div className="relative min-h-0 flex-1 overflow-auto">
         {phase.kind === 'loading' && (
@@ -88,6 +100,7 @@ export function FileViewer(props: { gatewayId: string; file: ViewedFile; onClose
             <LoaderCircle className="size-4 animate-spin text-secondary-ink" aria-hidden="true" />
           </div>
         )}
+        {phase.kind === 'waiting' && <Note text={file.kind === 'roomFile' ? 'Looking for this file in the room…' : 'This file opens once your gateway is connected.'} />}
         {phase.kind === 'failed' && (
           <div className="flex h-full flex-col items-center justify-center gap-2.5 px-8 text-center text-[13px] text-secondary-ink">
             <p role="alert">{phase.message}</p>
@@ -108,7 +121,8 @@ function brokenWords(kind: FileKind): string {
   return `${who} can’t ${kind === 'image' ? 'show this image' : 'play this file'}. You can still save it.`
 }
 
-function Shown({ kind, name, phase }: { kind: FileKind; name: string; phase: Extract<Phase, { kind: 'ready' }> }) {
+/** Drawn again only for another file: the Bots' news reaches the viewer many times a second. */
+const Shown = memo(function Shown({ kind, name, phase }: { kind: FileKind; name: string; phase: Extract<Phase, { kind: 'ready' }> }) {
   const [broken, setBroken] = useState(false)
   if (broken) return <Note text={brokenWords(kind)} />
   switch (kind) {
@@ -152,7 +166,7 @@ function Shown({ kind, name, phase }: { kind: FileKind; name: string; phase: Ext
     case 'other':
       return <Note text={`Usual Bot can’t show this kind of file. Save it to open it in another app.`} />
   }
-}
+})
 
 function CutNote() {
   return <p className="border-b border-border bg-bubble px-4 py-2 text-[12px] text-secondary-ink">Showing the first 2 MB. Save the file to see the rest.</p>

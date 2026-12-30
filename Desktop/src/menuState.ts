@@ -42,8 +42,11 @@ export function menuStateFrom(value: unknown): DesktopMenuState {
   }
 }
 
-/** Whether going from `before` to `after` needs the menu built again: Electron can turn an item on or off and tick it, but not rename it. */
+/** ⌘W closes the tab while you work in a chat's side pane, and ⇧⌘W the window, as in a browser. Otherwise ⌘W closes the window. */
+export const closesTab = (state: DesktopMenuState | null): boolean => state?.on.includes('closeTab') === true
+
+/** Whether going from `before` to `after` needs the menu built again: Electron can turn an item on or off and tick it, but not rename it or give it another key. */
 export function needsRebuild(before: DesktopMenuState, after: DesktopMenuState): boolean {
-  const words = (state: DesktopMenuState) => JSON.stringify([state.labels, state.chats, state.notifications])
+  const words = (state: DesktopMenuState) => JSON.stringify([state.labels, state.chats, state.notifications, closesTab(state)])
   return words(before) !== words(after)
 }

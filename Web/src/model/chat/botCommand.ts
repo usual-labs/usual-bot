@@ -1,4 +1,4 @@
-/** The commands a Bot ran with Hermes's `terminal` tool, for the terminal drawer's list. */
+/** The commands a Bot ran with Hermes's `terminal` tool, for the side pane's Commands tab. */
 import { field, int, nonBlank, str } from '@/gateway/json'
 import type { ToolStep, TranscriptItem } from '@/model/chat/transcriptItem'
 

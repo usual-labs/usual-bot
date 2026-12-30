@@ -11,7 +11,7 @@ import { isSpeechFile } from '@/model/chat/spokenAudio'
 import { playTime, spokenPlayTime } from '@/lib/playTime'
 import { cn } from '@/lib/utils'
 import { useChatPicture } from '@/features/thread/chatPicture'
-import { fileName, openMedia, startedPlaying, useGatewayFile, useMediaSource } from '@/features/thread/mediaSource'
+import { fileName, openAsTab, openMedia, startedPlaying, useGatewayFile, useMediaSource } from '@/features/thread/mediaSource'
 
 /** A file on the gateway a message delivered. `voice`: the reply asked for its audio as a voice message; `transcript`: what it says. */
 export function MediaView({ path, voice = false, transcript }: { path: string; voice?: boolean; transcript?: string }) {
@@ -209,7 +209,7 @@ function MediaFile({ path }: { path: string }) {
   return (
     <button
       type="button"
-      onClick={() => source?.openFile({ name, path })}
+      onClick={() => openAsTab(source, { name, path })}
       title={viewable ? `Open ${name}` : `Get ${name} from the gateway`}
       className={cn('flex w-full max-w-[360px] cursor-pointer items-center gap-2.5 rounded-[12px] border border-border bg-pane px-3 py-2.5 text-left outline-none hover:bg-selection focus-visible:ring-[3px] focus-visible:ring-ring/50')}
     >

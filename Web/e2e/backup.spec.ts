@@ -5,7 +5,7 @@ test.use({ viewport: { width: 1280, height: 800 }, acceptDownloads: true })
 
 test('backs up a Bot and restores the file as a new Bot', async ({ page }, testInfo) => {
   await page.goto('/g/demo-work/c/ops/profile')
-  const profile = page.getByRole('complementary', { name: 'Ops’s Profile' })
+  const profile = page.getByRole('tabpanel', { name: 'Profile' })
   const downloading = page.waitForEvent('download')
   await profile.getByRole('button', { name: 'Back Up' }).click()
   await expect(profile.getByText('Making a backup…')).toBeVisible()

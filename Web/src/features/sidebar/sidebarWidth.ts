@@ -30,7 +30,7 @@ export function wantedWidth(stored: number, dragging: number | null): number {
   return stored < minListWidth ? railWidth : Math.min(stored, maxWidth)
 }
 
-/** Whether the window leaves the chat its least width beside a list `list` wide and a side panel. */
+/** Whether the window leaves the chat its least width beside a list `list` wide and a side pane. */
 export function fits(windowWidth: number, list: number, panel: number): boolean {
   return windowWidth === 0 || windowWidth - list - panel >= chatMinWidth
 }

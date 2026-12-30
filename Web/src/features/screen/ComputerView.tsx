@@ -71,8 +71,8 @@ export function ComputerView({ contact, screen, thread, isOnline, onClose }: { c
 
   const running = status?.running === true && screen.hasScreen
   return (
-    <div className="flex h-full flex-col bg-window">
-      <ScreenBar title={`${name}’s Computer`} onClose={onClose} closeLabel="Close Computer" lines={lines} problem={screen.problem}>
+    <div className="flex h-full flex-col bg-pane">
+      <ScreenBar onClose={onClose} closeLabel="Close Computer" lines={lines} problem={screen.problem}>
         <StatusPill text={pill[0]} tone={pill[1]} />
         <span className="flex-1" />
         {running && control === 'you' && (
@@ -178,11 +178,14 @@ function Canvas({ screen, rfb, name }: { screen: BotScreen; rfb: React.RefObject
     // Taking over, the keys go to it at once, without a click on it first.
     if (!viewOnly) rfb.current.focus({ preventScroll: true })
   }, [viewOnly, rfb, socket])
-  // noVNC takes every key it hears. ⌘Q and ⌘W quit and close here instead of reaching the Bot's computer.
+  // noVNC takes every key it hears. ⌘Q and ⌘W quit and close here instead of reaching the Bot's computer: the
+  // page's own listener, on the window, hears them as if from there.
   useEffect(() => {
     const element = host.current
     const keep = (event: KeyboardEvent) => {
-      if (event.metaKey && ['q', 'w'].includes(event.key.toLowerCase())) event.stopPropagation()
+      if (!event.metaKey || !['q', 'w'].includes(event.key.toLowerCase())) return
+      event.stopPropagation()
+      if (!window.dispatchEvent(new KeyboardEvent('keydown', event))) event.preventDefault()
     }
     element?.addEventListener('keydown', keep, true)
     return () => element?.removeEventListener('keydown', keep, true)

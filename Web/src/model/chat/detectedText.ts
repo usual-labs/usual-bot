@@ -234,6 +234,22 @@ export function copiedPath(written: string): string {
   }
 }
 
+/** A whole code span that's a path with a file at its end, maybe with a line number after it. */
+const codePath = /^(?:~|\.{1,2})?\/?(?:[^\s`'"<>()[\]{}|*?$,;:@=\\/]+\/)*[^\s`'"<>()[\]{}|*?$,;:@=\\/]+\.[A-Za-z][A-Za-z0-9]{0,8}(?::\d+){0,2}$/
+
+/**
+ * The file a code span names, if that's what it is: Bots write paths in code more often than in words. It has
+ * a folder, as `notes.md` alone could be anywhere, and doesn't start with a site. `isRelative`: it's in the Bot's
+ * workspace, which only its own chat knows.
+ */
+export function pathInCode(code: string): { path: string; isRelative: boolean } | null {
+  if (!code.includes('/') || !codePath.test(code)) return null
+  const path = code.replace(/(?::\d+){1,2}$/, '')
+  const isRelative = !/^[~/]/.test(path)
+  if (isRelative && /^[\w-]+(?:\.[\w-]+)+\//.test(path)) return null
+  return { path, isRelative }
+}
+
 // MARK: Finding
 
 /** The line at `index`, without Markdown's marks, short enough for an event's title. */

@@ -10,7 +10,7 @@ export const chatPreferenceKeys = {
   showsXPosts: 'showXPosts',
   /** On: ⌘Return (Ctrl+Return off a Mac) sends and Return adds a line. Not on the iPhone. */
   commandReturnToSend: 'commandReturnToSend',
-  /** The Mac only: each Bot has a terminal under its chat (`TerminalDrawer`). */
+  /** The Mac only: a Bot's side pane can have terminals (`ShellTab`). */
   offersTerminal: 'offersTerminal'
 } as const
 

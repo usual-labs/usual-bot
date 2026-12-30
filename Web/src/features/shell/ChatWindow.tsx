@@ -3,17 +3,18 @@
  * in the main window, so the draft is one (`Drafts.follow`), and each window keeps its own place in the
  * conversation. Everything else opens in the main window (`openInMain`).
  *
- * A Bot's computer and its browser are such windows too: `screen` says which, and there's no chat in it.
+ * A tab of a chat's side pane can have a window too (`TabWindow`): its address says which, and there's no chat in it.
  *
  * This page has its own connection, so a chat on the gateway that isn't in use just shows.
  */
-import { Globe, LoaderCircle, type LucideIcon, MessagesSquare, Monitor, XCircle } from 'lucide-react'
+import { Globe, LoaderCircle, type LucideIcon, MessagesSquare, Monitor, PanelRight, XCircle } from 'lucide-react'
 import { Fragment, type ReactNode, useEffect } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { AskHermesHost } from '@/features/askHermes/AskHermesSheet'
-import { BotScreen } from '@/features/screen/BotScreen'
 import { NotificationHost } from '@/features/notifications/NotificationHost'
+import { TabWindow } from '@/features/pane/TabWindow'
+import { tabWindowTitle } from '@/features/pane/tabWords'
 import { AppLinksHost } from '@/features/shell/appLinks'
 import { ChatArea } from '@/features/shell/ChatArea'
 import { openInMain } from '@/features/shell/ownWindows'
@@ -21,7 +22,7 @@ import { useOwnWindowCommands } from '@/features/shell/menuCommands'
 import { useShellRoute } from '@/features/shell/navigation'
 import { ShellOverlays } from '@/features/shell/Overlays'
 import { useChatOnScreen } from '@/features/shell/routeSync'
-import { routeContactId, routeGatewayId, type ScreenKind } from '@/features/shell/routes'
+import { routeContactId, routeGatewayId, routeTab } from '@/features/shell/routes'
 import { ShellProvider, useShellState } from '@/features/shell/ShellContext'
 import { useDesktopCommands, useShortcutListener, useTypingFocus } from '@/features/shell/useShortcuts'
 import { currentCall } from '@/features/voice/currentCall'
@@ -29,6 +30,7 @@ import { PushToTalkHost } from '@/features/voice/PushToTalkPill'
 import { appLock } from '@/lib/appLock'
 import { ownWindowKind } from '@/lib/ownWindow'
 import type { AppModel } from '@/model/AppModel'
+import type { DesktopOwnWindow } from '@shared/desktopMac'
 import { watchAway } from '@/model/gateway/away'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { followOtherPages } from '@/model/gateway/otherPages'
@@ -40,8 +42,9 @@ import './shell.css'
 const words = {
   chat: { icon: MessagesSquare, title: 'Chat', what: 'this chat' },
   computer: { icon: Monitor, title: 'Computer', what: 'the computer' },
-  browser: { icon: Globe, title: 'Browser', what: 'the browser' }
-}
+  browser: { icon: Globe, title: 'Browser', what: 'the browser' },
+  tab: { icon: PanelRight, title: 'Side Pane', what: 'this tab' }
+} satisfies Record<DesktopOwnWindow, object>
 
 export function ChatWindow({ app }: { app: AppModel }) {
   const route = useShellRoute()
@@ -55,7 +58,7 @@ export function ChatWindow({ app }: { app: AppModel }) {
     if (wanted !== null && wanted !== gateway?.id && app.signedIn.some((saved) => saved.id === wanted)) app.switchTo(wanted)
   }, [app, wanted, gateway])
 
-  if (gateway && contactId !== null && wanted === gateway.id) return <Window app={app} gateway={gateway} contactId={contactId} screen={kind === 'chat' ? null : kind} />
+  if (gateway && contactId !== null && wanted === gateway.id) return <Window app={app} gateway={gateway} contactId={contactId} kind={kind} />
   if (!app.signedIn.length || app.gateways.some((saved) => saved.id === wanted)) {
     return (
       <Unavailable window={title} icon={icon} title="Not signed in" text={`Sign in to your gateway in the main window, and ${what} comes back.`}>
@@ -70,14 +73,16 @@ export function ChatWindow({ app }: { app: AppModel }) {
 
 const ignore = () => undefined
 
-function Window({ app, gateway, contactId, screen }: { app: AppModel; gateway: GatewayModel; contactId: string; screen: ScreenKind | null }) {
+function Window({ app, gateway, contactId, kind }: { app: AppModel; gateway: GatewayModel; contactId: string; kind: DesktopOwnWindow }) {
   const route = useShellRoute()
   const contact = gateway.contact(contactId)
   const shellState = useShellState({ gateway, isPhone: false, isRail: false, toggleSidebar: ignore })
   useChatOnScreen({ gateway, route, isPhone: false })
   useEffect(() => currentCall.stayWith(gateway.id, contactId), [gateway, contactId])
-  const { title } = words[screen ?? 'chat']
-  useEffect(() => setPageTitle(!contact ? title : screen ? `${contact.name}’s ${title}` : contact.name), [contact, contact?.name, screen, title])
+  const { icon, title } = words[kind]
+  const tab = kind === 'chat' ? null : routeTab(route)
+  const name = !contact ? title : tab ? tabWindowTitle(tab, contact) : contact.name
+  useEffect(() => setPageTitle(name), [name])
   useEffect(() => {
     const away = watchAway(gateway, () => appLock.isLocked)
     const stops = [appLock.subscribe(away.look), away.stop, followOtherPages(gateway)]
@@ -92,28 +97,26 @@ function Window({ app, gateway, contactId, screen }: { app: AppModel; gateway: G
   useShortcutListener()
   useDesktopCommands()
   useTypingFocus()
-  useOwnWindowCommands({ gateway, shell: shellState.ui, contactId, showsChat: !screen })
+  useOwnWindowCommands({ gateway, contactId, showsChat: !tab })
 
   const isLoading = gateway.rosterReads === 0 && !gateway.isDemo
   return (
     <ShellProvider value={shellState.ui}>
       <div className="flex h-full w-full overflow-hidden bg-window">
-        {contact && screen ? (
-          <main className="h-full w-full">
-            <BotScreen gatewayId={gateway.id} contactId={contactId} kind={screen} />
-          </main>
+        {contact && tab ? (
+          <TabWindow gateway={gateway} contact={contact} tab={tab} />
         ) : contact ? (
-          <ChatArea gateway={gateway} contactId={contactId} panelWidth={0} setPanelWidth={ignore} />
+          <ChatArea gateway={gateway} contactId={contactId} />
         ) : isLoading ? (
           <main className="grid h-full w-full place-items-center bg-pane">
-            <LoaderCircle role="status" aria-label={screen ? 'Loading' : 'Loading the chat'} className="size-4 animate-spin text-secondary-ink" />
+            <LoaderCircle role="status" aria-label={tab ? 'Loading' : 'Loading the chat'} className="size-4 animate-spin text-secondary-ink" />
           </main>
         ) : (
-          <Unavailable window={title} icon={words[screen ?? 'chat'].icon} title="No longer on the gateway" text={`This ${screen ? 'Bot' : 'chat'} was deleted or hidden. Close the window.`} />
+          <Unavailable window={title} icon={icon} title="No longer on the gateway" text={`This ${tab ? 'Bot' : 'chat'} was deleted or hidden. Close the window.`} />
         )}
       </div>
       {/* While you're in control of a Bot's computer, every key goes to it: there's nobody to talk to here. */}
-      {!screen && (
+      {!tab && (
         <>
           <ShellOverlays route={route} gatewayId={gateway.id} />
           <PushToTalkHost />

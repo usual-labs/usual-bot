@@ -67,8 +67,8 @@ export function BrowserView({ contact, browser, thread, isOnline, onClose }: { c
   const lines = isOnline ? [] : ['Offline. The page may be out of date.']
 
   return (
-    <div className="flex h-full flex-col bg-window">
-      <ScreenBar title={`${name}’s Browser`} onClose={onClose} closeLabel="Close Browser" lines={lines}>
+    <div className="flex h-full flex-col bg-pane">
+      <ScreenBar onClose={onClose} closeLabel="Close Browser" lines={lines}>
         <StatusPill text={pill[0]} tone={pill[1]} />
         {page && connection.kind === 'live' && (
           <div className="flex min-w-0 flex-col" aria-label={`Open tab: ${[page.title, page.url].filter(Boolean).join(', ')}`} role="group">

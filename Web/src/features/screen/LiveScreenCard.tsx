@@ -71,7 +71,7 @@ export function LiveScreenCard({ gateway, contact, thread, machine }: { gateway:
           <CardButton fill={isPhone} disabled={isFinishing || (!thread.canSend && !thread.isDemo) || !isOnline} onClick={() => void finish()} aria-description={`Hands the computer back if you have it, and tells ${name} to carry on.`}>
             I’m Done
           </CardButton>
-          {/* A window of its own, which opens again with the app: taking over is a press there, so a restart never does it. */}
+          {/* A tab of the side pane, which opens again with the app: taking over is a press there, so a restart never does it. */}
           <CardButton prominent fill={isPhone} onClick={open} aria-description={`Shows ${name}’s screen live, where you can take over`}>
             Open Screen
           </CardButton>
