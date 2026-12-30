@@ -145,6 +145,61 @@
   text-decoration-color: currentColor;
 }
 
+/*
+ * A long reply's shades (shadeMarks.ts): what stands out keeps its ink. Colour only, so nothing moves, and
+ * the paragraph or list item under the pointer is easy to read again, a moment after it rests there.
+ */
+.message-markdown {
+  --plain: var(--shade-plain);
+  --plain-bold: var(--shade-plain-bold);
+  --quiet: var(--shade-quiet);
+  --quiet-bold: var(--shade-quiet-bold);
+}
+.message-markdown [data-shade] {
+  transition: color 0.15s 0.1s;
+}
+.message-markdown [data-shade='plain'],
+.message-markdown li[data-shade-mark='plain']::marker {
+  color: var(--plain);
+}
+.message-markdown [data-shade='quiet'],
+.message-markdown li[data-shade-mark='quiet']::marker {
+  color: var(--quiet);
+}
+.message-markdown [data-shade='plain'] [data-streamdown='strong'],
+.message-markdown [data-streamdown='strong'] [data-shade='plain'] {
+  color: var(--plain-bold);
+}
+.message-markdown [data-shade='quiet'] [data-streamdown='strong'],
+.message-markdown [data-streamdown='strong'] [data-shade='quiet'] {
+  color: var(--quiet-bold);
+}
+.message-markdown [data-shade] :is(a.reply-link, code, a.reply-link svg.text-secondary-ink, a.reply-link svg.text-ink) {
+  color: inherit;
+}
+.message-markdown :is(p, li, h1, h2, h3, h4, h5, h6):hover {
+  --plain: var(--ink);
+  --plain-bold: var(--ink);
+  --quiet: var(--ink);
+  --quiet-bold: var(--ink);
+}
+.shades-arrive [data-shade] {
+  animation: shades-arrive 0.3s ease-out;
+}
+@keyframes shades-arrive {
+  from {
+    color: var(--ink);
+  }
+}
+@media (prefers-contrast: more) {
+  .message-markdown {
+    --plain: var(--secondary-ink);
+    --plain-bold: var(--secondary-ink);
+    --quiet: var(--shade-plain);
+    --quiet-bold: var(--shade-plain);
+  }
+}
+
 /* Find's phrase (findMarks.ts): faint in the messages it's in, bright in the one shown. */
 /* Words you're replying to, while the field for it has the keyboard (ReplyToWords). */
 ::highlight(reply-words) {

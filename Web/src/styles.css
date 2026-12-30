@@ -35,6 +35,11 @@
   --ink: #111111;
   --secondary-ink: #5c5c5c;
   --code-ink: #4d4d4d;
+  /* A long reply's lines that matter less (`shadeMarks.ts`), and what's bold in them: lighter, as bold reads darker. */
+  --shade-plain: #717171;
+  --shade-plain-bold: #8a8a8a;
+  --shade-quiet: #a8a8a8;
+  --shade-quiet-bold: #b6b6b6;
   --code-fill: #fafafa;
   --selection: #ebebeb;
   --user-bubble: #1c1c1c;
@@ -110,6 +115,10 @@
   --ink: #f0f0f0;
   --secondary-ink: #9e9e9e;
   --code-ink: #a8a8a8;
+  --shade-plain: #929292;
+  --shade-plain-bold: #7a7a7a;
+  --shade-quiet: #606060;
+  --shade-quiet-bold: #535353;
   --code-fill: #1a1a1a;
   --selection: #2a2a2a;
   --user-bubble: #3a3a3a;

@@ -1,4 +1,5 @@
 import type { SharedSettings } from '../shared/api.js'
+import type { ScoringService } from '../shared/scoring.js'
 
 /** A gateway's sign-in. */
 export interface Tokens {
@@ -31,6 +32,8 @@ export interface SavedGateway {
 export interface State {
   version: 1
   gateways: SavedGateway[]
+  /** The person's own keys for scoring replies (server/scoring.ts). */
+  scoringKeys?: Partial<Record<ScoringService, string>>
 }
 
 /** Where the sign-ins are kept: `StateStore`'s file here, the Keychain in the iPhone app. */

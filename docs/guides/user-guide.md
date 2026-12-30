@@ -1629,6 +1629,13 @@ same groups. Preferences stay on this device.
   name**, as usual; **Above the message box**, in a capsule with **Stop** or **Show**, which also holds
   a goal while it's going (click or tap its words for the goal's own bar); or **At the end of the
   chat**, where its next message goes. Rooms stay as they are.
+
+  On the Mac, **Shade long replies** keeps the lines that matter in a long reply dark, such as what you need
+  to answer or do, and fades the rest. Point at a faded paragraph to read it as usual. It needs a key of
+  your own for **Vercel AI Gateway** or **OpenRouter**: choose one under **Service**, press **Get a key**, then
+  paste it and press **Save**. Long replies in the chats and rooms you open then go to that service to be scored, each
+  with your message before it, and it's asked not to keep them. It bills your account; 80 replies cost about
+  one US cent when we tried it. **Remove** takes the key off this Mac.
 - **Gateway:** see [Settings › Gateway](#settings--gateway) below.
 - **Usage:** see what your Bots spent over the last 7, 30 or 90 days, or how many tokens they used when
   Hermes doesn't know the cost: a bar a day, for which days were busy, and the share each Bot used. The

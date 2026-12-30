@@ -85,6 +85,7 @@ export const settingsEntries: readonly SettingsEntry[] = [
   entry('privacy', 'App Lock', 'Lock', { words: 'touch id face id password' }),
     entry('privacy', 'Network', 'Built-in Tailscale', { words: 'vpn tailnet', only: 'iphone' }),
   entry('labs', labsWords.section, labsWords.statusPlace, { words: 'working typing indicator status running background experiment beta' }),
+  entry('labs', labsWords.shades, labsWords.shadeReplies, { words: 'highlight important sentences gray grey fade vercel openrouter key', only: 'mac' }),
   entry('gateway', 'Worth doing', 'Update Hermes', { words: 'checkup update plugin config problems' }),
   entry('gateway', 'Gateways', 'Add Gateway', { words: 'switch sign in another' }),
   entry('gateway', 'Connection', 'Name', { words: 'rename gateway' }),

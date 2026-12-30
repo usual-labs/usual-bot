@@ -2,10 +2,15 @@
 /** Settings › Labs, and the two places it can put what a Bot is doing. */
 import { act } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
+import { shadeDemo } from '@/demo/shades'
+import { replyShades } from '@/model/chat/shades/ReplyShades'
 import { labs } from '@/model/settings/labs'
 import { openPage, type Page } from './openPage'
 
-afterEach(() => labs.setStatusPlace('name'))
+afterEach(() => {
+  labs.setStatusPlace('name')
+  labs.setShades(false)
+})
 
 const capsule = () => document.querySelector<HTMLElement>('[data-slot=status-capsule]')
 const row = () => document.querySelector<HTMLElement>('[data-slot=status-row]')
@@ -76,4 +81,39 @@ it('has neither unless it’s chosen', async () => {
   const page = await openPage('/g/{gateway}/c/ops')
   await page.settle(100)
   expect(capsule() ?? row()).toBeNull()
+})
+
+describe('reply shading', () => {
+  const shaded = () => document.querySelectorAll('.message-markdown [data-shade]').length
+
+  it('is off, and says where replies go before it’s turned on', async () => {
+    const page = await openPage('/settings/labs')
+    await page.settle(10)
+    expect(document.querySelector('[role=switch]')?.getAttribute('aria-checked')).toBe('false')
+    expect(page.text()).toContain('go to Vercel AI Gateway to be scored')
+    expect(page.text()).not.toContain('API key')
+  })
+
+  it('takes a key once it’s on', async () => {
+    shadeDemo()
+    const page = await openPage('/settings/labs')
+    await page.settle(10)
+    await act(async () => document.querySelector<HTMLButtonElement>('[role=switch]')!.click())
+    await wait(page, () => page.has('Remove the Vercel AI Gateway key'))
+    await page.press('Remove the Vercel AI Gateway key')
+    expect(page.has('Save')).toBe(true)
+    expect(document.querySelector('input[type=password]')).not.toBeNull()
+  })
+
+  it('shades the long replies of a chat, and lets go of them when it’s turned off', async () => {
+    shadeDemo()
+    const page = await openPage('/g/{gateway}/c/forge')
+    await page.settle(400)
+    expect(shaded()).toBe(0)
+    await act(async () => labs.setShades(true))
+    await wait(page, () => shaded() > 0)
+    expect(replyShades.problem).toBeNull()
+    await act(async () => labs.setShades(false))
+    expect(shaded()).toBe(0)
+  })
 })

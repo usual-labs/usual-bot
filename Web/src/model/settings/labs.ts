@@ -1,4 +1,5 @@
 /** Settings › Labs: what's being tried out, for both apps. Kept on this device. */
+import { isScoringService, type ScoringService } from '@shared/scoring'
 import { local } from '@/lib/storage'
 import { Observable, useModel } from '@/model/observable'
 
@@ -15,16 +16,21 @@ export const labsWords = {
   section: 'Bot status',
   statusPlace: 'Show what a Bot is doing',
   statusPlaceNote: 'Working, typing, running in background or needing you.',
-  footer: 'We’re still trying these out. They may change or go.'
+  footer: 'We’re still trying these out. They may change or go.',
+  shades: 'Reply shading',
+  shadeReplies: 'Shade long replies',
+  shadeRepliesNote: 'What matters stays dark and the rest fades. Point at a faded line to read it.'
 } as const
 
 const placeKey = 'labs.statusPlace'
+const shadesKey = 'labs.shades'
+const servicesKey = 'labs.shades.service'
 
 export class Labs extends Observable {
   constructor() {
     super()
     // A chat in a window of its own follows too.
-    local.onChange(placeKey, () => this.changed())
+    for (const key of [placeKey, shadesKey, servicesKey]) local.onChange(key, () => this.changed())
   }
 
   get statusPlace(): StatusPlace {
@@ -35,6 +41,28 @@ export class Labs extends Observable {
   setStatusPlace(place: StatusPlace) {
     if (this.statusPlace === place) return
     local.set(placeKey, place === 'name' ? null : place)
+    this.changed()
+  }
+
+  /** The service that scores long replies, whose sentences are then shaded by how much they matter; `null` while that's off. The Mac only, for now. */
+  get shades(): ScoringService | null {
+    return local.get(shadesKey) === '1' ? this.shadesService : null
+  }
+
+  get shadesService(): ScoringService {
+    const kept = local.get(servicesKey)
+    return isScoringService(kept) ? kept : 'vercel'
+  }
+
+  setShades(on: boolean) {
+    if ((this.shades !== null) === on) return
+    local.set(shadesKey, on ? '1' : null)
+    this.changed()
+  }
+
+  setShadesService(service: ScoringService) {
+    if (this.shadesService === service) return
+    local.set(servicesKey, service)
     this.changed()
   }
 }

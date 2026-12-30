@@ -45,6 +45,8 @@ import { DateLabel, Transcript } from '@/features/thread/Transcript'
 import { useFinderJump, useFinding } from '@/features/thread/chatFinder'
 import { messagePins } from '@/features/thread/messagePins'
 import { receivedCount } from '@/features/thread/NewMessagesPill'
+import { useAsked } from '@/features/thread/replyShading'
+import { AskedContext } from '@/features/thread/shadeMarks'
 import { copyChatLink, useLinkedMessage } from '@/features/shell/chatLinks'
 import { isToolActivity, type Row, widgetSuccession } from '@/features/thread/transcriptRows'
 import { Centred, ConversationFrame, LoadFailed } from '@/features/thread/ThreadPane'
@@ -160,6 +162,7 @@ function RoomConversation({ gateway, contact, room, openFile }: { gateway: Gatew
   )
   // A room's widgets can't send: there's no one Bot's chat for a message to go to.
   const widgets = useMemo<WidgetChat>(() => ({ send: null, turnsEnded: 0, succession: widgetSuccession(items) }), [items])
+  const asked = useAsked(items)
 
   const live = (
     <>
@@ -276,28 +279,30 @@ function RoomConversation({ gateway, contact, room, openFile }: { gateway: Gatew
     <MessageActionsContext.Provider value={actions}>
       <MediaContext.Provider value={media}>
         <WidgetContext.Provider value={widgets}>
-          <Transcript
-            items={items}
-            load={0}
-            lineLoads={room.lineLoads}
-            rows={rows}
-            counts={counts}
-            renderRow={renderRow}
-            datedItems={datedItems}
-            newLine={newLine}
-            target={routeJump ?? linkJump.target ?? finderJump}
-            onJumped={() => {
-              if (routeJump !== null) navigation.clearMessageJump()
-              else if (linkJump.target !== null) linkJump.taken()
-              else finder?.jumpTaken()
-            }}
-            arrival={arrival}
-            sent={sent}
-            onShowDetails={navigation.toggleDetails}
-            received={receivedCount(items)}
-            header={header}
-            label={`Conversation in ${contact.name}`}
-          />
+          <AskedContext.Provider value={asked}>
+            <Transcript
+              items={items}
+              load={0}
+              lineLoads={room.lineLoads}
+              rows={rows}
+              counts={counts}
+              renderRow={renderRow}
+              datedItems={datedItems}
+              newLine={newLine}
+              target={routeJump ?? linkJump.target ?? finderJump}
+              onJumped={() => {
+                if (routeJump !== null) navigation.clearMessageJump()
+                else if (linkJump.target !== null) linkJump.taken()
+                else finder?.jumpTaken()
+              }}
+              arrival={arrival}
+              sent={sent}
+              onShowDetails={navigation.toggleDetails}
+              received={receivedCount(items)}
+              header={header}
+              label={`Conversation in ${contact.name}`}
+            />
+          </AskedContext.Provider>
           {pictures.viewer}
         </WidgetContext.Provider>
       </MediaContext.Provider>
