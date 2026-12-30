@@ -62,6 +62,7 @@ export function Caption({ text }: { text: string }) {
   return <p className="text-[12.5px] font-medium text-secondary-ink">{text}</p>
 }
 
+/** A line in the middle of the chat with nothing behind it. `Notice.tsx` has the ones that open. */
 export function NoticeLine({ text }: { text: string }) {
   return <p className="w-full text-center text-[13px] text-secondary-ink">{text}</p>
 }

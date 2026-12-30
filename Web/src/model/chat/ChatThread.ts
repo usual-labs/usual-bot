@@ -261,6 +261,8 @@ export class ChatThread extends Observable {
   readonly newLines = new NewLineKeeper()
   /** @internal */ readable: { items: ThreadState['items']; list: ReadableItem[] } | null = null
   private visible = false
+  /** @internal Notices whose time to leave is running (`fadeNotices`), by their content. */
+  fading = new WeakSet<object>()
   private told = ''
 
   constructor(
@@ -447,8 +449,8 @@ export class ChatThread extends Observable {
   }
 
   /** A notice in the transcript, and the views told. */
-  notice(text: string) {
-    this.state.addNotice(text)
+  notice(text: string, detail?: string) {
+    this.state.addNotice(text, detail)
     this.update()
   }
 

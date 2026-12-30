@@ -20,6 +20,7 @@ import { openChat } from '../navigation'
 import { Symbol } from '../Symbol'
 import { useTheme } from '../theme'
 import { useHold } from './hold'
+import { OpeningNotice } from './OpeningNotice'
 import { Words } from './Words'
 
 /** The gateway's Bots, to name the ones a message went to or came from. */
@@ -88,7 +89,7 @@ export function Code({ text }: { text: string }) {
   )
 }
 
-function Notice({ text }: { text: string }) {
+export function Notice({ text }: { text: string }) {
   const theme = useTheme()
   return <Text style={[styles.notice, { color: theme.secondary }]}>{text}</Text>
 }
@@ -123,7 +124,7 @@ export function Line({ content }: { content: Exclude<Content, { kind: Bubbles }>
     case 'approvals':
       return null
     case 'notice':
-      return <Notice text={content.text} />
+      return <OpeningNotice content={content} />
     case 'viewNotice':
       return <Notice text={content.simple} />
     case 'voiceCall':

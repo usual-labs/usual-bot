@@ -56,7 +56,7 @@ export async function createRoom(model: GatewayModel, name: string, agents: Cont
     try {
       await link.request('groups.context', settingsParams(settings, summary.id, true))
     } catch (error) {
-      room.addNotice(`The room was made, but who answers wasn’t saved, so everyone does. ${describeError(error)}`)
+      room.addNotice(`The room was made, but who answers wasn’t saved, so everyone does.`, describeError(error))
     }
   }
   void room.sync()

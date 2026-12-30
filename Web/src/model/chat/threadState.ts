@@ -10,6 +10,7 @@ import { parseBotAsk, readBotAskResult, botAskToolName } from '@/model/chat/botT
 import { readCommand } from '@/model/chat/botCommand'
 import { gatewayTurnContent, hiddenKind } from '@/model/chat/gatewayTurn'
 import { isFallback, LiveActivity } from '@/model/chat/liveActivity'
+import { joinPluginUpdates, noticeWords } from '@/model/chat/noticeWords'
 import { withLiveReaction, withRowReaction, withStoredRows } from '@/model/chat/liveReaction'
 import { pluginCardFromEvent } from '@/model/chat/pluginCard'
 import { joinedReply, lastStretch, takesCompletion } from '@/model/chat/replyRepair'
@@ -54,6 +55,7 @@ export interface CachedState {
 export const questionTimedOut = 'Nobody answered the question in time, so the Bot went on without it.'
 /** The line under a turn you stopped. */
 export const stoppedNotice = 'Stopped'
+const replyFailed = 'The reply failed.'
 
 /** Older messages count down from here, so IDs rise down the chat and none is one a view keeps for itself (-1 to -3). */
 const beforeEarlier = -1000
@@ -174,7 +176,7 @@ export class ThreadState {
     const state = new ThreadState()
     const items = field(cached, 'items')
     if (!Array.isArray(items)) return state
-    state.items = (items as TranscriptItem[]).map(readAgain)
+    state.items = joinPluginUpdates((items as TranscriptItem[]).map(readAgain))
     state.isRunning = false
     state.nextId = int(field(cached, 'nextId')) ?? items.reduce((most: number, item) => Math.max(most, (int(field(item, 'id')) ?? 0) + 1), 0)
     state.turnStart = state.items.length
@@ -208,7 +210,8 @@ export class ThreadState {
 
   /** Keeps only the last `limit` items, for the offline cache. A running turn is cut off. */
   trimmed(limit: number): CachedState {
-    const items = this.items.slice(-limit)
+    // One that leaves by itself isn't kept: nothing would take it away again.
+    const items = this.items.filter(({ content }) => content.kind !== 'notice' || content.fades === undefined).slice(-limit)
     return { items, draft: '', isRunning: false, nextId: this.nextId, turnStart: items.length, replyTimes: keptReplyTimes(this.replyTimes, items) }
   }
 
@@ -286,9 +289,10 @@ export class ThreadState {
     this.append({ kind: 'output', text })
   }
 
-  addNotice(text: string) {
+  /** `detail` goes behind the notice's Show More. */
+  addNotice(text: string, detail?: string) {
     this.sealDraft()
-    this.append({ kind: 'notice', text })
+    this.append({ kind: 'notice', text, ...(detail === undefined ? {} : { detail }) })
   }
 
   /**
@@ -443,15 +447,20 @@ export class ThreadState {
   private show(payload: unknown) {
     const text = nonBlank(str(field(payload, 'text')))
     if (text === undefined) return
+    const detail = nonBlank(str(field(payload, 'detail')))
+    const fades = str(field(payload, 'kind')) === 'ttl' ? num(field(payload, 'ttl_ms')) : undefined
+    const content: Content = { kind: 'notice', text, ...(detail === undefined ? {} : { detail }), ...(fades === undefined || fades <= 0 ? {} : { fades }) }
     const key = str(field(payload, 'key'))
     const id = key === undefined ? undefined : this.keyedNotices.get(key)
     const index = id === undefined ? -1 : this.items.findIndex((item) => item.id === id)
     if (index >= 0) {
-      this.replaceItem(index, { ...this.items[index], content: { kind: 'notice', text } })
+      this.replaceItem(index, { ...this.items[index], content })
       return
     }
-    this.append({ kind: 'notice', text })
+    this.append(content)
     if (key !== undefined) this.keyedNotices.set(key, this.nextId - 1)
+    // Joined to an earlier one, the new item goes: it's the newest, so nothing before it moves.
+    this.items = joinPluginUpdates(this.items)
   }
 
   private clearNotice(payload: unknown) {
@@ -459,6 +468,11 @@ export class ThreadState {
     const id = key === undefined ? undefined : this.keyedNotices.get(key)
     if (key === undefined || id === undefined) return
     this.keyedNotices.delete(key)
+    this.removeNotice(id)
+  }
+
+  /** Takes a notice away: Hermes took it back, or its time is up (`fades`). */
+  removeNotice(id: number) {
     const index = this.items.findIndex((item) => item.id === id)
     if (index < 0) return
     this.items = this.items.filter((_, at) => at !== index)
@@ -482,7 +496,10 @@ export class ThreadState {
         this.append({ kind: 'assistant', text })
       } else this.setStreamed('')
       const error = nonBlank(str(field(payload, 'error')))
-      this.append({ kind: 'notice', text: (partial ? error : (text ?? error)) ?? 'The reply failed.' })
+      const said = (partial ? error : (text ?? error)) ?? replyFailed
+      const words = noticeWords({ text: said })
+      // The failure card stands in for it, then the notice is all that's left: a long error goes behind it.
+      this.append(words.more ? { kind: 'notice', text: replyFailed, detail: said } : { kind: 'notice', text: said })
       this.failure = failureFromComplete(payload, this.nextId - 1)
     } else if (this.streamed !== '') {
       // A reconnect can leave only the tail of what streamed: Hermes's `text` is the last stretch.

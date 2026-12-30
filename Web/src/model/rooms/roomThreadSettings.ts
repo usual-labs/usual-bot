@@ -16,7 +16,7 @@ export abstract class RoomThreadSettings extends Observable {
   abstract readonly context: RoomContext
   abstract state: RoomState
   abstract update(): void
-  abstract addNotice(text: string): void
+  abstract addNotice(text: string, detail?: string): void
   abstract sync(): Promise<void>
 
   /** The room's purpose, notes and who answers; `null` where the gateway's Hermes has none (before 0.23). */

@@ -18,8 +18,11 @@ export type Content =
   | { kind: 'member'; id: string; text: string }
   /** Consecutive tool calls, shown as one collapsible line. */
   | { kind: 'activity'; steps: ToolStep[] }
-  /** A centred system line, e.g. "Stopped" or an error. */
-  | { kind: 'notice'; text: string }
+  /**
+   * A centred system line, e.g. "Stopped" or an error, which `noticeWords` keeps short. `detail`: what's
+   * behind its Show More, when that came apart. `fades`: it leaves this long (ms) after you see it.
+   */
+  | { kind: 'notice'; text: string; detail?: string; fades?: number }
   /** A notice as offline copies from when the app had two views hold it. New ones are a `notice`. */
   | { kind: 'viewNotice'; simple: string }
   /** What a background task (`/bg`) came back with: the task you gave and the Bot's answer. */

@@ -9,6 +9,8 @@ import { parseProcesses, sameProcesses } from '@/model/chat/backgroundProcess'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import { hiddenKind, news } from '@/model/chat/gatewayTurn'
 import { widgetPrefix } from '@/model/chat/queuedMessage'
+import { shortened } from '@/model/chat/prompts'
+import { plainProcessFailure } from '@/model/chat/resultReports'
 import { parseHistory } from '@/model/chat/transcriptItem'
 
 /** How often a background task that may have finished out of sight is looked up, and running processes listed. */
@@ -88,7 +90,7 @@ export class ThreadSideWork {
       },
       (error) => {
         this.backgroundTasks = this.backgroundTasks.filter((task) => task.id !== localId)
-        this.notice(`Couldn’t start “${text}” in the background: ${describeError(error)}`)
+        this.notice('Couldn’t start the background task', `${text}\n\n${describeError(error)}`)
       }
     )
   }
@@ -107,7 +109,7 @@ export class ThreadSideWork {
     const finished = (preview: string) => this.context.alert({ id: uuid(), kind: 'taskFinished', subtitle: task, preview: bannerText(preview) })
     if (text.startsWith('error: ')) {
       const reason = text.slice('error: '.length)
-      this.state.addNotice(`The background task “${task}” failed: ${reason}`)
+      this.state.addNotice(plainProcessFailure, `${task}\n\n${reason}`)
       return finished(reason)
     }
     const result = text || 'It finished without an answer.'
@@ -286,7 +288,7 @@ export class ThreadSideWork {
     )
     // A task the gateway never confirmed may not have started at all.
     const lost = this.backgroundTasks.filter((task) => task.id.startsWith('local-') && unanswered.has(task.id))
-    for (const task of lost) this.state.addNotice(`Usual Bot went offline as “${task.task}” started. If no answer comes, start it again.`)
+    for (const task of lost) this.state.addNotice(`Usual Bot went offline as “${shortened(task.task)}” started. If no answer comes, start it again.`)
     this.backgroundTasks = this.backgroundTasks.filter((task) => !lost.includes(task))
     this.update()
   }

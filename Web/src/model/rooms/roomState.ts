@@ -19,7 +19,7 @@ export function mentionsIn(text: string): string[] {
 const memberIds = (value: unknown): string[] => rows(value).flatMap((id) => (typeof id === 'string' ? [id] : []))
 const andList = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' })
 
-type Entry = { kind: 'event'; event: RoomEvent } | { kind: 'notice'; text: string; date: number }
+type Entry = { kind: 'event'; event: RoomEvent } | { kind: 'notice'; text: string; detail?: string; date: number }
 
 const sameNames = (lhs: ReadonlyMap<string, string>, rhs: ReadonlyMap<string, string>) => lhs.size === rhs.size && [...lhs].every(([key, value]) => rhs.get(key) === value)
 
@@ -108,7 +108,7 @@ export class RoomState {
       if (entry.kind === 'event') {
         renamed.applyEvent(entry.event)
         renamed.cursor = entry.event.seq
-      } else renamed.append({ kind: 'notice', text: entry.text }, entry.date)
+      } else renamed.append({ kind: 'notice', text: entry.text, ...(entry.detail === undefined ? {} : { detail: entry.detail }) }, entry.date)
     }
     renamed.history = this.history
     // As the room's status last reported them; the log's own changes were replayed above.
@@ -335,10 +335,11 @@ export class RoomState {
     return this.members.filter((member) => handles.has(member.handle.toLowerCase()) && member.id !== author).map((member) => member.id)
   }
 
-  addNotice(text: string) {
+  addNotice(text: string, detail?: string) {
     const date = Date.now()
-    this.append({ kind: 'notice', text }, date)
-    this.history.push({ kind: 'notice', text, date })
+    const notice = { kind: 'notice' as const, text, ...(detail === undefined ? {} : { detail }) }
+    this.append(notice, date)
+    this.history.push({ ...notice, date })
   }
 
   /** Adds an answer to the newest message's approvals line (`AnsweredApproval`), or starts one. */

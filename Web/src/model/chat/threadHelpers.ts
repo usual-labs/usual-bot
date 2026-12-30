@@ -10,6 +10,7 @@ import { bool, field, nonBlank, str } from '@/gateway/json'
 import { describeError } from '@/gateway/errors'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import { endedHelper, type Helper } from '@/model/chat/liveActivity'
+import { shortened } from '@/model/chat/prompts'
 
 /** What a helper printed lately (`subagent.tail`). */
 export interface HelperOutput {
@@ -126,10 +127,10 @@ export class ThreadHelpers {
       .request('subagent.steer', { session_id: sessionId, subagent_id: helper.subagentId, text })
       .then(
         (result) => {
-          if (str(field(result, 'status')) === 'rejected') this.state.addNotice(`“${helper.goal}” couldn’t take your message. It may be finishing.`)
+          if (str(field(result, 'status')) === 'rejected') this.state.addNotice(`“${shortened(helper.goal)}” couldn’t take your message. It may be finishing.`)
           else this.state.live.changeHelper(id, (item) => ({ ...item, steer: text }))
         },
-        (error: unknown) => this.state.addNotice(`Couldn’t send that to “${helper.goal}”: ${describeError(error)}`)
+        (error: unknown) => this.state.addNotice(`Couldn’t send that to “${shortened(helper.goal)}”: ${describeError(error)}`)
       )
       .finally(() => {
         this.busyHelpers.delete(id)

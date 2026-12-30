@@ -1556,6 +1556,11 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
     `config.yaml`, and never writes over it. The GET returns the whole config file; only
     `command_allowlist` is kept.
   - Only taking an allow away is here, by decision; adding rules stays out.
+- **A notice is one short line; the rest is behind Show More** (`noticeWords.ts`). Hermes writes its notices
+  for a terminal and sends only their text, so the ones people meet are told by their wording. When Hermes
+  changes it, they fold whole as "Message from Hermes" until the app catches up: check the patterns
+  against the files they name when you raise the Hermes version. Plugin updates in a row join into one line, and one Hermes means to leave
+  (`kind: "ttl"`) goes once its time has passed with the chat on screen, as you could be away for all of it.
 - **Answered approvals fold into one line per turn,** not a notice each: a new answer joins the approvals
   line since the turn began, even with steps between. A turn started on another device may have no item here
   that starts it yet, so while a reply runs only a line from this turn counts. Each answer keeps whether it
