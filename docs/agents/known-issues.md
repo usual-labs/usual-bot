@@ -114,11 +114,11 @@ How the apps are built, and the traps that come with that, are in [mac.md](mac.m
   turns fall back to how other notices look: nothing breaks, the fold and the push skip just stop.
   The apps (`Web/src/model/chat/botTalk.ts`) and the plugin (`turns.bot_sender`) each parse it; change
   both.
-- **A Bot's live reaction to a message without a row often waits for the next load.** The app
-  places it only when the target is certain (decisions.md › Messages): two messages sent this
-  session, or a card or routine's result after yours, leave it unshown until the chat loads
-  again. "The newest user row" counts every row Hermes stores as `user` (`isUserRow` in
-  `Web/src/model/chat/liveReaction.ts`); a hidden prompt (a widget's) is one too and can't be seen here, so
+- **A Bot's live reaction can wait for the turn's end, or the next load.** The app places it only when
+  the target is certain (decisions.md › Messages). A message you add while the Bot works waits for the
+  turn's end; one whose turn also shows your answer to its question, or a card or routine's result
+  after yours, can wait for the next load. "The newest user row" counts every row Hermes stores as
+  `user` (`isUserRow` in `Web/src/model/chat/liveReaction.ts`); a hidden prompt (a widget's) is one too and can't be seen here, so
   a reaction by `newest_role` right after one lands on it. The model's line on a card, `[<plugin id>
   posted a card <ref>]`, also stands for its sidebar preview: if Hermes rewords it, the preview shows the
   line as it is.
