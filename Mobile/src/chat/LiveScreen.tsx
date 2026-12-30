@@ -13,7 +13,7 @@ import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useModel } from '@/model/observable'
 import { useApp } from '@/model/react'
 import type { BotMachine } from '@/model/screen/setUpAsk'
-import { Button } from '../Controls'
+import { Button, PlainButton } from '../Controls'
 import { navigation } from '../navigation'
 import { phoneHub } from '../screen/ways'
 import { Symbol } from '../Symbol'
@@ -51,9 +51,9 @@ export function LiveScreen({ gateway, contact, thread, machine }: { gateway: Gat
           {title ?? ''}
         </Text>
         {(ask || hide) && (
-          <Pressable onPress={() => (ask ? thread.skipComputerAsk() : hide?.())} accessibilityRole="button" accessibilityLabel={ask ? 'Skip' : 'Hide'} accessibilityHint={`Puts this away. Nothing is sent to ${name}.`} hitSlop={14}>
+          <PlainButton onPress={() => (ask ? thread.skipComputerAsk() : hide?.())} accessibilityRole="button" accessibilityLabel={ask ? 'Skip' : 'Hide'} accessibilityHint={`Puts this away. Nothing is sent to ${name}.`} hitSlop={14}>
             <Symbol name="xmark" size={15} color={theme.secondary} />
-          </Pressable>
+          </PlainButton>
         )}
       </View>
       {ask && (

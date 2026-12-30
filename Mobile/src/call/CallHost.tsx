@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react'
-import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from 'react-native'
+import { AccessibilityInfo, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useModel } from '@/model/observable'
 import { watch } from '@/model/watch/watch'
+import { PlainButton } from '../Controls'
 import { page } from '../pages/made/live'
 import { type Page, PageView } from '../PageView'
 import { useTheme } from '../theme'
@@ -20,9 +21,9 @@ export function CallHost({ isShown, onOpen }: { /** Its chat is on screen, with 
         <LivePage key={page.id} call={page} />
       ))}
       {current && !isShown(current) && (
-        <Pressable onPress={() => onOpen(current)} accessibilityRole="button" style={[styles.back, { bottom: insets.bottom + 84, backgroundColor: theme.call }]}>
+        <PlainButton onPress={() => onOpen(current)} accessibilityRole="button" style={[styles.back, { bottom: insets.bottom + 84, backgroundColor: theme.call }]}>
           <Text style={styles.words}>On a call with {current.bot}. Tap to go back to it</Text>
-        </Pressable>
+        </PlainButton>
       )}
     </>
   )

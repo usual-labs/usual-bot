@@ -1,6 +1,6 @@
 /** A turn that ended without a whole reply: what happened in plain words, Hermes's own under it, the one thing to do about it, and its code. */
 import * as Clipboard from 'expo-clipboard'
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native'
+import { Linking, StyleSheet, Text, View } from 'react-native'
 import { announce } from '@/components/announce'
 import { reportProblem } from '@/features/report/reportRequests'
 import type { ChatThread } from '@/model/chat/ChatThread'
@@ -8,7 +8,7 @@ import { type FailureAction, failureAction, failureErrorCode, failureHint, failu
 import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useModel } from '@/model/observable'
-import { Button } from '../Controls'
+import { Button, PlainButton } from '../Controls'
 import { Quiet } from '../chat/Start'
 import { usePlace } from '../chat/place'
 import { openModels } from '../profile/ModelPage'
@@ -106,13 +106,13 @@ function Code({ code }: { code: string }) {
   const theme = useTheme()
   return (
     <View style={styles.codes}>
-      <Pressable onPress={() => void Clipboard.setStringAsync(code).then(() => announce('Copied'))} accessibilityRole="button" accessibilityLabel={`Error code ${code}`} accessibilityHint="Copies it" hitSlop={8} style={styles.code}>
+      <PlainButton onPress={() => void Clipboard.setStringAsync(code).then(() => announce('Copied'))} accessibilityRole="button" accessibilityLabel={`Error code ${code}`} accessibilityHint="Copies it" hitSlop={8} style={styles.code}>
         <Text style={{ fontFamily: 'Menlo', fontSize: 13, color: theme.secondary }}>{code}</Text>
         <Text style={{ fontSize: 14, color: theme.ink }}>Copy</Text>
-      </Pressable>
-      <Pressable onPress={() => reportProblem()} accessibilityRole="button" hitSlop={8}>
+      </PlainButton>
+      <PlainButton onPress={() => reportProblem()} accessibilityRole="button" hitSlop={8}>
         <Text style={{ fontSize: 14, color: theme.ink }}>Report a Problem</Text>
-      </Pressable>
+      </PlainButton>
     </View>
   )
 }

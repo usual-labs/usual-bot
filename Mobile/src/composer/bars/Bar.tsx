@@ -1,7 +1,8 @@
 /** What the bars over the message box share: how one looks, one that opens, and the strip that keeps all but the first folded. */
 import { type ReactNode, useEffect, useState } from 'react'
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { type ComposerBar, orderedBars } from '@/features/composer/ComposerBars'
+import { PlainButton } from '../../Controls'
 import { Symbol } from '../../Symbol'
 import { useTheme } from '../../theme'
 
@@ -28,7 +29,7 @@ export function OpeningBar({ lead, title, words, aside, spoken, hint, button, st
   return (
     <View style={[styles.bar, { backgroundColor: theme.floating, borderColor: theme.border }]}>
       <View style={styles.row}>
-        <Pressable onPress={() => setOpen(!isOpen)} accessibilityRole="button" accessibilityLabel={spoken} accessibilityHint={hint} accessibilityState={{ expanded: isOpen }} hitSlop={6} style={styles.head}>
+        <PlainButton onPress={() => setOpen(!isOpen)} accessibilityRole="button" accessibilityLabel={spoken} accessibilityHint={hint} accessibilityState={{ expanded: isOpen }} hitSlop={6} style={styles.head}>
           <LeadMark lead={lead} />
           {title && <Text style={[styles.title, { color: theme.ink }]}>{title}</Text>}
           {/* Open, what's under it says the words in full. */}
@@ -37,7 +38,7 @@ export function OpeningBar({ lead, title, words, aside, spoken, hint, button, st
           </Text>
           {!isOpen && aside && <Text style={[styles.aside, { color: theme.secondary }]}>{aside}</Text>}
           <Symbol name={isOpen ? 'chevron.down' : 'chevron.up'} size={12} color={theme.secondary} />
-        </Pressable>
+        </PlainButton>
         {!isOpen && button}
       </View>
       {isOpen && (
@@ -60,18 +61,18 @@ function LeadMark({ lead }: { lead: Lead }) {
 export function BarAction({ title, label, hint, disabled = false, onPress }: { title: string; label?: string; hint?: string; disabled?: boolean; onPress: () => void }) {
   const theme = useTheme()
   return (
-    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label ?? title} accessibilityHint={hint} accessibilityState={{ disabled }} hitSlop={10}>
+    <PlainButton onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label ?? title} accessibilityHint={hint} accessibilityState={{ disabled }} hitSlop={10}>
       <Text style={{ color: theme.ink, fontSize: 14, fontWeight: '600', opacity: disabled ? 0.4 : 1 }}>{title}</Text>
-    </Pressable>
+    </PlainButton>
   )
 }
 
 export function BarIcon({ symbol, label, hint, disabled = false, onPress }: { symbol: string; label: string; hint?: string; disabled?: boolean; onPress: () => void }) {
   const theme = useTheme()
   return (
-    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint} accessibilityState={{ disabled }} hitSlop={6} style={[styles.icon, { opacity: disabled ? 0.35 : 1 }]}>
+    <PlainButton onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint} accessibilityState={{ disabled }} hitSlop={6} style={[styles.icon, { opacity: disabled ? 0.35 : 1 }]}>
       <Symbol name={symbol} size={15} color={theme.secondary} />
-    </Pressable>
+    </PlainButton>
   )
 }
 
@@ -104,7 +105,7 @@ export function BarStrip({ bars }: { bars: readonly ComposerBar[] }) {
           {first.node}
         </View>
         {isSeveral && (
-          <Pressable
+          <PlainButton
             onPress={() => setOpen(!isOpen)}
             accessibilityRole="button"
             accessibilityLabel={isOpen ? 'Show fewer' : `${rest.length} more`}
@@ -113,7 +114,7 @@ export function BarStrip({ bars }: { bars: readonly ComposerBar[] }) {
             style={[styles.more, { backgroundColor: theme.floating, borderColor: theme.border }]}
           >
             {isOpen ? <Symbol name="chevron.down" size={13} color={theme.ink} /> : <Text style={{ color: theme.ink, fontSize: 14, fontWeight: '600' }}>+{rest.length}</Text>}
-          </Pressable>
+          </PlainButton>
         )}
       </View>
     </View>

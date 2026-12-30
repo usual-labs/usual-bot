@@ -2,6 +2,7 @@ import { Image } from 'expo-image'
 import { useContext, useState } from 'react'
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native'
 import { fileName } from '@/features/thread/mediaSource'
+import { PlainButton } from '../Controls'
 import { useHold } from '../chat/hold'
 import { useTheme } from '../theme'
 import { usePicture } from './pictureOf'
@@ -51,9 +52,9 @@ export function FileProblem({ name, message, retry }: { name: string; message: s
       </Text>
       <Text style={{ color: theme.secondary, fontSize: 14, lineHeight: 19 }}>{message}</Text>
       {retry && (
-        <Pressable onPress={retry} accessibilityRole="button" hitSlop={10}>
+        <PlainButton onPress={retry} accessibilityRole="button" hitSlop={10}>
           <Text style={{ color: theme.ink, fontSize: 14, fontWeight: '600' }}>Try Again</Text>
-        </Pressable>
+        </PlainButton>
       )}
     </View>
   )

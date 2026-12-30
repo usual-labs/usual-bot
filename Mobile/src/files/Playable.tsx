@@ -9,6 +9,7 @@ import { ActivityIndicator, Pressable, Share, StyleSheet, Text, View } from 'rea
 import { fileName } from '@/features/thread/mediaSource'
 import { claimSound, onSoundClaimed } from '@/model/voice/sounds'
 import { native } from '../../modules/phone-parts'
+import { PlainButton } from '../Controls'
 import { useHold } from '../chat/hold'
 import { Menu } from '../kit/Menu'
 import { icon } from '../kit/symbols'
@@ -99,14 +100,14 @@ export function Sound({ path, isVoice, transcript }: { path: string; isVoice: bo
     <View style={styles.sound}>
       {!isVoice && <Name path={path} file={phase.kind === 'ready' ? phase.file : null} symbol="waveform" />}
       <View style={styles.row}>
-        <Pressable {...hold} onPress={() => (phase.kind === 'failed' ? retry() : playing ? player.pause() : play())} disabled={phase.kind !== 'failed' && !isReady} accessibilityRole="button" accessibilityLabel={phase.kind === 'failed' ? 'Try Again' : isUnplayable ? `Can’t play ${name}` : !isReady ? `Getting ${name}` : `${playing ? 'Pause' : 'Play'} ${name}`} hitSlop={8} style={[styles.play, { backgroundColor: theme.ink }]}>
+        <PlainButton {...hold} onPress={() => (phase.kind === 'failed' ? retry() : playing ? player.pause() : play())} disabled={phase.kind !== 'failed' && !isReady} accessibilityRole="button" accessibilityLabel={phase.kind === 'failed' ? 'Try Again' : isUnplayable ? `Can’t play ${name}` : !isReady ? `Getting ${name}` : `${playing ? 'Pause' : 'Play'} ${name}`} hitSlop={8} style={[styles.play, { backgroundColor: theme.ink }]}>
           {phase.kind === 'failed' ? <Symbol name="arrow.clockwise" size={15} color={theme.pane} /> : isUnplayable ? <Symbol name="speaker.slash.fill" size={15} color={theme.pane} /> : !isReady ? <ActivityIndicator size="small" color={theme.pane} /> : <Symbol name={playing ? 'pause.fill' : 'play.fill'} size={15} color={theme.pane} />}
-        </Pressable>
+        </PlainButton>
         <View style={styles.along}>
           <Wave levels={look?.levels ?? none} progress={length > 0 && (playing || currentTime > 0) ? Math.min(1, currentTime / length) : 0} label={`Position in ${name}`} spoken={`${clock(currentTime)} of ${clock(length)}`} disabled={!isReady} seek={seek} />
           <View style={styles.under}>
             <Text style={[styles.time, { color: theme.secondary }]}>{isReady ? clock(shown) : '–:––'}</Text>
-            <Pressable
+            <PlainButton
               onPress={() => {
                 const next = speeds[(speeds.indexOf(speed) + 1) % speeds.length]!
                 setSpeed(next)
@@ -118,16 +119,16 @@ export function Sound({ path, isVoice, transcript }: { path: string; isVoice: bo
               style={[styles.speed, { borderColor: theme.border }]}
             >
               <Text style={{ color: theme.ink, fontSize: 12, fontWeight: '600', fontVariant: ['tabular-nums'] }}>{speed}×</Text>
-            </Pressable>
+            </PlainButton>
           </View>
         </View>
       </View>
       {problem && <Text style={[styles.problem, { color: theme.secondary }]}>{problem}</Text>}
       {transcript !== undefined && transcript !== '' && (
         <>
-          <Pressable onPress={() => setShowsWords(!showsWords)} accessibilityRole="button" accessibilityState={{ expanded: showsWords }} hitSlop={8}>
+          <PlainButton onPress={() => setShowsWords(!showsWords)} accessibilityRole="button" accessibilityState={{ expanded: showsWords }} hitSlop={8}>
             <Text style={{ color: theme.secondary, fontSize: 14, fontWeight: '500' }}>{showsWords ? 'Hide Transcript' : 'Show Transcript'}</Text>
-          </Pressable>
+          </PlainButton>
           {showsWords && (
             <Text selectable style={{ color: theme.ink, fontSize: 15, lineHeight: 21 }}>
               {transcript}

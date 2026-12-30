@@ -1,9 +1,10 @@
 /** JSON in a reply: a tree you open and close, or the code as written. */
 import * as Clipboard from 'expo-clipboard'
 import { useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { ScrollView, StyleSheet, Text, View } from 'react-native'
 import { announce } from '@/components/announce'
 import { initiallyOpen, isContainer, type JSONNode, jsonRows, opener, summary } from '@/features/thread/jsonTree'
+import { PlainButton } from '../Controls'
 import { asTallAsInside } from '../kit/rows'
 import { Symbol } from '../Symbol'
 import { useTheme } from '../theme'
@@ -20,13 +21,13 @@ export function JSONBlock({ code, tree }: { code: string; tree: JSONNode }) {
           const opens = isContainer(row.node)
           const isOpen = open.has(row.id)
           return (
-            <Pressable key={row.id} disabled={!opens} onPress={() => toggle(row.id)} accessibilityRole={opens ? 'button' : 'text'} accessibilityState={opens ? { expanded: isOpen } : undefined} style={[styles.row, { paddingLeft: row.depth * 14 }]}>
+            <PlainButton key={row.id} disabled={!opens} onPress={() => toggle(row.id)} accessibilityRole={opens ? 'button' : 'text'} accessibilityState={opens ? { expanded: isOpen } : undefined} style={[styles.row, { paddingLeft: row.depth * 14 }]}>
               <View style={styles.arrow}>{opens && <Symbol name={isOpen ? 'chevron.down' : 'chevron.right'} size={10} color={theme.secondary} />}</View>
               <Text style={[styles.code, { color: theme.ink }]}>
                 {row.label !== null && <Text style={{ color: theme.secondary }}>{row.label}: </Text>}
                 {isOpen ? opener(row.node) : summary(row.node)}
               </Text>
-            </Pressable>
+            </PlainButton>
           )
         })
       ) : (
@@ -45,13 +46,13 @@ export function CodeFrame({ title, code, other, children }: { title: string; cod
       <View style={styles.bar}>
         <Text style={{ flex: 1, color: theme.secondary, fontSize: 13 }}>{title}</Text>
         {other && (
-          <Pressable onPress={other.run} accessibilityRole="button" hitSlop={10}>
+          <PlainButton onPress={other.run} accessibilityRole="button" hitSlop={10}>
             <Text style={tool}>{other.title}</Text>
-          </Pressable>
+          </PlainButton>
         )}
-        <Pressable onPress={() => void Clipboard.setStringAsync(code).then(() => announce('Copied'))} accessibilityRole="button" accessibilityLabel="Copy code" hitSlop={10}>
+        <PlainButton onPress={() => void Clipboard.setStringAsync(code).then(() => announce('Copied'))} accessibilityRole="button" accessibilityLabel="Copy code" hitSlop={10}>
           <Text style={tool}>Copy</Text>
-        </Pressable>
+        </PlainButton>
       </View>
       <ScrollView horizontal style={asTallAsInside} contentContainerStyle={styles.inside} showsHorizontalScrollIndicator={false}>
         <View>{children}</View>

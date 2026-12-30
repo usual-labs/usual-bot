@@ -16,6 +16,7 @@ import { type DetectedItem, detectedParts } from '@/model/chat/detectedText'
 import { phraseRanges } from '@/model/search/findPhrase'
 import { watch } from '@/model/watch/watch'
 import { type MeasuredRun, native } from '../../modules/phone-parts'
+import { PlainButton } from '../Controls'
 import { Files, type FileSource } from '../files/source'
 import type { MenuEntry } from '../kit/Menu'
 import { openSheet } from '../kit/pages'
@@ -104,11 +105,11 @@ const Cells = memo(function Cells({ grid, row, isLast }: { grid: Grid; row: numb
         const room = letters.size * PixelRatio.getFontScale() * arrowRoom
         const arrow = <View style={[styles.arrow, { width: room }]}>{sorted && <Symbol name={sorted.ascending ? 'chevron.up' : 'chevron.down'} size={room * 0.8} color={theme.secondary} />}</View>
         return (
-          <Pressable key={column} onPress={() => onSort(column)} accessibilityRole="button" accessibilityLabel={name} accessibilityValue={{ text: sorted ? (sorted.ascending ? 'Sorted ascending' : 'Sorted descending') : 'Not sorted' }} accessibilityHint="Sorts the table by this column" style={[box, styles.name]}>
+          <PlainButton key={column} onPress={() => onSort(column)} accessibilityRole="button" accessibilityLabel={name} accessibilityValue={{ text: sorted ? (sorted.ascending ? 'Sorted ascending' : 'Sorted descending') : 'Not sorted' }} accessibilityHint="Sorts the table by this column" style={[box, styles.name]}>
             {alignment === 'trailing' && arrow}
             <View style={styles.words}>{cell}</View>
             {alignment !== 'trailing' && arrow}
-          </Pressable>
+          </PlainButton>
         )
       })}
     </View>

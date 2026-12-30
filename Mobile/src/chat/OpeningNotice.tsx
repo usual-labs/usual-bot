@@ -1,8 +1,9 @@
 /** A notice in a chat: one short line, and a card with the rest behind Show More (`noticeWords`). */
 import { useContext, useState } from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { StyleSheet, Text, View } from 'react-native'
 import { askHermes } from '@/features/askHermes/askHermes'
 import { type NoticeContent, noticeRequest, noticeWords } from '@/model/chat/noticeWords'
+import { PlainButton } from '../Controls'
 import { useTheme } from '../theme'
 import { useHold } from './hold'
 import { Notice, TheBot } from './Lines'
@@ -19,11 +20,11 @@ export function OpeningNotice({ content }: { content: NoticeContent }) {
   const under = (index: number) => (index === 0 ? undefined : { borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.border })
   return (
     <View style={styles.notice}>
-      <Pressable {...hold} onPress={() => setOpen(!open)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`${line}, ${open ? 'Show Less' : 'Show More'}`} accessibilityState={{ expanded: open }}>
+      <PlainButton {...hold} onPress={() => setOpen(!open)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`${line}, ${open ? 'Show Less' : 'Show More'}`} accessibilityState={{ expanded: open }}>
         <Text style={[styles.line, { color: theme.secondary }]}>
           {line} · <Text style={{ color: theme.ink, fontWeight: '500' }}>{open ? 'Show Less' : 'Show More'}</Text>
         </Text>
-      </Pressable>
+      </PlainButton>
       {open && (
         <View style={[styles.card, { backgroundColor: theme.codeFill, borderColor: theme.border }]}>
           {rows.map(({ name, value, isCode }, index) => (
@@ -38,9 +39,9 @@ export function OpeningNotice({ content }: { content: NoticeContent }) {
             </Text>
           ))}
           {ask && (
-            <Pressable onPress={() => askHermes({ message: noticeRequest(ask.request, bot) })} accessibilityRole="button" style={[styles.ask, under(rows.length + paragraphs.length)]}>
+            <PlainButton onPress={() => askHermes({ message: noticeRequest(ask.request, bot) })} accessibilityRole="button" style={[styles.ask, under(rows.length + paragraphs.length)]}>
               <Text style={{ color: theme.ink, fontSize: 15, fontWeight: '600' }}>{ask.label}</Text>
-            </Pressable>
+            </PlainButton>
           )}
         </View>
       )}

@@ -6,7 +6,7 @@
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect'
 import * as Haptics from 'expo-haptics'
 import { type ComponentRef, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
-import { Alert, Keyboard, Linking, Pressable, StyleSheet, Text, TextInput, type TextInputContentSizeChangeEvent, View } from 'react-native'
+import { Alert, Keyboard, Linking, StyleSheet, Text, TextInput, type TextInputContentSizeChangeEvent, View } from 'react-native'
 import { announce } from '@/components/announce'
 import { cornerButtons } from '@/features/composer/ComposerButtons'
 import { pastesGoAsText, puttingBack, withPastes } from '@/features/composer/longPaste'
@@ -22,6 +22,7 @@ import { VoiceNoteRecorder } from '@/model/voice/voiceNoteRecorder'
 import { stopwatch, Tally, watch } from '@/model/watch/watch'
 import { native as parts } from '../../modules/phone-parts'
 import { native as pastes } from '../../modules/picture-paste'
+import { PlainButton } from '../Controls'
 import { calls } from '../call/current'
 import { sayProblem } from '../kit/dialogs'
 import { Menu, type MenuEntry } from '../kit/Menu'
@@ -356,9 +357,9 @@ export function Box(props: BoxProps) {
           <View style={styles.editing}>
             <Symbol name="pencil" size={14} color={theme.secondary} />
             <Text style={{ flex: 1, color: theme.secondary, fontSize: 14, lineHeight: 19 }}>{editing.label}</Text>
-            <Pressable onPress={editing.stop} accessibilityRole="button" accessibilityLabel="Stop editing" hitSlop={12}>
+            <PlainButton onPress={editing.stop} accessibilityRole="button" accessibilityLabel="Stop editing" hitSlop={12}>
               <Symbol name="xmark" size={12} color={theme.secondary} />
-            </Pressable>
+            </PlainButton>
           </View>
         )}
         {problem !== null && <Line danger clear={() => dictation.dismissProblem()} next={state.kind === 'denied' ? { title: 'Open Settings', run: () => void Linking.openSettings() } : dictation.retriable ? { title: 'Try Again', run: () => dictation.transcribeAgain() } : null}>{problem}</Line>}
@@ -387,9 +388,9 @@ export function Box(props: BoxProps) {
             multiline
           />
           {isLong && (
-            <Pressable onPress={() => openDraftEditor(words, () => ({ send: () => press(false), queue: latest.current.queue && latest.current.isRunning ? () => press(true) : null }))} accessibilityRole="button" accessibilityLabel="Expand Draft" accessibilityHint="Opens the draft in a larger editor" style={styles.expand}>
+            <PlainButton onPress={() => openDraftEditor(words, () => ({ send: () => press(false), queue: latest.current.queue && latest.current.isRunning ? () => press(true) : null }))} accessibilityRole="button" accessibilityLabel="Expand Draft" accessibilityHint="Opens the draft in a larger editor" style={styles.expand}>
               <Symbol name="arrow.up.left.and.arrow.down.right" size={14} color={theme.secondary} />
-            </Pressable>
+            </PlainButton>
           )}
           <View style={[styles.buttons, styles.leading]} pointerEvents="box-none">
             {isRecording ? (
