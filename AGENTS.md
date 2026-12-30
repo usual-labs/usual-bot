@@ -71,9 +71,8 @@ Both apps list every part they're made of with its license, by themselves on the
 
 ## Pull requests
 
-- **What a developer asked you to build is yours to bring to `main`.** Open its pull request, and squash and merge it yourself once the checks pass. One request is one pull request. The developers try what's on `main` together, before a release or after it.
-- **Ask before you merge a change to signing in or what a device keeps, to how the apps update, or to the gateway plugin.** A mistake there locks people out, loses what they wrote, or keeps the fix from reaching them. Ask too when something important is left that you couldn't check.
-- Never merge somebody else's pull request, or one from a fork, unless a developer asks for that one.
+- **Merge only when a developer asks for that pull request.** Open it, say when its checks pass, and leave it open. One request is one pull request, merged by squash.
+- When you hand it over, say if it changes signing in or what a device keeps, how the apps update, or the gateway plugin. A mistake there locks people out, loses what they wrote, or keeps the fix from reaching them.
 - Follow the template. State what you couldn't check, and end with the model and harness that did the work.
 - Check each bot finding against the source. Fix the real ones, and dismiss the rest with a written reason.
 
