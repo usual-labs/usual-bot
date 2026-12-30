@@ -1,7 +1,8 @@
 /** A chat's side pane: what opening, closing and moving a tab does, and what this device keeps of it. */
 import { describe, expect, it } from 'vitest'
 import { Panes, type PaneStore } from '@/model/pane/panes'
-import { allTabs, artifactTab, chosenTab, emptyPane, fileTab, type Pane, paneFrom, type PaneTab, steppedTab, tabKey, tabOfKey, withoutSeen, withoutTab, withQuietTab, withTab, withTabAt } from '@/model/pane/tabs'
+import type { Contact } from '@/model/contact'
+import { allTabs, artifactIn, artifactTab, chosenTab, emptyPane, fileIn, fileTab, type Pane, paneFrom, type PaneTab, steppedTab, tabKey, tabOfKey, withoutSeen, widgetIn, widgetTab, withoutTab, withQuietTab, withTab, withTabAt } from '@/model/pane/tabs'
 
 const shell = (id: string): PaneTab => ({ kind: 'terminal', id })
 const keys = (pane: Pane) => allTabs(pane).map(tabKey)
@@ -19,6 +20,13 @@ describe('tabs', () => {
 
   it('tells apart the same path of two Bots', () => {
     expect(tabKey(fileTab('/a.md', 'forge'))).not.toBe(tabKey(fileTab('/a.md')))
+  })
+
+  it('doesn’t say whose something is in its own Bot’s pane', () => {
+    const forge = { kind: 'agent', id: 'forge', profile: 'forge' } as unknown as Contact
+    const room = { kind: 'room', id: 'crew' } as unknown as Contact
+    expect([artifactIn(forge, 'forge', 'board'), widgetIn(forge, 'forge', '/a.html'), widgetIn(forge, null, '/a.html'), fileIn(forge, fileTab('/a.md', 'forge'))].map(tabKey)).toEqual(['artifact::board', 'widget::/a.html', 'widget::/a.html', 'file::/a.md'])
+    expect([artifactIn(room, 'forge', 'board'), widgetIn(room, 'forge', '/a.html'), widgetIn(forge, 'atlas', '/a.html')].map(tabKey)).toEqual(['artifact:forge:board', 'widget:forge:/a.html', 'widget:atlas:/a.html'])
   })
 
   it('closes to the tab on its right, else its left, else Space', () => {
@@ -47,9 +55,9 @@ describe('tabs', () => {
   })
 
   it('goes into an address and back', () => {
-    const tabs: PaneTab[] = [{ kind: 'space' }, { kind: 'profile', page: '' }, { kind: 'browser' }, { kind: 'computer' }, { kind: 'commands' }, shell('a:b'), { kind: 'sideChat', id: 'side:local-1' }, fileTab('/a b/c:d.md'), fileTab('/x.md', 'forge'), artifactTab('launch-board'), artifactTab('launch-board', 'forge'), { kind: 'roomFile', id: 'att_1', name: 'a:b.png' }]
+    const tabs: PaneTab[] = [{ kind: 'space' }, { kind: 'profile', page: '' }, { kind: 'browser' }, { kind: 'computer' }, { kind: 'commands' }, shell('a:b'), { kind: 'sideChat', id: 'side:local-1' }, fileTab('/a b/c:d.md'), fileTab('/x.md', 'forge'), widgetTab('/a b/c:d.html'), widgetTab('/x.html', 'forge'), artifactTab('launch-board'), artifactTab('launch-board', 'forge'), { kind: 'roomFile', id: 'att_1', name: 'a:b.png' }]
     for (const tab of tabs) expect(tabOfKey(tabKey(tab)), tabKey(tab)).toEqual(tab)
-    for (const key of ['', 'terminal', 'terminal:', 'file:', 'file:x', 'file::', 'room-file:a', 'other:1']) expect(tabOfKey(key), key).toBeNull()
+    for (const key of ['', 'terminal', 'terminal:', 'file:', 'file:x', 'file::', 'widget:', 'widget::', 'room-file:a', 'other:1']) expect(tabOfKey(key), key).toBeNull()
   })
 
   it('reads what was kept, and leaves out what it doesn’t know', () => {

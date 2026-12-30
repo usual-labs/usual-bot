@@ -8,6 +8,7 @@ import { BotScreen } from '@/features/screen/BotScreen'
 import { useShellNavigation } from '@/features/shell/navigation'
 import { CommandsTab, ShellTab } from '@/features/terminal/TerminalTabs'
 import { SideChatTab } from '@/features/sideChats/SideChatTab'
+import { WidgetTab } from '@/features/thread/WidgetTab'
 import { isOwnWindow } from '@/lib/ownWindow'
 import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
@@ -43,6 +44,8 @@ export function TabContent({ gateway, contact, tab }: { gateway: GatewayModel; c
       return <SideChatTab gateway={gateway} contact={contact} id={tab.id} />
     case 'artifact':
       return <ArtifactTab key={`${tab.profile ?? ''}:${tab.id}`} gateway={gateway} contact={contact} tab={tab} />
+    case 'widget':
+      return <WidgetTab key={`${tab.profile ?? ''}:${tab.path}`} gateway={gateway} contact={contact} tab={tab} />
     case 'file':
     case 'roomFile':
       return <FileViewer gatewayId={gateway.id} contactId={contact.id} file={tab} />

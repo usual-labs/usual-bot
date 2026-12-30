@@ -11,15 +11,15 @@
 import { AppWindow, LoaderCircle } from 'lucide-react'
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { type WidgetFrameMessage, type WidgetPageMessage, widgetFramePath, widgetSandbox, type WidgetTheme, widgetThemeCSS } from '@shared/widgetFrame'
+import { artifactWords } from '@/model/artifacts/words'
 import { widgetMaxLength, type WidgetAck } from '@/model/chat/widgetIntent'
 import type { WidgetDirective } from '@/model/chat/widgetDirective'
-import { describeError } from '@/gateway/errors'
-import { loadFile } from '@/features/files/fileSource'
 import { useResolvedAppearance } from '@/theme/appearance'
 import { fileName, useMediaSource } from '@/features/thread/mediaSource'
 import { usePageFrame } from '@/features/thread/pageFrame'
 import { isReplaced } from '@/features/thread/transcriptRows'
-import { loadStep, type WidgetPhase, WidgetSession } from '@/features/thread/widgetBridge'
+import { WidgetSession } from '@/features/thread/widgetBridge'
+import { useWidgetPage } from '@/features/thread/widgetPage'
 import type { WidgetPlace } from '@/features/thread/MessageText'
 
 /** What a conversation hands its widgets. */
@@ -30,6 +30,8 @@ export interface WidgetChat {
   turnsEnded: number
   /** The newest message showing each widget file (`widgetSuccession`). */
   succession: ReadonlyMap<string, number>
+  /** Opens one in the side pane, by its file and whose it is; absent where there's no pane for it, as in a side chat. */
+  openInTab?: (file: string, profile: string | null) => void
 }
 
 export const WidgetContext = createContext<WidgetChat | null>(null)
@@ -55,44 +57,9 @@ export function InlineWidget({ directive, place }: { directive: WidgetDirective;
   const chat = useContext(WidgetContext)
   const source = useMediaSource()
   const name = fileName(directive.file)
-  const [phase, setPhase] = useState<WidgetPhase>({ kind: 'loading' })
-  const [attempt, setAttempt] = useState(0)
-  const readAt = useRef<number | null>(null)
-  const online = source?.isOnline ?? false
   const runs = chat !== null && place !== null && source !== null
   const replaced = chat !== null && place !== null && isReplaced(chat.succession, directive.file, place.item, place.author)
-  const turn = chat?.turnsEnded ?? 0
-  const isStale = readAt.current !== null && readAt.current !== turn
-
-  useEffect(() => {
-    if (!source) return
-    const step = loadStep(phase, runs, online || source.isDemo, isStale, replaced)
-    if (step === 'keep') return
-    if (step === 'replaced') return setPhase({ kind: 'replaced' })
-    if (step === 'waitForGateway') return setPhase({ kind: 'offline' })
-    const controller = new AbortController()
-    const started = turn
-    // Not from the media cache: the Bot updates a widget by rewriting its page.
-    loadFile({ gatewayId: source.gatewayId, file: { name, path: directive.file, mime: 'text/html' }, profile: source.profile, sessionId: source.sessionId, isDemo: source.isDemo, signal: controller.signal })
-      .then((blob) => blob.text())
-      .then(
-        (html) => {
-          if (controller.signal.aborted) return
-          readAt.current = started
-          // The same page keeps running, with its state.
-          setPhase((current) => (current.kind === 'loaded' && current.html === html ? current : { kind: 'loaded', html }))
-        },
-        (error: unknown) => {
-          if (controller.signal.aborted) return
-          readAt.current = started
-          // A page already showing stays, offline included.
-          setPhase((current) => (current.kind === 'loaded' ? current : { kind: 'failed', reason: describeError(error) }))
-        }
-      )
-    return () => controller.abort()
-    // The load runs on appearing, when the gateway comes back, on Try Again, or when a turn in its chat ends.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [directive.file, source?.profile, online, attempt, turn, runs, replaced])
+  const { phase, retry } = useWidgetPage(runs ? source : null, directive.file, chat?.turnsEnded ?? 0, replaced)
 
   let card: { detail: string; tryAgain?: () => void } | null = null
   if (!runs) card = { detail: 'Open the chat in Usual Bot to use this widget.' }
@@ -100,21 +67,26 @@ export function InlineWidget({ directive, place }: { directive: WidgetDirective;
   else if (phase.kind === 'replaced') card = { detail: 'A newer message below shows this widget’s file instead.' }
   else if (phase.kind === 'failed')
     // A failure while the gateway is reachable may not pass by itself, such as a page the Bot hasn't written yet, so it can be tried again.
-    card = {
-      detail: `Couldn’t show this widget. ${phase.reason}`,
-      tryAgain: () => {
-        setPhase({ kind: 'loading' })
-        setAttempt((value) => value + 1)
-      }
-    }
+    card = { detail: `Couldn’t show this widget. ${phase.reason}`, tryAgain: retry }
 
   return (
     <div role="group" aria-label={`Widget ${name}`} className="w-full">
       {card ? (
         <WidgetCard name={name} detail={card.detail} tryAgain={card.tryAgain} />
       ) : phase.kind === 'loaded' ? (
-        // Keyed by the page: a page the Bot rewrote gets a new frame, which loads it and opens a new port.
-        <WidgetFrame key={phase.html} html={phase.html} attribute={directive.height} name={name} send={chat?.send ?? null} />
+        <>
+          {/* Keyed by the page: a page the Bot rewrote gets a new frame, which loads it and opens a new port. */}
+          <WidgetFrame key={phase.html} html={phase.html} attribute={directive.height} name={name} send={chat?.send ?? null} />
+          {chat?.openInTab && (
+            <button
+              type="button"
+              onClick={() => chat.openInTab?.(directive.file, source?.profile ?? null)}
+              className="mt-2 w-fit rounded-[4px] text-[13px] font-medium text-new-line outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            >
+              {artifactWords.openInTab}
+            </button>
+          )}
+        </>
       ) : (
         <div className="flex w-full items-center justify-center rounded-[12px] bg-code-fill" style={{ height: directive.height ?? 280 }} role="status" aria-label={`Getting ${name}`}>
           <LoaderCircle className="size-4 animate-spin text-secondary-ink" aria-hidden="true" />
@@ -124,8 +96,11 @@ export function InlineWidget({ directive, place }: { directive: WidgetDirective;
   )
 }
 
-/** The page running: a frame of its own, sandboxed, that talks back only through the port it's handed. */
-function WidgetFrame({ html, attribute, name, send }: { html: string; attribute?: number; name: string; send: ((prompt: string) => Promise<WidgetAck>) | null }) {
+/** More room around it than in a message, where the bubble gives it some. */
+const tabCSS = () => `${themeCSS()}body{padding:16px;box-sizing:border-box}`
+
+/** The page running: a frame of its own, sandboxed, that talks back only through the port it's handed. `fills`: it has a tab to itself, and scrolls there. */
+export function WidgetFrame({ html, attribute, name, send, fills = false }: { html: string; attribute?: number; name: string; send: ((prompt: string) => Promise<WidgetAck>) | null; fills?: boolean }) {
   const [, setSize] = useState(0)
   const appearance = useResolvedAppearance()
   const sendRef = useRef(send)
@@ -139,15 +114,16 @@ function WidgetFrame({ html, attribute, name, send }: { html: string; attribute?
     },
     attribute
   )
+  const css = fills ? tabCSS : themeCSS
   const frame = usePageFrame<WidgetFrameMessage, WidgetPageMessage>(html, {
-    init: () => ({ type: 'usualbot:init', html, css: themeCSS(), canSend: send !== null, maxLength: widgetMaxLength }),
+    init: () => ({ type: 'usualbot:init', html, css: css(), canSend: send !== null, maxLength: widgetMaxLength }),
     begin: () => session.current?.reset(),
     receive: (message, say) => session.current?.receive(message, (id, ack) => say({ type: 'ack', id, ack }))
   })
 
   // Swaps the theme in a page already running, so it keeps its state when the app turns dark.
   const { say } = frame
-  useEffect(() => say({ type: 'theme', css: themeCSS() }), [say, appearance])
+  useEffect(() => say({ type: 'theme', css: css() }), [say, css, appearance])
 
   const live = session.current
   return (
@@ -159,9 +135,9 @@ function WidgetFrame({ html, attribute, name, send }: { html: string; attribute?
       sandbox={widgetSandbox}
       allow=""
       referrerPolicy="no-referrer"
-      scrolling={live.scrolls ? 'yes' : 'no'}
-      className="block w-full rounded-[12px] border-0 bg-transparent"
-      style={{ height: live.height, maxWidth: live.pageWidth ?? undefined }}
+      scrolling={fills || live.scrolls ? 'yes' : 'no'}
+      className={fills ? 'absolute inset-0 size-full border-0 bg-transparent' : 'block w-full rounded-[12px] border-0 bg-transparent'}
+      style={fills ? undefined : { height: live.height, maxWidth: live.pageWidth ?? undefined }}
     />
   )
 }

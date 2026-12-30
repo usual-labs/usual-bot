@@ -264,6 +264,33 @@ describe('one on screen', () => {
     expect([page.isBroken, page.failure?.line]).toEqual([false, 3])
   })
 
+  it('isn’t broken after all once it draws something', async () => {
+    const { page, artifacts } = await open()
+    page.receive({ type: 'failed', message: 'x is not defined', line: 3, isBlank: true })
+    page.receive({ type: 'drawn' })
+    expect([page.isBroken, artifacts.brokenBy('launch-board'), page.failure?.isBlank]).toEqual([false, null, false])
+  })
+
+  it('stays asked about until its Bot writes the page again', async () => {
+    const { page, artifacts, fake } = await open()
+    page.receive({ type: 'failed', message: 'x is not defined', line: 3, isBlank: true })
+    artifacts.askedToFix('launch-board')
+    expect(artifacts.isAskedToFix('launch-board')).toBe(true)
+    fake.artifacts = [board({ page_revision: 2 })]
+    await artifacts.refresh()
+    expect([artifacts.isAskedToFix('launch-board'), artifacts.brokenBy('launch-board')]).toEqual([false, null])
+  })
+
+  it('keeps a copy of a page that asks for nothing', async () => {
+    const first = await open()
+    first.page.receive({ type: 'loaded' })
+    first.stop()
+    const later = bot(new Fake(), first.kept)
+    later.link(false)
+    const { page } = await open(later)
+    expect([page.phase.kind, page.keptFrom !== null && Date.now() - page.keptFrom < 5_000]).toEqual(['running', true])
+  })
+
   it('runs again once a site is allowed', async () => {
     const from = bot()
     from.fake.artifacts = [board({ sites: [{ host: 'api.weather.example', why: 'the forecast', state: 'asked' }] })]

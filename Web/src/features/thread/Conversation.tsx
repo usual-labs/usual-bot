@@ -28,7 +28,7 @@ import { LiveScreenCard } from '@/features/screen/LiveScreenCard'
 import { useLiveScreen } from '@/features/screen/useLiveScreen'
 import { useApp } from '@/model/react'
 import { mediaHub } from '@/model/screen/mediaHub'
-import type { ShownFile } from '@/model/pane/tabs'
+import { type ShownFile, widgetIn } from '@/model/pane/tabs'
 import { useLabs } from '@/model/settings/labs'
 import { appearedAnnouncement, type WaitingCards } from '@/features/thread/announcements'
 import { ApprovalCard } from '@/features/thread/cards/ApprovalCard'
@@ -160,7 +160,10 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
   const pictures = usePictureViewer(items, agentName, contact.id)
   const media = useMediaContext(gateway, contact, thread, openFile, pictures)
   const turnsEnded = thread.turnsEnded
-  const widgets = useMemo<WidgetChat>(() => ({ send: (prompt) => thread.sendFromWidget(prompt), turnsEnded, succession: widgetSuccession(items) }), [thread, turnsEnded, items])
+  // A side chat is in a tab itself, and one of its own would write to the main chat.
+  const isSide = side !== null
+  const openInTab = useMemo(() => (isSide ? undefined : (file: string, profile: string | null) => navigation.openTab(widgetIn(contact, profile, file))), [isSide, navigation, contact])
+  const widgets = useMemo<WidgetChat>(() => ({ send: (prompt) => thread.sendFromWidget(prompt), turnsEnded, succession: widgetSuccession(items), openInTab }), [thread, turnsEnded, items, openInTab])
   const directory = useMemo<BotDirectory>(() => ({ contacts: gateway.contacts.filter((bot) => bot.kind === 'agent'), open: (id) => navigation.openContact(id) }), [gateway.contacts, navigation])
   const asks = thread.waitingAsks
   const asksKey = [...asks].join('\n')

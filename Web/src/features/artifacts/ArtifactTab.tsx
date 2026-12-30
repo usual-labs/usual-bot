@@ -2,8 +2,8 @@
  * An artifact in its tab: a thin bar with when it was last updated, Pin and a menu, and under it the page, which
  * fills the rest. In the page's place it says what it is instead: being made, deleted, or stopped working.
  */
-import { CircleAlert, Ellipsis, Globe, LoaderCircle, type LucideIcon, Pin, Trash2, WifiOff, Wrench } from 'lucide-react'
-import { type ReactNode, useEffect, useMemo, useSyncExternalStore } from 'react'
+import { CircleAlert, Ellipsis, Globe, LoaderCircle, Pin, Trash2, WifiOff, Wrench } from 'lucide-react'
+import { useEffect, useMemo, useRef } from 'react'
 import { AgentAvatar } from '@/components/avatar/AgentAvatar'
 import { IconButton } from '@/components/IconButton'
 import { DropdownMenuEntries } from '@/components/menu'
@@ -12,8 +12,11 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/compon
 import { useMinutes } from '@/components/useMinutes'
 import { ArtifactMenu, askToFix, choose, pin } from '@/features/artifacts/artifactActions'
 import { ArtifactFrames } from '@/features/artifacts/ArtifactFrames'
+import { useTakesTilePicture } from '@/features/artifacts/tilePictures'
+import { TabLoading, TabNote } from '@/features/pane/TabNote'
+import { useOwnWindowChat } from '@/features/pane/useOwnWindowChat'
 import { useShellNavigation } from '@/features/shell/navigation'
-import { isOwnWindow, ownWindowKind } from '@/lib/ownWindow'
+import { isOwnWindow } from '@/lib/ownWindow'
 import { cn } from '@/lib/utils'
 import { type Artifact, type ArtifactSite, nameFromId } from '@/model/artifacts/artifact'
 import { ArtifactPage } from '@/model/artifacts/ArtifactPage'
@@ -45,6 +48,8 @@ export function ArtifactTab({ gateway, contact, tab }: { gateway: GatewayModel; 
   const { artifact, phase } = page
   const name = artifact?.name ?? bot.deleted.get(id) ?? nameFromId(id)
   const isRunning = phase.kind === 'running'
+  const box = useRef<HTMLDivElement>(null)
+  useTakesTilePicture(page, box, !gateway.isDemo)
   return (
     <section aria-label={name} className="flex h-full min-h-0 flex-col bg-pane" data-slot="artifact">
       {artifact && phase.kind !== 'gone' && <Bar gateway={gateway} contact={contact} owner={owner} bot={bot} page={page} artifact={artifact} />}
@@ -55,7 +60,7 @@ export function ArtifactTab({ gateway, contact, tab }: { gateway: GatewayModel; 
         </p>
       )}
       {isRunning && artifact && page.siteAsked && page.keptFrom === null && <SiteAsked name={name} owner={owner} site={page.siteAsked} answer={(allowed) => choose(bot, artifact, { site: { host: page.siteAsked!.host, allowed } })} />}
-      <div className="relative min-h-0 flex-1">
+      <div ref={box} className="relative min-h-0 flex-1">
         {isRunning && <ArtifactFrames page={page} name={name} canSend={isChats} />}
         {page.isBroken && artifact ? (
           <Broken gateway={gateway} contact={contact} owner={owner} bot={bot} page={page} artifact={artifact} />
@@ -65,17 +70,6 @@ export function ArtifactTab({ gateway, contact, tab }: { gateway: GatewayModel; 
       </div>
     </section>
   )
-}
-
-/** In a window of its own there's no conversation beside it that would open the chat, for the page to write to. */
-function useOwnWindowChat(gateway: GatewayModel, contact: Contact, isChats: boolean) {
-  const isOnline = useSyncExternalStore(gateway.subscribe, () => gateway.linkState.isOnline)
-  const isAlone = isChats && ownWindowKind() === 'tab'
-  const { id } = contact
-  useEffect(() => {
-    const bot = isAlone && isOnline ? gateway.contact(id) : null
-    if (bot) gateway.openThread(bot)
-  }, [gateway, id, isAlone, isOnline])
 }
 
 interface BarProps {
@@ -169,14 +163,14 @@ function Broken({ gateway, contact, owner, bot, page, artifact }: BarProps) {
   const navigation = useShellNavigation()
   const isAsked = bot.isAskedToFix(artifact.id)
   return (
-    <Said icon={Wrench} title={pageWords.broken(artifact.name)} text={pageWords.brokenNote(owner.name)}>
+    <TabNote icon={Wrench} title={pageWords.broken(artifact.name)} text={pageWords.brokenNote(owner.name)}>
       <Button type="button" variant="outline" size="sm" className="rounded-full px-3.5" onClick={() => page.retry()}>
         {artifactWords.tryAgain}
       </Button>
       <Button type="button" size="sm" className="rounded-full px-3.5" disabled={isAsked} onClick={() => askToFix(gateway, contact, owner, navigation, artifact, page.failure)}>
         {isAsked ? pageWords.askedToFix(owner.name) : pageWords.askToFix(owner.name)}
       </Button>
-    </Said>
+    </TabNote>
   )
 }
 
@@ -186,45 +180,30 @@ function Instead({ gateway, contact, tab, owner, page, name }: { gateway: Gatewa
   const plugin = useModel(gateway.plugin)
   switch (phase.kind) {
     case 'loading':
-      return (
-        <div role="status" aria-label={`Loading ${name}`} className="late-in flex h-full items-center justify-center">
-          <LoaderCircle aria-hidden="true" className="size-4 animate-spin text-secondary-ink" />
-        </div>
-      )
+      return <TabLoading name={name} />
     case 'making':
-      return <Said icon={LoaderCircle} spins title={pageWords.making(owner.name)} text={artifactWords.makingNote} />
+      return <TabNote icon={LoaderCircle} spins title={pageWords.making(owner.name)} text={artifactWords.makingNote} />
     case 'gone':
       return (
-        <Said icon={Trash2} title={pageWords.gone(name)}>
+        <TabNote icon={Trash2} title={pageWords.gone(name)}>
           <Button type="button" variant="outline" size="sm" className="rounded-full px-3.5" onClick={() => (isOwnWindow() ? window.close() : panesOf(gateway).close(contact.id, tabKey(tab)))}>
             {artifactWords.closeTab}
           </Button>
-        </Said>
+        </TabNote>
       )
     case 'offline':
-      return <Said icon={WifiOff} text={artifactWords.offline} />
+      return <TabNote icon={WifiOff} text={artifactWords.offline} />
     case 'unsupported':
-      return <Said icon={CircleAlert} text={plugin.isInstalled ? artifactWords.oldPlugin : artifactWords.noPlugin} />
+      return <TabNote icon={CircleAlert} text={plugin.isInstalled ? artifactWords.oldPlugin : artifactWords.noPlugin} />
     case 'failed':
       return (
-        <Said icon={CircleAlert} title={pageWords.failed(name)} text={phase.reason}>
+        <TabNote icon={CircleAlert} title={pageWords.failed(name)} text={phase.reason}>
           <Button type="button" variant="outline" size="sm" className="rounded-full px-3.5" onClick={() => page.retry()}>
             {artifactWords.tryAgain}
           </Button>
-        </Said>
+        </TabNote>
       )
     default:
       return null
   }
-}
-
-function Said({ icon: Icon, spins = false, title, text, children }: { icon: LucideIcon; spins?: boolean; title?: string; text?: string; children?: ReactNode }) {
-  return (
-    <div role="status" className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-pane px-10 text-center">
-      <Icon aria-hidden="true" className={cn('size-7 text-secondary-ink', spins && 'animate-spin')} strokeWidth={1.6} />
-      {title !== undefined && <h3 className="m-0 mt-1 text-[16px] font-semibold text-ink">{title}</h3>}
-      {text !== undefined && <p className="m-0 max-w-[340px] text-[13.5px] text-pretty text-secondary-ink">{text}</p>}
-      {children && <div className="mt-2.5 flex flex-wrap justify-center gap-2">{children}</div>}
-    </div>
-  )
 }

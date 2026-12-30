@@ -32,6 +32,15 @@ export interface ArtifactTab {
   profile?: string
 }
 
+/** A small page a Bot showed in a message (`::preview`), with a tab's room. */
+export interface WidgetTab {
+  kind: 'widget'
+  /** On the gateway, as the Bot sees it. */
+  path: string
+  /** Whose files the path names, where that isn't the chat's Bot: a room member's. */
+  profile?: string
+}
+
 export type PaneTab =
   /** What the Bot made and shared, or a room's files. Always there, first, and never closed. */
   | { kind: 'space' }
@@ -46,6 +55,7 @@ export type PaneTab =
   /** A side chat, by its ID (`sideChatId`). Any number. */
   | { kind: 'sideChat'; id: string }
   | ArtifactTab
+  | WidgetTab
   | ShownFile
 
 export type PaneTabKind = PaneTab['kind']
@@ -72,7 +82,8 @@ export function tabKey(tab: PaneTab): string {
     case 'sideChat':
       return `side-chat:${tab.id}`
     case 'file':
-      return `file:${tab.profile ?? ''}:${tab.path}`
+    case 'widget':
+      return `${tab.kind}:${tab.profile ?? ''}:${tab.path}`
     case 'artifact':
       return `artifact:${tab.profile ?? ''}:${tab.id}`
     case 'roomFile':
@@ -97,6 +108,7 @@ export function tabOfKey(key: string): PaneTab | null {
   const [first, last] = [rest.slice(0, second), rest.slice(second + 1)]
   if (second < 0 || last === '') return null
   if (kind === 'file') return fileTab(last, first || undefined)
+  if (kind === 'widget') return widgetTab(last, first || undefined)
   if (kind === 'artifact') return isArtifactId(last) ? artifactTab(last, first || undefined) : null
   if (kind === 'room-file' && first !== '') return { kind: 'roomFile', id: first, name: last }
   return null
@@ -110,14 +122,26 @@ export function artifactTab(id: string, profile?: string): ArtifactTab {
   return { kind: 'artifact', id, ...(profile !== undefined && { profile }) }
 }
 
-/** The artifact `id` of the Bot `profile` as `contact`'s pane has it: its own Bot isn't said. */
-export function artifactIn(contact: Contact, profile: string, id: string): ArtifactTab {
-  return artifactTab(id, contact.kind === 'agent' && profileOf(contact) === profile ? undefined : profile)
+export function widgetTab(path: string, profile?: string): WidgetTab {
+  return { kind: 'widget', path, ...(profile !== undefined && { profile }) }
 }
 
-/** A file as `contact`'s pane has it: its own Bot isn't said, so a file is one tab whichever way you came to it. */
+/** `profile` as `contact`'s pane has it: its own Bot isn't said. */
+const whoseIn = (contact: Contact, profile: string) => (contact.kind === 'agent' && profileOf(contact) === profile ? undefined : profile)
+
+/** The artifact `id` of the Bot `profile` as `contact`'s pane has it. */
+export function artifactIn(contact: Contact, profile: string, id: string): ArtifactTab {
+  return artifactTab(id, whoseIn(contact, profile))
+}
+
+/** The same for a widget, by its file. `null` for whose names the chat's Bot. */
+export function widgetIn(contact: Contact, profile: string | null, path: string): WidgetTab {
+  return widgetTab(path, profile === null ? undefined : whoseIn(contact, profile))
+}
+
+/** A file as `contact`'s pane has it, so it's one tab whichever way you came to it. */
 export function fileIn(contact: Contact, file: ShownFile): ShownFile {
-  return file.kind === 'file' && file.profile !== undefined && contact.kind === 'agent' && file.profile === profileOf(contact) ? fileTab(file.path, undefined, file.name) : file
+  return file.kind === 'file' && file.profile !== undefined && whoseIn(contact, file.profile) === undefined ? fileTab(file.path, undefined, file.name) : file
 }
 
 export const isFile = (tab: PaneTab): tab is ShownFile => tab.kind === 'file' || tab.kind === 'roomFile'
@@ -217,6 +241,8 @@ function tabFrom(value: unknown): PaneTab | null {
       return words(id) ? { kind, id } : null
     case 'artifact':
       return words(id) && isArtifactId(id) ? artifactTab(id, words(profile) ? profile : undefined) : null
+    case 'widget':
+      return words(path) ? widgetTab(path, words(profile) ? profile : undefined) : null
     case 'file':
       return words(path) ? fileTab(path, words(profile) ? profile : undefined, words(name) ? name : undefined) : null
     case 'roomFile':

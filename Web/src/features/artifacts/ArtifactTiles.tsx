@@ -4,6 +4,7 @@ import { ContextMenuEntries } from '@/components/menu'
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { ArtifactMenu } from '@/features/artifacts/artifactActions'
 import { artifactIcon } from '@/features/artifacts/artifactIcons'
+import { useTilePicture } from '@/features/artifacts/tilePictures'
 import { useArtifactsOf } from '@/features/artifacts/useArtifactsOf'
 import { useShellNavigation } from '@/features/shell/navigation'
 import type { Artifact } from '@/model/artifacts/artifact'
@@ -60,6 +61,7 @@ export function ArtifactTiles({ gateway, contact, artifacts }: { gateway: Gatewa
 function Tile({ gateway, contact, owner, artifact }: { gateway: GatewayModel; contact: Contact; owner: ArtifactOwner; artifact: Artifact }) {
   const navigation = useShellNavigation()
   const Icon = artifactIcon[artifact.icon]
+  const picture = useTilePicture(artifactsOf(gateway).of(owner.profile).copyKey(artifact.id))
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>
@@ -68,8 +70,8 @@ function Tile({ gateway, contact, owner, artifact }: { gateway: GatewayModel; co
           onClick={() => navigation.openTab(artifactIn(contact, owner.profile, artifact.id))}
           className="flex w-full flex-col overflow-hidden rounded-[14px] border border-border text-left outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
-          <span aria-hidden="true" className="flex h-[92px] w-full items-center justify-center bg-bubble text-secondary-ink">
-            <Icon className="size-7" strokeWidth={1.5} />
+          <span aria-hidden="true" className="flex h-[92px] w-full items-center justify-center overflow-hidden border-b border-border bg-bubble text-secondary-ink">
+            {picture ? <img src={picture} alt="" draggable={false} className="size-full object-cover object-left-top" /> : <Icon className="size-7" strokeWidth={1.5} />}
           </span>
           <span className="flex w-full flex-col px-3 pt-[9px] pb-[11px]">
             <span className="truncate text-[14px] font-semibold text-ink">{artifact.name}</span>

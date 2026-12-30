@@ -131,7 +131,7 @@ function Strip({ gateway, ...props }: Omit<PaneStripProps, 'working' | 'addition
 }
 
 /** What stays behind the tab in view once you've looked at it: going back finds it where you left it, with nothing to read again. */
-const keeps: readonly PaneTab['kind'][] = ['space', 'file', 'roomFile', 'artifact']
+const keeps: readonly PaneTab['kind'][] = ['space', 'file', 'roomFile', 'artifact', 'widget']
 
 /** The tab in view. */
 const Contents = memo(function Contents({ gateway, contact, pane }: { gateway: GatewayModel; contact: Contact; pane: Pane }) {

@@ -22,6 +22,12 @@ export function isWidgetPage(directive: WidgetDirective): boolean {
   return ['html', 'htm', 'xhtml'].includes(extension)
 }
 
+/** What a widget is called on its tab, from its file: `work/disk-space.html` is "Disk space". */
+export function widgetName(file: string): string {
+  const words = (file.split(/[\\/]/).filter(Boolean).pop() ?? '').replace(/\.[^.]*$/, '').replace(/[-_\s]+/g, ' ').trim()
+  return words === '' ? 'Widget' : words[0].toUpperCase() + words.slice(1)
+}
+
 /** The directive on `line`, which holds nothing else; `null` for any other line. */
 export function parseWidgetDirective(line: string): WidgetDirective | null {
   const trimmed = line.trim()

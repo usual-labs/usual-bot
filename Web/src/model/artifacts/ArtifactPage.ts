@@ -48,6 +48,7 @@ export class ArtifactPage extends Observable {
   /** The artifact as the copy has it, until the list does. */
   private copied: Artifact | null = null
   private answers = new LastAnswers()
+  /** When what it shows was read (ms). */
   private answeredAt: number | null = null
   private say: Say | null = null
   private readonly link: PageLink
@@ -218,6 +219,9 @@ export class ArtifactPage extends Observable {
       case 'loaded':
         this.hasLoaded = true
         if (!this.failure && this.phase.kind === 'running') this.bot.setBroken(this.id, null)
+        // One that has asked for nothing shows what it did as it loaded.
+        if (this.bot.isOnline && this.at === null && this.running === 0) this.answeredAt = Date.now()
+        this.saveCopySoon()
         this.changed()
         return
       case 'failed':

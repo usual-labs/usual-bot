@@ -25,7 +25,7 @@ import type { WindowRows } from '@/model/chat/transcriptWindow'
 import { newLineItem, type ReadableItem } from '@/model/chat/readState'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { type Contact, makeContact, profileOf } from '@/model/contact'
-import type { ShownFile } from '@/model/pane/tabs'
+import { type ShownFile, widgetIn } from '@/model/pane/tabs'
 import { opensFiles, roomFileAt } from '@/model/rooms/roomFiles'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useGateway, useRoom } from '@/model/react'
@@ -167,7 +167,7 @@ function RoomConversation({ gateway, contact, room, openFile }: { gateway: Gatew
     [gateway.id, gateway.isDemo, room, pictures.open, pictures.openPile, isOnline]
   )
   // A room's widgets can't send: there's no one Bot's chat for a message to go to.
-  const widgets = useMemo<WidgetChat>(() => ({ send: null, turnsEnded: 0, succession: widgetSuccession(items) }), [items])
+  const widgets = useMemo<WidgetChat>(() => ({ send: null, turnsEnded: 0, succession: widgetSuccession(items), openInTab: (file, profile) => navigation.openTab(widgetIn(contact, profile, file)) }), [items, navigation, contact])
   const asked = useAsked(items)
 
   const live = (

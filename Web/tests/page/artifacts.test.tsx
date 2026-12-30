@@ -1,0 +1,79 @@
+// @vitest-environment jsdom
+/** Artifacts on the Mac, over the demo's: their cards, tabs and Space (src/features/artifacts). A page's own frame doesn't run in jsdom. */
+import './browser'
+import { act } from 'react'
+import { expect, it, vi } from 'vitest'
+import { panesOf } from '@/model/pane/panes'
+import { tabKey } from '@/model/pane/tabs'
+import { nameOf, openPage, type Page, tabs } from './openPage'
+
+const tiles = () => [...document.querySelectorAll('[data-slot=space] ul[aria-label=Artifacts] button')].map((tile) => tile.textContent)
+const shown = () => [...document.querySelectorAll<HTMLElement>('[role=tabpanel]')].find((panel) => !panel.hidden)!
+const items = () => [...document.querySelectorAll('[role^=menuitem]')].map(nameOf)
+const frame = () => shown().querySelector('iframe')
+
+/** Presses what opens on a press of the mouse, such as a menu. */
+async function openMenu(page: Page, name: string) {
+  await page.key(page.button(name), 'Enter')
+  await page.settle()
+}
+
+it('has a Bot’s at the top of its Space, and opens one in a tab of its own', async () => {
+  const page = await openPage('/g/{gateway}/c/atlas/tab/space')
+  await vi.waitFor(() => expect(tiles()).toEqual([expect.stringMatching(/^Launch boardPinned · updated/), expect.stringMatching(/^SignupsMade/)]))
+  await page.press(/^SignupsMade/)
+  await page.settle(20)
+  expect(tabs()).toEqual(['Space', '[Signups]'])
+  expect(frame()?.getAttribute('sandbox')).not.toContain('allow-same-origin')
+  // Its site is asked for in the tab, and the page is there meanwhile.
+  expect(shown().textContent).toContain('Let Signups load from stats.example.com?')
+  await page.press('Allow')
+  await page.settle(20)
+  expect(frame()?.src).toContain('stats.example.com')
+  await openMenu(page, 'Signups Options')
+  expect(items()).toEqual(['Open in New Window', 'Show in Chat', 'Ask Atlas to Change It', 'stats.example.comRemove', 'Delete Artifact'])
+  expect(document.querySelector('[role=menu]')?.textContent).toContain('Can load from')
+})
+
+it('asks before it deletes one, and then closes its tab and says so in the chat', async () => {
+  const page = await openPage('/g/{gateway}/c/atlas/tab/artifact::launch-board')
+  await page.settle(20)
+  expect(tabs()).toEqual(['Space', '[Launch board]'])
+  await openMenu(page, 'Launch board Options')
+  await page.press('Delete Artifact')
+  await page.settle(20)
+  const question = document.querySelector('[role=alertdialog]')!
+  expect(question.textContent).toContain('Delete Launch board?')
+  await act(async () => [...question.querySelectorAll('button')].find((button) => button.textContent === 'Delete')!.click())
+  await page.settle(50)
+  expect(tabs()).toEqual(['[Space]'])
+  expect(tiles()).toEqual([expect.stringMatching(/^Signups/)])
+  expect(document.querySelector('[role=log]')?.textContent).toContain('Launch board was deleted')
+})
+
+it('shows this device’s copy offline, and says it can’t be changed', async () => {
+  const page = await openPage('/g/{gateway}/c/atlas/tab/artifact::launch-board', { flags: 'demo-link-down' })
+  await page.settle(50)
+  expect(shown().textContent).toMatch(/Offline\. This is from .*, and can’t be changed until you’re back\./)
+  expect(frame()).not.toBeNull()
+})
+
+it('has a room’s members’ in its Space, by whose they are', async () => {
+  const page = await openPage('/g/{gateway}/r/launch/tab/space')
+  await vi.waitFor(() => expect(tiles()).toEqual([expect.stringMatching(/^Press listScribe’s · made/)]))
+  await page.press(/^Press list/)
+  await page.settle(20)
+  expect(tabs().at(-1)).toBe('[Press list]')
+  expect(shown().textContent).toContain('Scribe’s · made')
+  // Pin is for its Bot's own Space.
+  expect(page.has('Pin')).toBe(false)
+})
+
+it('opens a widget from its message in a tab', async () => {
+  const page = await openPage('/g/{gateway}/c/ops')
+  await vi.waitFor(() => expect(page.has('Open in Tab')).toBe(true))
+  await page.press('Open in Tab')
+  await vi.waitFor(() => expect(frame()).not.toBeNull())
+  expect(tabs().at(-1)).toBe('[Disk]')
+  expect(panesOf(page.app.active!).of('ops').tabs.map(tabKey)).toEqual([expect.stringMatching(/^widget::.*disk\.html$/)])
+})

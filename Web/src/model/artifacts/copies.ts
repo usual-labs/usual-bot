@@ -21,8 +21,11 @@ export interface ArtifactCopy {
 const mostAnswers = 60
 const mostWords = 2_000_000
 
+const database = 'usualbot-artifacts'
+const gatewayIn = (key: string) => key.slice(0, key.indexOf('/'))
+
 export class ArtifactCopies extends KeptCopies<ArtifactCopy> {
-  constructor(name = 'usualbot-artifacts') {
+  constructor(name = database) {
     super(name)
   }
 
@@ -32,7 +35,44 @@ export class ArtifactCopies extends KeptCopies<ArtifactCopy> {
   }
 
   protected override gatewayOf(key: string): string {
-    return key.slice(0, key.indexOf('/'))
+    return gatewayIn(key)
+  }
+
+  /** With its picture. */
+  override async delete(key: string): Promise<void> {
+    await Promise.all([super.delete(key), super.delete(pictureKey(key))])
+  }
+}
+
+/** How its page last looked, small: a PNG for each appearance it was seen in, for its tile in Space. */
+export interface ArtifactPicture {
+  light?: Uint8Array
+  dark?: Uint8Array
+}
+
+const pictureKey = (key: string) => `${key}#picture`
+
+/** In the copies' own database, so whatever clears a gateway's or an artifact's copies clears its pictures. */
+export class ArtifactPictures extends KeptCopies<ArtifactPicture> {
+  constructor(name = database) {
+    super(name)
+  }
+
+  protected isWhole(value: unknown): value is ArtifactPicture {
+    const { light, dark } = (value ?? {}) as ArtifactPicture
+    return light instanceof Uint8Array || dark instanceof Uint8Array
+  }
+
+  protected override gatewayOf(key: string): string {
+    return gatewayIn(key)
+  }
+
+  override load(key: string): Promise<ArtifactPicture | null> {
+    return super.load(pictureKey(key))
+  }
+
+  override save(key: string, picture: ArtifactPicture): Promise<void> {
+    return super.save(pictureKey(key), picture)
   }
 }
 
