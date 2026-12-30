@@ -23,6 +23,7 @@ import { profileFeatures } from '@/model/profile/ProfileFeatures'
 import { useDraft, useGateway, useRoom } from '@/model/react'
 import { maxRoomFileBytes, sendWithFiles, takesFiles } from '@/model/rooms/roomFiles'
 import type { RoomThread } from '@/model/rooms/RoomThread'
+import { useLabs } from '@/model/settings/labs'
 import type { SkillList } from '@/model/skills/SkillList'
 
 export function RoomComposer({ gatewayId, contactId }: { gatewayId: string; contactId: string }) {
@@ -84,18 +85,23 @@ function RoomBox({ gateway, room, draft, contact }: { gateway: GatewayModel; roo
   const cantSend = roomCantSend(room, contact.name, gateway)
 
   const attaches = takesFiles(room)
+  const { clearBox } = useLabs()
   return (
     <>
       {attaches && <ChatDropZone enabled limit={maxRoomFileBytes} onDrop={(intake) => composer.take(intake)} />}
       {/* A room's rows say whose they are; words from elsewhere aren't a reply to anyone. */}
       <ReplyToWords composer={composer} drafts={gateway.drafts} author={null} />
       {/* Stacked on a phone too: a room has only these two. */}
-      <BarSlot>
-        <ConnectionNotice state={gateway.linkState} subject={contact.name} asOf={null} onRetry={() => gateway.reconnect()} />
-      </BarSlot>
-      <BarSlot>
-        <RoomPlanLimitNotice gateway={gateway} members={members} />
-      </BarSlot>
+      {!clearBox && (
+        <>
+          <BarSlot>
+            <ConnectionNotice state={gateway.linkState} subject={contact.name} asOf={null} onRetry={() => gateway.reconnect()} />
+          </BarSlot>
+          <BarSlot>
+            <RoomPlanLimitNotice gateway={gateway} members={members} />
+          </BarSlot>
+        </>
+      )}
       <MessageBox
         conversation={contact.id}
         gatewayId={gateway.id}

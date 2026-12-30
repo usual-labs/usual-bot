@@ -4,7 +4,7 @@ import { stopwatch, watch } from '../../Web/src/model/watch/watch.js'
 import type { Keychain } from './keychain.js'
 import { notificationFrom } from './notificationData.js'
 import { isOwn } from './policy.js'
-import { hermesHere } from './thisMac.js'
+import { hermesHere, macName } from './thisMac.js'
 
 /**
  * The app's half of the page's bridge (preload.cts): the Dock's count, appearance, and the page's
@@ -103,6 +103,7 @@ export function startBridge(options: BridgeOptions) {
   })
 
   ipcMain.handle('desktop:hermes-here', (event) => (fromPage(event) ? hermesHere() : null))
+  ipcMain.handle('desktop:mac-name', (event) => (fromPage(event) ? macName() : null))
 
   // The Keychain is asked once per launch (keychain.ts): asking again is opening the app again.
   ipcMain.on('desktop:relaunch', (event) => {

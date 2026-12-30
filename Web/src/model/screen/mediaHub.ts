@@ -85,11 +85,11 @@ export class MediaHub {
   /** `contact`'s browser as the small picture in its chat: a feed of its own, so opening and closing the full view leaves it be. */
   glimpse(gateway: GatewayModel, contact: Contact): BotBrowser {
     this.follow(gateway)
-    return this.made(this.glimpses, contact, () => this.makeBrowser(gateway, contact, { picture: () => ({ quality: 'dataSaver', density: 1 }), everyMs: liveScreenMs }))
+    return this.made(this.glimpses, contact, () => this.makeBrowser(gateway, contact, { picture: () => ({ quality: 'dataSaver', density: 1 }), everyMs: liveScreenMs, keepsLast: true }))
   }
 
   private makeBrowser(gateway: GatewayModel, contact: Contact, more: Partial<BotBrowserOptions> = {}): BotBrowser {
-    return new BotBrowser(profileOf(contact), { gatewayId: gateway.id, http: () => (gateway.onlineLink ? gateway.http : null), makeSocket: this.makeSocket, makeImage: this.options.makeImage, isDemo: gateway.isDemo, demoLacks: lacksInDemo(contact), ...more })
+    return new BotBrowser(profileOf(contact), { gatewayId: gateway.id, http: () => (gateway.onlineLink ? gateway.http : null), makeSocket: this.makeSocket, makeImage: this.options.makeImage, isDemo: gateway.isDemo, chat: () => gateway.threads.get(contact.id)?.storedSessionId ?? null, demoLacks: lacksInDemo(contact), ...more })
   }
 
   private made<T>(map: Map<string, T>, contact: Contact, make: () => T): T {
@@ -125,6 +125,7 @@ export class MediaHub {
     this.screens.get(contactId)?.disconnect()
     this.browsers.get(contactId)?.disconnect()
     this.glimpses.get(contactId)?.disconnect()
+    this.glimpses.get(contactId)?.forget()
     this.terminals.delete(contactId)
     this.screens.delete(contactId)
     this.browsers.delete(contactId)
@@ -137,6 +138,7 @@ export class MediaHub {
     for (const shells of this.terminals.values()) for (const shell of shells.values()) shell.stop()
     for (const screen of this.screens.values()) screen.disconnect()
     for (const browser of [...this.browsers.values(), ...this.glimpses.values()]) browser.disconnect()
+    for (const glimpse of this.glimpses.values()) glimpse.forget()
     this.terminals.clear()
     this.screens.clear()
     this.browsers.clear()

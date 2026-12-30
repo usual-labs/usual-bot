@@ -11,11 +11,13 @@ import type { ChatThread } from '@/model/chat/ChatThread'
 import { type ChatStatusAction, type ChatStatusKind, isGoalGoing, statusActionWords } from '@/model/chat/chatStatus'
 import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
+import { useLabs } from '@/model/settings/labs'
 import { useUnreachable } from '../composer/bars/useUnreachable'
 import { BotAvatar } from '../kit/Avatar'
 import { openProfile } from '../profile/BotProfile'
 import { Symbol } from '../Symbol'
 import { useTheme } from '../theme'
+import { openRunning } from './Running'
 
 /** Once round in `ms`; still with Reduce Motion. */
 function Turning({ ms, children }: { ms: number; children: ReactNode }) {
@@ -121,7 +123,9 @@ export function StatusCapsule({ gateway, contact, thread, showsGoal, toggleGoal,
   const theme = useTheme()
   const now = useChatStatus(gateway, thread)
   // The bar over the box says more, and has Retry.
-  const isSaid = useUnreachable(gateway.linkState)
+  const isUnreachable = useUnreachable(gateway.linkState)
+  const { clearBox } = useLabs()
+  const isSaid = isUnreachable && !clearBox
   if (!now || (isSaid && (now.status.kind === 'noNetwork' || now.status.kind === 'connecting'))) return null
   const { status, detail, spoken } = now
   const { kind, action } = status
@@ -130,13 +134,14 @@ export function StatusCapsule({ gateway, contact, thread, showsGoal, toggleGoal,
   const run = () => {
     if (action === 'stopReply') thread.stop()
     else if (action === 'stopGoal') thread.stopGoal()
+    else if (action === 'showRunning' && clearBox) openRunning(thread, contact.name)
     // What runs is first on its page.
     else if (action === 'showRunning') openProfile(gateway, contact.id)
     else showCards()
   }
   return (
     <View testID="status-capsule" style={[styles.capsule, { backgroundColor: isAsking ? theme.needsYouFill : theme.floating, borderColor: isAsking ? theme.needsYouInk : theme.border }]}>
-      <Pressable onPress={hasGoal ? toggleGoal : undefined} disabled={!hasGoal} accessible accessibilityRole={hasGoal ? 'button' : 'text'} accessibilityLabel={spoken} accessibilityHint={hasGoal ? 'Shows or hides the goal' : undefined} accessibilityState={hasGoal ? { expanded: showsGoal } : undefined} style={styles.said}>
+      <Pressable onPress={!hasGoal ? undefined : clearBox ? () => openRunning(thread, contact.name) : toggleGoal} disabled={!hasGoal} accessible accessibilityRole={hasGoal ? 'button' : 'text'} accessibilityLabel={spoken} accessibilityHint={hasGoal ? (clearBox ? 'Shows the goal' : 'Shows or hides the goal') : undefined} accessibilityState={hasGoal && !clearBox ? { expanded: showsGoal } : undefined} style={styles.said}>
         <StatusWords kind={kind} words={status.words} detail={detail} />
       </Pressable>
       {action && <Action action={action} color={isAsking ? theme.needsYouInk : theme.ink} disabled={action === 'stopGoal' && !thread.canChangeGoal} onPress={run} />}
@@ -147,6 +152,7 @@ export function StatusCapsule({ gateway, contact, thread, showsGoal, toggleGoal,
 /** After the last message, where the Bot's next one goes. What waits on you is a card there already. */
 export function StatusRow({ gateway, contact, thread }: { gateway: GatewayModel; contact: Contact; thread: ChatThread }) {
   const theme = useTheme()
+  const { clearBox } = useLabs()
   const now = useChatStatus(gateway, thread)
   if (!now || now.status.kind === 'needsYou' || isInAnExchange(thread, now.status)) return <View style={styles.slot} />
   const { status, detail, spoken } = now
@@ -159,7 +165,7 @@ export function StatusRow({ gateway, contact, thread }: { gateway: GatewayModel;
         <View accessible accessibilityRole="text" accessibilityLabel={spoken} style={styles.said}>
           <StatusWords kind={kind} words={status.words} detail={detail} />
         </View>
-        {status.action === 'showRunning' && <Action action="showRunning" color={theme.ink} onPress={() => openProfile(gateway, contact.id)} />}
+        {status.action === 'showRunning' && <Action action="showRunning" color={theme.ink} onPress={() => (clearBox ? openRunning(thread, contact.name) : openProfile(gateway, contact.id))} />}
       </View>
     </View>
   )

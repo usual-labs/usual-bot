@@ -2,7 +2,6 @@
  * Settings › General › Diagnostics, with what's saved, Export and Delete. Nothing is sent anywhere: Export
  * makes a zip you share yourself.
  */
-import { diagnosticsKept } from '@shared/desktop'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { crashLine, desktopDiagnostics, savedWords } from '@/features/settings/desktopDiagnostics'
@@ -26,19 +25,17 @@ export function DiagnosticsSettings() {
   return (
     <SettingsSection
       title="Diagnostics"
-      footer={`Kept for ${diagnosticsKept.days} days, ${diagnosticsKept.bytes / 1_000_000} MB at most. Crash reports are kept ${diagnosticsKept.crashDays} days, ${diagnosticsKept.crashes} at most. Nothing leaves this Mac unless you export it.`}
+      footer="Never includes messages, names or keys. Stays on this Mac until you share it."
     >
       <SettingsToggle
         label="Record diagnostics"
-        note="Saves timings, counts and what went wrong. Never messages, names or keys."
         checked={state.records}
         onChange={(records) => desktopDiagnostics.change({ records })}
       />
       {(state.bytes > 0 || state.records) && <SettingsValue label="Saved">{savedWords(state.bytes, state.oldest)}</SettingsValue>}
-      {state.records && <SettingsNote>When something feels slow, choose Help › Mark a Slow Moment (⇧⌘M).</SettingsNote>}
+      {state.records && <SettingsNote>Something slow? Choose Help › Mark a Slow Moment (⇧⌘M).</SettingsNote>}
       <SettingsToggle
         label="Keep crash reports"
-        note="Saves a report on this Mac when the app quits unexpectedly. Never messages, names or keys."
         checked={state.keepsCrashes}
         onChange={(keepsCrashes) => desktopDiagnostics.change({ keepsCrashes })}
       />

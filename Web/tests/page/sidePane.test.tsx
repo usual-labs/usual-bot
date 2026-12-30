@@ -3,7 +3,6 @@
 import './browser'
 import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { chatPreferences } from '@/features/settings/chatPreferences'
 import { panesOf } from '@/model/pane/panes'
 import { mediaHub } from '@/model/screen/mediaHub'
 import { nameOf, openPage, type Page, tabs } from './openPage'
@@ -141,11 +140,6 @@ describe('the side pane', () => {
 
   it('has a terminal for each tab, and ⌘J for the last one', async () => {
     const page = await openPage('/g/{gateway}/c/ops')
-    await act(async () => chatPreferences.set('offersTerminal', false))
-    await command(page, 'j')
-    // It's off in Settings.
-    expect(pane()).toBeNull()
-    await act(async () => chatPreferences.set('offersTerminal', true))
     await command(page, 'j')
     expect(tabs()).toEqual(['Space', '[Terminal]'])
     await page.settle(50)

@@ -103,9 +103,9 @@ export class ChatAlertRules extends Observable {
   /** Why the level and mute apply to this app alone, or `null` when every device shares them. */
   hereOnly(plugin: Pick<PluginStatus, 'phase'>): string | null {
     if (this.onGateway) return null
-    const here = `This applies to ${thisDevice} only.`
-    if (plugin.phase === 'notInstalled') return `${here} Install the Usual Bot plugin on your gateway to keep it the same on every device.`
-    return `${here} Update the Usual Bot plugin on your gateway to keep it the same on every device.`
+    const here = `On ${thisDevice} only.`
+    if (plugin.phase === 'notInstalled') return `${here} Install the Usual Bot plugin to share it.`
+    return `${here} Update the Usual Bot plugin to share it.`
   }
 
   // MARK: - Changing

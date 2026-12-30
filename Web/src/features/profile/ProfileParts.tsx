@@ -2,7 +2,7 @@
  * A profile page is a column of grouped cards, each under a small grey title with the page's main action
  * (New Routine, New App) as a bare icon at its end.
  */
-import { LoaderCircle, type LucideIcon } from 'lucide-react'
+import { ChevronRight, LoaderCircle, type LucideIcon } from 'lucide-react'
 import { type ReactNode, useId, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
@@ -117,6 +117,24 @@ export function ProfileFailure({ message, retry }: { message: string; retry: () 
   )
 }
 
+/**
+ * Opens what a row with a switch is about. The words beside it do nothing, as the row has two things to click.
+ * No tooltip: focus comes back here when the sheet closes, and a tooltip would take the next Esc.
+ */
+export function RowOpener({ label, hint, onOpen }: { label: string; hint: string; onOpen: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-label={`Open ${label}`}
+      aria-description={hint}
+      onClick={onOpen}
+      className="grid size-7 shrink-0 place-items-center rounded-full text-secondary-ink outline-none hover-fill hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50"
+    >
+      <ChevronRight className="size-4" aria-hidden="true" />
+    </button>
+  )
+}
+
 /** A switch labelled for screen readers, beside a row that says what it is. */
 export function RowSwitch({ label, checked, onChange, disabled }: { label: string; checked: boolean; onChange: (on: boolean) => void; disabled?: boolean }) {
   return <Switch aria-label={label} checked={checked} onCheckedChange={onChange} disabled={disabled} className="shrink-0" />
@@ -138,10 +156,10 @@ export function UnencryptedConsent({ allowed, onChange }: { allowed: boolean; on
   return (
     <div className="flex flex-col gap-2 rounded-[10px] bg-needs-you-fill p-2.5 text-[12.5px] text-needs-you-ink">
       <p>Plain http, so others on the network could read this. Safe only inside a tunnel like Tailscale.</p>
-      <label htmlFor={id} className="flex items-center justify-between gap-3 text-[13px] text-ink">
-        Send it anyway
-        <Switch id={id} checked={allowed} onCheckedChange={onChange} />
-      </label>
+      <div className="flex items-center justify-between gap-3 text-[13px] text-ink">
+        <span id={id}>Send it anyway</span>
+        <Switch aria-labelledby={id} checked={allowed} onCheckedChange={onChange} />
+      </div>
     </div>
   )
 }

@@ -5,14 +5,14 @@ import { type CallEngineChoice, callSpeeds, speedLabel, voiceLanguages, voicePre
 import { Picker } from '../kit/rows'
 import { languageName } from '../phone/languages'
 
-const engines: Array<{ value: CallEngineChoice; label: string; detail: string; about: string }> = [
-  { value: '', label: 'Automatic', detail: 'GPT-Live if your gateway is set to it, or else this iPhone', about: 'GPT-Live when the Bot’s gateway is set to it. Otherwise your voice stays on this iPhone.' },
-  { value: 'apple', label: 'On-device', detail: 'Your voice stays on this iPhone', about: 'Your voice stays on this iPhone, and the Bot answers in one of its voices.' },
-  { value: 'gateway', label: 'Gateway', detail: 'The Bot’s own speech on Hermes', about: 'Your voice goes to the Bot’s own speech settings on Hermes, and it may cost money.' },
-  { value: 'gpt-live', label: 'GPT-Live', detail: 'OpenAI’s voice, billed by the minute', about: 'OpenAI’s voice talks with you and hands work to the Bot. It bills by the minute.' }
+const engines: Array<{ value: CallEngineChoice; label: string; detail: string }> = [
+  { value: '', label: 'Automatic', detail: 'GPT-Live if your gateway is set to it, or else this iPhone' },
+  { value: 'apple', label: 'On-device', detail: 'Your voice stays on this iPhone' },
+  { value: 'gateway', label: 'Gateway', detail: 'The Bot’s own speech on Hermes' },
+  { value: 'gpt-live', label: 'GPT-Live', detail: 'OpenAI’s voice, billed by the minute' }
 ]
 
-export const engineAbout = (choice: CallEngineChoice) => engines.find(({ value }) => value === choice)!.about
+export const engineAbout = (choice: CallEngineChoice) => engines.find(({ value }) => value === choice)!.detail
 
 export function EngineRow({ onChange }: { onChange?: () => void }) {
   const preferences = useModel(voicePreferences)

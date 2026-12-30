@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** Settings › Labs › Show a Bot’s screen in its chat. */
+/** Settings › Labs › Bot’s screen in its chat. */
 import { afterEach, expect, it } from 'vitest'
 import { labs } from '@/model/settings/labs'
 import { openPage } from './openPage'

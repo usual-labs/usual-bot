@@ -52,7 +52,7 @@ function useRunTime(since: number | null | undefined): string | null {
 
 const joined = (...parts: (string | null)[]) => parts.filter(Boolean).join(' · ')
 
-function ProcessRow({ thread, process, isAlone }: { thread: ChatThread; process: BackgroundProcess; isAlone: boolean }) {
+export function ProcessRow({ thread, process, isAlone }: { thread: ChatThread; process: BackgroundProcess; isAlone: boolean }) {
   const [open, setOpen] = useState(false)
   const time = useRunTime(process.startedAt)
   const name = processName(process)
@@ -72,7 +72,7 @@ function ProcessRow({ thread, process, isAlone }: { thread: ChatThread; process:
   )
 }
 
-function HelperRow({ thread, helper, isAlone }: { thread: ChatThread; helper: Helper; isAlone: boolean }) {
+export function HelperRow({ thread, helper, isAlone }: { thread: ChatThread; helper: Helper; isAlone: boolean }) {
   const [open, setOpen] = useState(false)
   const time = useRunTime(helper.startedAt)
   // A gateway that can't stop or show a helper: what it's doing, and nothing to open.
@@ -100,9 +100,9 @@ function RunningRow({ lead, name, detail, open, toggle, stop }: { lead?: ReactNo
     </span>
   )
   return (
-    <div className="flex min-h-11 items-center gap-2 px-3.5 py-2.5">
+    <div className="row-fill flex min-h-11 items-center gap-2 px-3.5 py-2.5">
       {toggle ? (
-        <button type="button" aria-expanded={open} onClick={toggle} className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+        <button type="button" data-row-button="" aria-expanded={open} onClick={toggle} className="flex min-w-0 flex-1 items-center gap-2 rounded-md text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
           {lead}
           {words}
           <ChevronRight aria-hidden="true" className={cn('size-3.5 shrink-0 text-secondary-ink transition-transform', open && 'rotate-90')} />
@@ -134,7 +134,7 @@ function Stop({ title, label, stopping, disabled, isOffline, onStop }: { title: 
           aria-description={why}
           aria-disabled={disabled}
           onClick={() => !disabled && onStop()}
-          className="shrink-0 cursor-pointer rounded-md px-1.5 py-1 text-[13.5px] font-medium text-ink outline-none hover:bg-selection focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-disabled:cursor-default aria-disabled:opacity-50"
+          className="shrink-0 rounded-md px-1.5 py-1 text-[13.5px] font-medium text-ink outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-disabled:opacity-50"
         >
           {title}
         </button>

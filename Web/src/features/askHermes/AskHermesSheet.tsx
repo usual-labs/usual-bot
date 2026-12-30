@@ -149,7 +149,7 @@ function AskHermesSheet({ gateway, request, close }: { gateway: GatewayModel; re
                 <button
                   key={topic.id}
                   type="button"
-                  className="flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2 text-left text-[14px] text-ink outline-none hover:bg-selection focus-visible:bg-selection"
+                  className="flex min-h-11 items-center gap-3 px-3 py-2 text-left text-[14px] text-ink outline-none hover-fill focus-visible:bg-selection"
                   onClick={() => {
                     setMessage(askHermesMessage(topic.request, secretTool))
                     setCommand(topic.command)

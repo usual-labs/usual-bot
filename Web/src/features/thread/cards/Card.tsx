@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils'
 
 export function CardSurface({ label, className, children }: { label?: string; className?: string; children: ReactNode }) {
   return (
-    // On a wide page an outline the column's width, as the Bot's words have no bubble there. On a phone the bubbles' grey, short of the right edge as the Bot's messages are.
+    // On a wide page an outline the column's width, so it isn't taken for the Bot's words. On a phone the bubbles' grey, short of the right edge as the Bot's messages are.
     <section
       aria-label={label}
       className={cn('card-settle bot-side flex w-full flex-col gap-2.5 rounded-card p-4 phone:max-w-(--bubble-max) phone:bg-bubble wide:border wide:border-border', className)}

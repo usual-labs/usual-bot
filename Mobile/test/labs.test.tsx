@@ -14,6 +14,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   labs.setStatusPlace('row')
+  labs.setReplyBubbles(true)
   app.stop()
 })
 
@@ -29,9 +30,20 @@ it('chooses where a Bot’s status shows in Settings › Labs', async () => {
   await act(async () => openSettings(() => {}))
   await act(async () => fireEvent.press((await screen.findAllByText('Labs')).at(-1)!))
   const sheet = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation((options, chosen) => chosen(options.options.findIndex((option) => option.includes('Above the message box'))))
-  await act(async () => fireEvent.press((await screen.findAllByLabelText(/^Show what a Bot is doing/)).at(-1)!))
+  await act(async () => fireEvent.press((await screen.findAllByLabelText(/^Bot status/)).at(-1)!))
   sheet.mockRestore()
   expect(labs.statusPlace).toBe('capsule')
+})
+
+it('turns reply bubbles off in Settings › Labs, and the chat follows', async () => {
+  await open('atlas')
+  const inBubbles = () => screen.queryAllByTestId('reply-bubble').length
+  await waitFor(() => expect(inBubbles()).toBeGreaterThan(0))
+  await act(async () => openSettings(() => {}))
+  await act(async () => fireEvent.press((await screen.findAllByText('Labs')).at(-1)!))
+  await act(async () => fireEvent(await screen.findByLabelText(/^Reply bubbles/), 'valueChange', false))
+  expect(labs.replyBubbles).toBe(false)
+  expect(inBubbles()).toBe(0)
 })
 
 it('has the reply and its goal in the capsule, which opens the goal', async () => {

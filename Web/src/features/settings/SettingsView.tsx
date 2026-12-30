@@ -5,7 +5,7 @@
  * same groups as a list. The shell shows it at `/settings/:tab` over the app, with its close button and Esc.
  */
 import { Tabs as TabsPrimitive } from 'radix-ui'
-import { AudioLines, Bell, ChartColumn, Check, ChevronLeft, ChevronRight, CircleHelp, FlaskConical, Lock, type LucideIcon, MessageSquareText, Network, Plus, Puzzle, Server, Settings } from 'lucide-react'
+import { AudioLines, Bell, ChartColumn, Check, ChevronLeft, ChevronRight, CircleHelp, FlaskConical, HardDrive, Lock, type LucideIcon, MessageSquareText, Network, Plus, Puzzle, Server, Settings } from 'lucide-react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { askHermes } from '@/features/askHermes/askHermes'
@@ -20,6 +20,7 @@ import { HelpSettings } from '@/features/settings/HelpSettings'
 import { LabsSettings } from '@/features/settings/LabsSettings'
 import { PrivacySettings } from '@/features/settings/PrivacySettings'
 import { SettingsSearchField, SettingsSearchResults, useSectionJump } from '@/features/settings/SettingsSearch'
+import { StorageSettings } from '@/features/settings/StorageSettings'
 import { UsageSettings } from '@/features/usage/UsageSettings'
 import { VoiceSettings } from '@/features/voice/VoiceSettings'
 import { useWorthDoingCount, WorthDoingMark } from '@/features/settings/gateway/WorthDoingRow'
@@ -39,6 +40,7 @@ const icons: Record<SettingsPage, LucideIcon> = {
   labs: FlaskConical,
   gateway: Network,
   usage: ChartColumn,
+  storage: HardDrive,
   apps: Puzzle,
   help: CircleHelp
 }
@@ -70,6 +72,8 @@ function content(page: SettingsPage, isPhone: boolean): ReactNode {
     case 'usage':
       // Its own form: a Bot's numbers open inside it.
       return <UsageSettings />
+    case 'storage':
+      return <StorageSettings />
     case 'apps':
       return <AppsSettings />
     case 'help':
@@ -123,7 +127,7 @@ function SettingsWindow({ page }: { page: SettingsPage }) {
                     key={id}
                     value={id}
                     onClick={() => setQuery('')}
-                    className="flex h-8 cursor-pointer items-center gap-2.5 rounded-md px-2 text-left text-[13.5px] text-ink outline-none hover:bg-selection focus-visible:ring-[3px] focus-visible:ring-ring/50 data-[state=active]:bg-selection data-[state=active]:font-medium"
+                    className="flex h-8 items-center gap-2.5 rounded-md px-2 text-left text-[13.5px] text-ink outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50 data-[state=active]:bg-selection data-[state=active]:font-medium"
                   >
                     <Icon aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
                     <span className="min-w-0 flex-1 truncate">{settingsTitles[id]}</span>
@@ -139,7 +143,7 @@ function SettingsWindow({ page }: { page: SettingsPage }) {
             type="button"
             onClick={() => askHermes()}
             aria-description="Your main Bot sets up what Usual Bot has no screen for"
-            className="flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-surface text-[13px] text-ink outline-none hover:bg-selection focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className="flex h-8 items-center justify-center gap-1.5 rounded-lg border border-border bg-surface text-[13px] text-ink outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
             <MessageSquareText aria-hidden="true" className="size-3.5" />
             Ask Hermes
@@ -282,7 +286,7 @@ function PhoneRow({ children, leading, trailing, onClick, disabled, hint }: { ch
       onClick={onClick}
       disabled={disabled}
       aria-description={hint}
-      className="flex min-h-[52px] w-full cursor-pointer items-center gap-3.5 px-3 py-1.5 text-left text-[16px] outline-none hover:bg-selection focus-visible:bg-selection disabled:cursor-default disabled:opacity-60"
+      className="flex min-h-[52px] w-full items-center gap-3.5 px-3 py-1.5 text-left text-[16px] outline-none hover-fill focus-visible:bg-selection disabled:opacity-60"
     >
       {leading}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">{children}</span>
@@ -306,7 +310,7 @@ function PhonePage({ page }: { page: SettingsPage }) {
           <button
             type="button"
             onClick={back}
-            className="flex h-11 cursor-pointer items-center gap-0.5 rounded-full pr-3 pl-1 text-[16px] text-ink outline-none hover:bg-selection focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className="flex h-11 items-center gap-0.5 rounded-full pr-3 pl-1 text-[16px] text-ink outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
             <ChevronLeft aria-hidden="true" className="size-5" />
             Settings

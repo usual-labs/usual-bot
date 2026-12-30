@@ -9,18 +9,12 @@ export const chatPreferenceKeys = {
   /** Off: a post on X a reply links to shows only as a link (`XPostCard`). */
   showsXPosts: 'showXPosts',
   /** On: ⌘Return (Ctrl+Return off a Mac) sends and Return adds a line. Not on the iPhone. */
-  commandReturnToSend: 'commandReturnToSend',
-  /** Off: a Bot's side pane has no terminals (`ShellTab`). The Mac only. */
-  offersTerminal: 'offersTerminal'
+  commandReturnToSend: 'commandReturnToSend'
 } as const
 
 export type ChatPreference = keyof typeof chatPreferenceKeys
 
 export class ChatPreferences extends Observable {
-  get offersTerminal(): boolean {
-    return local.get(chatPreferenceKeys.offersTerminal) !== '0'
-  }
-
   get showsXPosts(): boolean {
     return local.get(chatPreferenceKeys.showsXPosts) !== '0'
   }

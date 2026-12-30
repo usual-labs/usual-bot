@@ -13,6 +13,7 @@ import { withShortcut } from '@/features/shell/keyboard'
 import { useShellNavigation } from '@/features/shell/navigation'
 import { useShell } from '@/features/shell/ShellContext'
 import { ContactList } from '@/features/sidebar/ContactList'
+import { GatewayCards } from '@/features/sidebar/GatewayCards'
 import { MacUpdateCard } from '@/features/sidebar/MacUpdateCard'
 import { SidebarFooter } from '@/features/sidebar/SidebarFooter'
 import { FilterButton } from '@/features/sidebar/SidebarFilter'
@@ -94,6 +95,7 @@ export function Sidebar({
 
       <footer className={cn('flex shrink-0 flex-col gap-2 pt-2 pb-[9px]', isRail ? 'items-center' : 'px-2.5')}>
         {isRail && size.canLeaveRail && <IconButton size={32} label="Expand Sidebar" tip={withShortcut('Expand Sidebar', 'toggleSidebar')} icon={PanelLeft} onClick={shell.toggleSidebar} />}
+        <GatewayCards gateway={gateway} isRail={isRail} />
         <MacUpdateCard isRail={isRail} />
         <SidebarFooter app={app} gateway={gateway} compact={isRail} width={size.width} />
       </footer>
@@ -116,8 +118,8 @@ export function NewButton({ gateway, look = 'plain', size = 32 }: { gateway: Gat
               type="button"
               aria-label="New Bot or Room"
               className={cn(
-                'inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full text-ink outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
-                look === 'round' ? 'bg-floating shadow-float hover:bg-selection' : 'text-secondary-ink hover:bg-selection hover:text-ink'
+                'inline-flex shrink-0 items-center justify-center rounded-full text-ink outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                look === 'round' ? 'bg-floating shadow-float hover-fill' : 'text-secondary-ink hover-fill hover:text-ink'
               )}
               style={{ width: size, height: size }}
             >

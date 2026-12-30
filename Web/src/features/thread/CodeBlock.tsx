@@ -40,7 +40,7 @@ const highlightLimit = 50_000
 const aliases: Record<string, string> = { sh: 'shellscript', shell: 'shellscript', bash: 'shellscript', zsh: 'shellscript', console: 'shellscript', py: 'python', js: 'javascript', ts: 'typescript', yml: 'yaml', md: 'markdown' }
 
 const barButton =
-  'flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-1 font-medium outline-none hover:bg-selection hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50'
+  'flex items-center gap-1 rounded-md px-1.5 py-1 font-medium outline-none hover-fill hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50'
 
 /** `alternative`: another way to show the block, as a button by Copy: a diagram's Show Diagram. */
 export function CodeBlock({ code, language, alternative }: { code: string; language: string | null; alternative?: { title: string; action: () => void } }) {

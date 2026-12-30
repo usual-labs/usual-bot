@@ -12,6 +12,7 @@ import { outboxWords } from '@/features/thread/outboxWords'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import type { QueuedMessage } from '@/model/chat/queuedMessage'
 import { canChangeUnsent, type OutboxStatus } from '@/model/chat/threadOutbox'
+import { useLabs } from '@/model/settings/labs'
 import { cn } from '@/lib/utils'
 
 export function OutboxBubbles({ thread, messages }: { thread: ChatThread; messages: readonly QueuedMessage[] }) {
@@ -27,6 +28,7 @@ export function OutboxBubbles({ thread, messages }: { thread: ChatThread; messag
 function OutboxBubble({ thread, message }: { thread: ChatThread; message: QueuedMessage }) {
   const status = thread.outboxStatus(message)
   const notSent = status?.kind === 'notSent'
+  const { clearBox } = useLabs()
   const menu = (): MenuEntry[] => {
     if (!canChangeUnsent(message)) return []
     const entries: MenuEntry[] = []
@@ -43,8 +45,8 @@ function OutboxBubble({ thread, message }: { thread: ChatThread; message: Queued
           role="article"
           aria-label={`Your message: ${message.text}`}
           aria-description={outboxWords(status)}
-          // Not sent yet: paler than what has gone.
-          className={cn('message-text rounded-[18px] bg-user-bubble px-3 py-[9px] text-user-bubble-ink select-text phone:px-3.5', !notSent && 'opacity-60')}
+          // Not sent yet: paler than what has gone, or outlined as the queue is where that's in the chat.
+          className={cn('message-text rounded-[18px] px-3 select-text phone:px-3.5', clearBox && !notSent ? 'border-[1.5px] border-dashed border-secondary-ink/60 py-2 text-ink' : 'bg-user-bubble py-[9px] text-user-bubble-ink', !clearBox && !notSent && 'opacity-60')}
           style={{ overflowWrap: 'anywhere' }}
         >
           <PlainText text={message.text} />
@@ -97,7 +99,7 @@ function Action({ label, hint, onClick }: { label: string; hint: string; onClick
       type="button"
       onClick={onClick}
       aria-description={hint}
-      className="cursor-pointer rounded-md px-0.5 text-[12px] font-semibold text-ink outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      className="rounded-md px-0.5 text-[12px] font-semibold text-ink outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
       {label}
     </button>

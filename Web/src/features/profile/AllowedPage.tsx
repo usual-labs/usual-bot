@@ -88,7 +88,7 @@ export function AllowedPage({ gateway, contact }: ProfilePageProps) {
                   onClick={() => setRemoving(rule)}
                   aria-label={`Remove “${rule}”`}
                   aria-description={`Asks first. ${agentName} will ask again before running it.`}
-                  className="shrink-0 cursor-pointer rounded-md text-[13px] text-danger outline-none hover:opacity-80 focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default disabled:opacity-40"
+                  className="shrink-0 rounded-md text-[13px] text-danger outline-none hover:opacity-80 focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-40"
                 >
                   Remove
                 </button>

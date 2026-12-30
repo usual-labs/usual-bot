@@ -190,7 +190,7 @@ function ByBot({ usage, gateway, open }: { usage: UsageOverview; gateway: Gatewa
       title="By Bot"
       footer={
         <div className="flex flex-col gap-1.5">
-          <p>Includes each Bot’s routines, helpers, rooms and messaging apps.</p>
+          <p>Everything each Bot does, not only chats.</p>
           <Notes usage={usage} gateway={gateway} />
         </div>
       }
@@ -210,7 +210,7 @@ function BotRow({ bot, total, open }: { bot: BotUsage; total: number; open: () =
       type="button"
       onClick={open}
       aria-description={`${percent(fraction)} of all tokens. Shows this Bot’s usage.`}
-      className="flex w-full cursor-pointer items-center gap-3 px-3.5 py-2.5 text-left outline-none hover:bg-selection focus-visible:bg-selection"
+      className="flex w-full items-center gap-3 px-3.5 py-2.5 text-left outline-none hover-fill focus-visible:bg-selection"
     >
       <AgentAvatar contact={{ ...bot.contact, activity: 'idle' }} size={30} />
       <span className="flex min-w-0 flex-1 flex-col gap-1.5">

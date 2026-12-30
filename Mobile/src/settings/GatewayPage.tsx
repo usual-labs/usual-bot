@@ -31,7 +31,7 @@ export function GatewayPage() {
     <PageScroll key={gateway.id}>
       <Checkup gateway={gateway} summary={summary} />
       <CloudMachines app={app} />
-      <Group title="Ask Hermes" footer="Your main Bot sets up what Usual Bot has no screen for, and brings Bots over with Hermes’s importer.">
+      <Group title="Ask Hermes">
         <Row label="Ask Hermes" symbol="text.bubble" onPress={() => askHermes()} />
         <Row label="Bring Over Another Bot" symbol="square.and.arrow.down" onPress={() => bringOverRequests.open()} hint="Brings Bots over from Grok Bot, OpenClaw and others" />
       </Group>
@@ -89,7 +89,7 @@ function Connection({ gateway, summary }: { gateway: GatewayModel; summary: Gate
   const home = summary.cloudHome ? app.gateways.find(({ id }) => id === summary.cloudHome) : undefined
   const code = link && !gateway.isDemo && gateway.linkState.kind === 'offline' ? connectionCode(link.lastClose ?? null, link.hasNetwork) : null
   return (
-    <Group title="Connection" footer={app.gateways.length > 1 ? 'Its name is for this iPhone only.' : undefined}>
+    <Group title="Connection">
       <NameRow summary={summary} />
       <Fact label="Address">{summary.address}</Fact>
       <Fact label="Status">{connectionStatus(gateway)}</Fact>

@@ -102,6 +102,7 @@ export class ThreadEvents {
     // so they're kept in the chat as stopped rather than left out.
     if (type === 'message.complete' && field(payload, 'status') === 'interrupted' && !this.helperControls) this.state.live.stopRunningHelpers()
     this.state.apply(event)
+    if (type === 'notification.show') this.fadeNotices()
     if (type === 'message.complete' && wasRunning && !this.isVisible && !forABot) {
       const reply = this.state.items
         .slice(Math.min(itemsBefore, this.state.items.length))
@@ -182,6 +183,22 @@ export class ThreadEvents {
     this.announceRequests()
     this.update()
     return true
+  }
+
+  /** Notices Hermes means to leave by themselves go once you've had their time to read them, counted from when the chat is on screen. */
+  fadeNotices(this: ChatThread) {
+    if (!this.isVisible) return
+    for (const { content } of this.state.items) {
+      if (content.kind !== 'notice' || content.fades === undefined || this.fading.has(content)) continue
+      this.fading.add(content)
+      setTimeout(() => {
+        // Gone with a reload, or replaced by a newer one with its own time.
+        const item = this.state.items.find((each) => each.content === content)
+        if (!item) return
+        this.state.removeNotice(item.id)
+        this.update()
+      }, content.fades)
+    }
   }
 
   /** The gateway withdrew a request: answered elsewhere, timed out, or the turn ended. */

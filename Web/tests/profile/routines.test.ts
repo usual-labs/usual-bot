@@ -103,6 +103,14 @@ describe('schedules', () => {
     expect(words('every 45m')).toBe('Every 45 minutes')
     expect(words('every monday 9am')).toBe('Every monday 9am')
     expect(words('0 9 1-7 * 1')).toBe('0 9 1-7 * 1')
+    expect(words('30 12,19 * * *')).toBe('Every day at 12:30 PM and 7:30 PM')
+    expect(words('0 8,12,18 * * 1-5')).toBe('Weekdays at 8:00 AM, 12:00 PM and 6:00 PM')
+    expect(words('5 9-23 * * *')).toBe('Every hour, 9:05 AM–11:05 PM')
+    expect(words('*/30 7-23 * * *')).toBe('Every 30 minutes, 7:00 AM–11:30 PM')
+    expect(words('0 8-19/3 * * mon-fri')).toBe('Every 3 hours on weekdays, 8:00 AM–5:00 PM')
+    expect(words('*/15 * * * 1')).toBe('Every 15 minutes on Monday')
+    expect(words('10 10-20/2 18-20 11 *')).toBe('10 10-20/2 18-20 11 *')
+    expect(words('*/20 */2 * * *')).toBe('*/20 */2 * * *')
   })
 
   it('round-trips every preset', () => {

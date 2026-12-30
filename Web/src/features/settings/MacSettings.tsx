@@ -42,10 +42,7 @@ export function ThisMacSection() {
   useLook(useCallback(() => void desktopMac?.extras().then(setExtras), []))
   if (!extras) return null
   return (
-    <SettingsSection
-      title="This Mac"
-      footer={choices?.menuBar === false ? 'With its window closed, Usual Bot opens again from the Dock.' : 'Usual Bot stays in the menu bar after you close its window.'}
-    >
+    <SettingsSection title="This Mac">
       <SettingsToggle
         label="Open at login"
         checked={extras.opensAtLogin || extras.loginNeedsApproval}
@@ -59,7 +56,7 @@ export function ThisMacSection() {
           </Button>
         </SettingsActions>
       )}
-      {choices && <SettingsToggle label="Show in menu bar" note="Quick Message, your Bots and what they’re doing." checked={choices.menuBar} onChange={(menuBar) => choose({ menuBar })} />}
+      {choices && <SettingsToggle label="Show in menu bar" checked={choices.menuBar} onChange={(menuBar) => choose({ menuBar })} />}
     </SettingsSection>
   )
 }
@@ -91,7 +88,7 @@ export function UpdatesSection() {
   return (
     <SettingsSection
       title="Updates"
-      footer={choices?.autoUpdate === false || isOff ? 'An update goes in when you quit Usual Bot, or when you choose Restart to Update.' : 'An update goes in by itself while you’re away from this Mac and no call is on, or when you quit.'}
+      footer={choices?.autoUpdate === false || isOff ? 'Installs when you quit.' : 'Installs while you’re away, or when you quit.'}
     >
       <SettingsValue label={`Version ${versionText(app.info.build)}`}>
         <span className={update.state?.state === 'failed' ? 'text-danger' : undefined}>{updateLine(update)}</span>
@@ -125,7 +122,7 @@ export function QuickMessageSection() {
   }
   const words = problem ?? state.problem
   return (
-    <SettingsSection title="Quick Message" footer="Click it, then press new keys with ⌃, ⌥ or ⌘. ⌥Space is the default.">
+    <SettingsSection title="Quick Message">
       <SettingsRow label="Keyboard shortcut">
         <ShortcutRecorder
           label={state.label}
@@ -209,7 +206,7 @@ function ShortcutRecorder({ label, change, refuse }: { label: string | null; cha
       size="sm"
       variant="outline"
       aria-label={`Quick Message keyboard shortcut: ${recording ? 'press shortcut' : (label ?? 'none')}`}
-      aria-description="Activate, then press a shortcut. Escape cancels."
+      aria-description="Activate, then press new keys with Control, Option or Command. Escape cancels."
       className={cn('min-w-[180px] rounded-full', recording && 'border-ring text-secondary-ink')}
       onClick={() => {
         if (!recording) change({ to: 'recording' })

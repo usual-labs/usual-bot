@@ -67,7 +67,7 @@ export function QueuedMessages({ thread }: { thread: ChatThread }) {
       onClick={() => thread.resumeQueue()}
       aria-label="Resume the queued messages"
       aria-description="Sends them in this order"
-      className="mr-2 cursor-pointer rounded-md px-1 text-[12px] font-semibold text-ink outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default disabled:opacity-40 disabled:no-underline"
+      className="mr-2 rounded-md px-1 text-[12px] font-semibold text-ink outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-40 disabled:no-underline"
     >
       Resume
     </button>
@@ -154,7 +154,7 @@ function Row({ thread, message }: { thread: ChatThread; message: QueuedMessage }
 }
 
 /** `off`: why it can't be pressed, which its tooltip says; the button then stays reachable for it. */
-function RowButton({ icon: Icon, label, hint, disabled, off = null, onClick }: { icon: LucideIcon; label: string; hint: string; disabled: boolean; off?: string | null; onClick: () => void }) {
+export function RowButton({ icon: Icon, label, hint, disabled, off = null, onClick }: { icon: LucideIcon; label: string; hint: string; disabled: boolean; off?: string | null; onClick: () => void }) {
   const says = disabled ? off : null
   return (
     <Tooltip>
@@ -166,7 +166,7 @@ function RowButton({ icon: Icon, label, hint, disabled, off = null, onClick }: {
           disabled={disabled && !says}
           aria-disabled={says ? true : undefined}
           onClick={says ? undefined : onClick}
-          className="grid size-[26px] shrink-0 cursor-pointer place-items-center rounded-full text-secondary-ink outline-none hover:bg-ink/8 hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent aria-disabled:cursor-default aria-disabled:opacity-40 aria-disabled:hover:bg-transparent"
+          className="grid size-[26px] shrink-0 place-items-center rounded-full text-secondary-ink outline-none hover-fill hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-40 aria-disabled:opacity-40"
         >
           <Icon className="size-3" strokeWidth={2.5} aria-hidden="true" />
         </button>

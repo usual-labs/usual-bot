@@ -86,9 +86,9 @@ describe('making a room', () => {
       throw new GatewayRPCError(5121, "routing must be 'everyone' or 'lead'")
     }
     const id = await createRoom(model, 'Launch', agents, 'auto')
-    const notices = model.room(id)!.state.items.flatMap((item) => (item.content.kind === 'notice' ? [item.content.text] : []))
-    expect(notices[0]).toContain("routing must be 'everyone' or 'lead'")
-    expect(notices[0]).toContain('so everyone does')
+    const notices = model.room(id)!.state.items.flatMap((item) => (item.content.kind === 'notice' ? [item.content] : []))
+    expect(notices[0].detail).toContain("routing must be 'everyone' or 'lead'")
+    expect(notices[0].text).toContain('so everyone does')
     expect(model.contacts.map((contact) => contact.id)).toEqual(['writer', 'scout', id])
   })
 

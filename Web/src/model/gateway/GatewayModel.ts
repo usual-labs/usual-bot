@@ -80,10 +80,14 @@ export class GatewayModel extends Observable {
   requestedContactId: string | null = null
   /** You've stepped away from this page, though it may still be in front (away.ts). */
   isUserAway = false
-  /** The tab is showing: the chat on screen counts as read. */
+  /** The page is showing, though maybe behind another app's window. */
   isPageVisible = page.isVisible
   /** You're at the page (shown and focused): `client.activity` names the chat on screen. */
   isFocused = page.isFocused
+  /** @internal Another of the app's windows is in front, with this one beside or behind it (`followOtherPages`). */
+  isAnotherInFront = false
+  /** Hidden since you were last at it. */
+  private wasHidden = !page.isVisible
 
   readonly sections = new SidebarSections()
   readonly drafts: Drafts
@@ -235,11 +239,16 @@ export class GatewayModel extends Observable {
 
   private pageChanged(visible: boolean, focused: boolean) {
     if (visible === this.isPageVisible && focused === this.isFocused) return
-    const cameBack = visible && !this.isPageVisible
     this.isPageVisible = visible
     this.isFocused = focused
+    if (!visible) this.wasHidden = true
+    // A window can show before it's in front, and only then is its chat read.
+    const cameBack = this.wasHidden && visible && (focused || !page.showsBehindApps)
     this.showVisibleChat()
-    if (cameBack) this.comeBack.now(this)
+    if (cameBack) {
+      this.wasHidden = false
+      this.comeBack.now(this)
+    }
     this.reportActivity()
     this.changed()
   }
@@ -248,7 +257,7 @@ export class GatewayModel extends Observable {
 
   /** Rooms learn of new messages only from the roster read, so it comes often while one is on screen or at work. */
   get rosterWatchesRooms(): boolean {
-    for (const [id, room] of this.rooms) if (this.isShown(id) || room.activity !== 'idle' || room.phase !== 'ready') return true
+    for (const [id, room] of this.rooms) if (this.isOnScreen(id) || room.activity !== 'idle' || room.phase !== 'ready') return true
     return false
   }
 
@@ -435,12 +444,26 @@ export class GatewayModel extends Observable {
     return id
   }
 
+  /** Whether a chat is on screen, read or not: it's kept fresh. */
+  isOnScreen(id: string): boolean {
+    return this.isPageVisible && !this.isUserAway && (id === this.visibleContactId || this.sideChats.isOnScreen(id))
+  }
+
   /**
-   * Whether a chat is on screen and you're reading it: not while the tab is hidden or you've stepped
-   * away from it, so it isn't read just because it was open when you left.
+   * Whether a chat is on screen and you're reading it: not while the page is hidden, you've stepped away from
+   * it, or another app is in front, though the window still shows. Presence says the same to the gateway
+   * (`presenceOf`): if they differ, your iPhone hears of a reply and this Mac doesn't.
    */
   isShown(id: string): boolean {
-    return this.isPageVisible && !this.isUserAway && (id === this.visibleContactId || this.sideChats.isOnScreen(id))
+    return this.isOnScreen(id) && (this.isFocused || this.isAnotherInFront || !page.showsBehindApps)
+  }
+
+  /** @internal Another of the app's windows came to the front, or none is any more. */
+  setAnotherInFront(isInFront: boolean) {
+    if (isInFront === this.isAnotherInFront) return
+    this.isAnotherInFront = isInFront
+    this.showVisibleChat()
+    this.changed()
   }
 
   /** @internal You left the page in front and went, or came back (away.ts). */

@@ -5,7 +5,6 @@
  * 700 px (a small window, or a zoomed one) it's the list, then a chat on its own with Back. The
  * address says which chat is open (`routes.ts`); this file draws it and owns the keys.
  */
-import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { Fragment, useEffect, useLayoutEffect, useMemo } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { toast } from 'sonner'
@@ -34,6 +33,7 @@ import { NewRoomDialog } from '@/features/rooms/NewRoomDialog'
 import { RoomEditorHost } from '@/features/rooms/RoomEditing'
 import { ShellStartHosts } from '@/features/connect/StartHosts'
 import { AllRoutinesPage } from '@/features/routines/AllRoutinesPage'
+import { RoutineCalendarPage } from '@/features/routines/RoutineCalendarPage'
 // The Bot profile's Vault page registers itself when this loads.
 import '@/features/vault/VaultPage'
 // And the Allowed page.
@@ -54,6 +54,7 @@ import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useModel } from '@/model/observable'
 import { panesOf } from '@/model/pane/panes'
 import { useActiveGateway, useApp } from '@/model/react'
+import { useLabs } from '@/model/settings/labs'
 import './shell.css'
 
 const noNumbers = new Map<string, number>()
@@ -79,7 +80,8 @@ function ShellFor({ app, gateway }: { app: AppModel; gateway: GatewayModel }) {
   const navigation = useShellNavigation()
   const base = underneath(route, location.state)
   const onGateway = routeGatewayId(base) === gateway.id
-  const routines = onGateway && base.kind === 'routines' ? <AllRoutinesPage gateway={gateway} isPhone={isPhone} /> : null
+  const RoutinesPage = useLabs().routineCalendar ? RoutineCalendarPage : AllRoutinesPage
+  const routines = onGateway && base.kind === 'routines' ? <RoutinesPage gateway={gateway} isPhone={isPhone} /> : null
   const contactId = onGateway ? routeContactId(base) : route.kind === 'settings' && !isPhone ? gateway.lastChat : null
   const panes = useModel(panesOf(gateway))
   const hasPane = !isPhone && contactId !== null && panes.of(contactId).isOpen
@@ -116,7 +118,6 @@ function ShellFor({ app, gateway }: { app: AppModel; gateway: GatewayModel }) {
   )
   const order = useMemo(() => sidebarOrder(listed, (id) => sections.isFolded(id), size.isRail).map((contact) => contact.id), [listed, sections, size.isRail])
   const commandHeld = useCommandHeld()
-  const { offersTerminal } = useChatPreferences()
   const chatNumbers = useMemo(() => numberedChats(order), [order])
   const numbers = commandHeld && !isPhone ? chatNumbers : noNumbers
   const numberKey = numberKeyLabel()
@@ -133,7 +134,7 @@ function ShellFor({ app, gateway }: { app: AppModel; gateway: GatewayModel }) {
   useShortcut('library', () => openLibrary(shell, gateway))
   useShortcut('keyboardShortcuts', () => shell.setShortcutsSheet(true))
   useShortcut('details', () => navigation.toggleDetails(), openChat !== null)
-  useShortcut('terminal', () => openChat !== null && panes.toggleTerminal(openChat), openIsBot && !isPhone && offersTerminal)
+  useShortcut('terminal', () => openChat !== null && panes.toggleTerminal(openChat), openIsBot && !isPhone)
   useShortcut('toggleSidebar', () => shell.toggleSidebar(), !isPhone)
   useShortcut('routines', () => navigation.openRoutines())
   // File ▸ Open in New Window: a key in the Mac app only (keyboard.ts).

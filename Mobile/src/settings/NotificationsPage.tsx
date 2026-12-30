@@ -20,10 +20,9 @@ export function NotificationsPage() {
   const choices = useModel(notificationChoices)
   const { state } = useModel(permission)
   useEffect(() => void permission.read(), [])
-  const toggle = (choice: 'messages' | 'needsYou' | 'tasks' | 'sound' | 'previews', label: string, detail?: string) => (
+  const toggle = (choice: 'messages' | 'needsYou' | 'tasks' | 'sound' | 'previews', label: string) => (
     <Toggle
       label={label}
-      detail={detail}
       isOn={choices.get(choice)}
       disabled={(choice === 'sound' || choice === 'previews') && !choices.anyEnabled}
       onChange={(isOn) => {
@@ -50,10 +49,10 @@ export function NotificationsPage() {
         {toggle('needsYou', 'When a Bot needs you')}
         {toggle('tasks', 'Finished background tasks')}
         {toggle('sound', 'Play a sound')}
-        {toggle('previews', 'Show previews', 'What Bots say and ask for, in the notification.')}
+        {toggle('previews', 'Show previews')}
       </Group>
       {app.gateways.length > 0 && (
-        <Group title="Notify me from" footer="Each gateway’s notifications are for this iPhone only.">
+        <Group title="Notify me from" footer="On this iPhone only.">
           {app.gateways.map((saved) => (
             <Toggle key={saved.id} label={gatewayName(saved)} isOn={choices.notifies(saved.id)} onChange={(isOn) => choices.setNotifies(saved.id, isOn)} />
           ))}
@@ -62,7 +61,6 @@ export function NotificationsPage() {
       )}
       {gateway && !gateway.isDemo && <WhileClosed key={`push ${gateway.id}`} gateway={gateway} />}
       {gateway && <ChatLevels key={gateway.id} gateway={gateway} />}
-      <Foot>Focus and system settings can also silence alerts.</Foot>
     </PageScroll>
   )
 }
@@ -90,7 +88,7 @@ function WhileClosed({ gateway }: { gateway: GatewayModel }) {
       </Group>
     )
   return (
-    <Group title="While the App Is Closed" footer="Only this iPhone can read them. Usual and Apple just pass them on.">
+    <Group title="While the App Is Closed" footer="Only this iPhone can read them.">
       <Row label="This iPhone" value={phase === 'on' ? 'Gets notifications' : phase === 'failed' ? 'Couldn’t sign up' : 'Signing up…'} />
       {phase === 'on' && <Row label="Send Test" tone="accent" onPress={() => void test()} />}
       {phase === 'failed' && <Row label="Try Again" tone="accent" onPress={() => push.tryAgain()} />}

@@ -58,7 +58,7 @@ export function LibraryRow({ gateway, item, chat, namesChat = true, opening, act
               }
             }}
             aria-label={`${kindWord}, ${name}, ${detail}`}
-            className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-[10px] px-2 py-1.5 text-left outline-none hover:bg-selection focus:bg-selection focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className="flex min-w-0 flex-1 items-center gap-3 rounded-[10px] px-2 py-1.5 text-left outline-none hover-fill focus:bg-selection focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
             <Thumbnail gateway={gateway} item={item} sessionId={chat.chatId ?? null} />
             <span className="flex min-w-0 flex-1 flex-col">
@@ -72,7 +72,7 @@ export function LibraryRow({ gateway, item, chat, namesChat = true, opening, act
               <button
                 type="button"
                 aria-label={`More for ${name}`}
-                className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-secondary-ink outline-none hover:bg-selection hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-secondary-ink outline-none hover-fill hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50"
               >
                 <Ellipsis className="size-4" aria-hidden="true" />
               </button>

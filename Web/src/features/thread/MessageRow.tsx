@@ -135,7 +135,7 @@ export function MessageRow({
               type="button"
               onClick={stopReadAloud}
               style={{ marginLeft: isMine ? 0 : bubbleInset }}
-              className="mt-1 flex cursor-pointer items-center gap-1 rounded-full bg-selection px-2.5 py-1 text-[12px] font-medium text-ink outline-none hover:bg-bubble focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              className="mt-1 flex items-center gap-1 rounded-full bg-selection px-2.5 py-1 text-[12px] font-medium text-ink outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50"
             >
               <Square className="size-3 fill-current" aria-hidden="true" /> Stop Reading
             </button>

@@ -64,7 +64,7 @@ export function TurnFailureCard({ thread, failure, contact }: { thread: ChatThre
           type="button"
           onClick={() => thread.dismissFailure()}
           aria-label="Dismiss"
-          className="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-secondary-ink outline-none hover:bg-ink/8 hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className="flex size-6 shrink-0 items-center justify-center rounded-full text-secondary-ink outline-none hover-fill hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
           <X className="size-3.5" aria-hidden="true" />
         </button>

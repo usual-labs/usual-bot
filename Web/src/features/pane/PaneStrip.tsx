@@ -78,7 +78,7 @@ export function PaneStrip({ contact, pane, working, sideChats, choose, close, cl
                 'group/tab relative flex h-[34px] items-center rounded-t-[9px] text-[12.5px]',
                 // By its width and not a flex basis: a container's contents don't count towards the strip's own width.
                 isSpace ? 'shrink-0' : '@container w-44 min-w-9 shrink',
-                isChosen ? 'bg-pane font-medium text-ink' : 'text-secondary-ink hover:bg-selection',
+                isChosen ? 'bg-pane font-medium text-ink' : 'text-secondary-ink hover-fill',
                 drag?.key === key && 'opacity-60'
               )}
               // The wheel's button closes a tab, as in a browser.
@@ -93,7 +93,7 @@ export function PaneStrip({ contact, pane, working, sideChats, choose, close, cl
                 aria-description={isWorking ? (tab.kind === 'sideChat' ? `${contact.name} is replying` : `${contact.name} is using it`) : undefined}
                 tabIndex={isChosen ? 0 : -1}
                 title={title}
-                className="flex h-full min-w-0 flex-1 cursor-default items-center gap-1.5 rounded-t-[9px] pl-2.5 pr-2.5 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset @[72px]:not-last:pr-7"
+                className="flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-t-[9px] pl-2.5 pr-2.5 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset @[72px]:not-last:pr-7"
                 {...(!isSpace && handlers(key))}
                 onPointerDownCapture={(event) => event.button === 0 && choose(tab)}
                 onClick={() => !isChosen && choose(tab)}
@@ -118,7 +118,7 @@ export function PaneStrip({ contact, pane, working, sideChats, choose, close, cl
                   aria-label={`Close ${title}`}
                   onClick={() => close(key)}
                   className={cn(
-                    'absolute right-1.5 hidden size-5 cursor-pointer items-center justify-center rounded-[5px] text-secondary-ink outline-none hover:bg-ink/10 hover:text-ink @[72px]:inline-flex',
+                    'absolute right-1.5 hidden size-5 items-center justify-center rounded-[5px] text-secondary-ink outline-none hover-fill hover:text-ink @[72px]:inline-flex',
                     !isChosen && 'opacity-0 group-hover/tab:opacity-100'
                   )}
                 >

@@ -115,7 +115,7 @@ export function BringOverFileRow({ name, problem, remove }: { name: string; prob
         <span className="truncate text-ink">{name}</span>
         {problem && <span className="text-[13px] text-danger">{problem}</span>}
       </div>
-      <button type="button" onClick={remove} aria-label={`Remove ${name}`} className="cursor-pointer rounded-full p-0.5 text-secondary-ink outline-none hover:bg-selection focus-visible:ring-[3px] focus-visible:ring-ring/50">
+      <button type="button" onClick={remove} aria-label={`Remove ${name}`} className="rounded-full p-0.5 text-secondary-ink outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50">
         <X aria-hidden="true" className="size-4" />
       </button>
     </div>

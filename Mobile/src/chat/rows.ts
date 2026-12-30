@@ -7,6 +7,7 @@ import type { MemberColor } from '@/features/rooms/memberColor'
 import { dateLabels } from '@/features/thread/dateLabels'
 import { outboxWords } from '@/features/thread/outboxWords'
 import { cardsIndex, isHidden, isToolActivity, shownItem, spokenTexts, startedByWork, transcriptRows, unansweredFailures, type WorkingWords } from '@/features/thread/transcriptRows'
+import type { ChatEnd } from '@/features/thread/useChatEnd'
 import { allExchanges, type BotExchange } from '@/model/chat/botTalk'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import type { QueuedMessage } from '@/model/chat/queuedMessage'
@@ -71,6 +72,9 @@ export type ChatRow =
   | { kind: 'status'; key: 'status' }
   /** The Bot's computer or browser, after what's been said, when Settings › Labs shows it. */
   | { kind: 'screen'; key: 'screen'; machine: BotMachine }
+  /** What sits over the message box otherwise, when Settings › Labs keeps that clear (`EndNotes`), and what waits to go, after everything else (`QueuedBubbles`). */
+  | { kind: 'notes'; key: 'notes' }
+  | { kind: 'queue'; key: 'queue' }
   /** Rooms: yours, until the room has it. */
   | { kind: 'sending'; key: string; message: PendingRoomMessage }
   /** Rooms: a member at work, or `null` for "someone". */
@@ -141,7 +145,7 @@ function withLine(isNew: boolean, row: Extract<ChatRow, { kind: 'item' | 'exchan
 }
 
 /** A Bot's chat with yours that wait after it. `hasStatus` ends it with what the Bot is doing. The cards are among what's said. */
-export function chatRows(thread: ChatThread, said: readonly ChatRow[], going: readonly Going[] = [], hasStatus = false, screen: BotMachine | null = null): ChatRow[] {
+export function chatRows(thread: ChatThread, said: readonly ChatRow[], going: readonly Going[] = [], hasStatus = false, screen: BotMachine | null = null, end: Pick<ChatEnd, 'hasNotes' | 'hasQueue'> | null = null): ChatRow[] {
   const rows: ChatRow[] = said.filter((row) => row.kind !== 'cards' || thread.needsYou)
   if (screen) rows.push({ kind: 'screen', key: 'screen', machine: screen })
   for (const message of thread.outbox) {
@@ -149,7 +153,10 @@ export function chatRows(thread: ChatThread, said: readonly ChatRow[], going: re
     rows.push({ kind: 'unsent', key: message.id, message, failed: status?.kind === 'notSent', words: outboxWords(status) })
   }
   const all = [...rows, ...going.map(goingRow)]
-  return hasStatus && all.length > 0 ? [...all, { kind: 'status', key: 'status' }] : all
+  if (end?.hasNotes) all.push({ kind: 'notes', key: 'notes' })
+  if (hasStatus && all.length > 0) all.push({ kind: 'status', key: 'status' })
+  if (end?.hasQueue) all.push({ kind: 'queue', key: 'queue' })
+  return all
 }
 
 const goingRow = (going: Going): ChatRow => ({ kind: 'going', key: going.id, going })

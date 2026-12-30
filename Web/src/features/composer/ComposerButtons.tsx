@@ -49,15 +49,15 @@ export function cornerButtons(state: SendState): CornerButtons {
 export type ComposerButtonLook = 'plain' | 'prominent' | 'ink' | 'take'
 
 export const composerButtonLooks: Record<ComposerButtonLook, string> = {
-  plain: 'bg-box-button text-secondary-ink hover:text-ink',
+  plain: 'bg-box-button text-secondary-ink hover-fill hover:text-ink',
   prominent: 'text-user-bubble-ink hover:brightness-110',
   ink: 'bg-primary text-primary-foreground hover:opacity-90',
-  take: 'bg-take-button text-ink'
+  take: 'bg-take-button text-ink hover-fill'
 }
 
 /** The box's round button, for the ones with more to them than `ComposerButton` (the + menu's). */
 export const roundButton =
-  'relative inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default disabled:opacity-40'
+  'relative inline-flex shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-40'
 
 export function ComposerButton({
   label,
@@ -96,7 +96,7 @@ export function ComposerButton({
           onClick={() => !disabled && onClick()}
           // Keeps the box's focus, so typing goes on after clicking Queue or Send.
           onMouseDown={(event) => event.preventDefault()}
-          className={cn(roundButton, composerButtonLooks[look === 'prominent' && !accent ? 'ink' : look], disabled && 'cursor-default opacity-40')}
+          className={cn(roundButton, composerButtonLooks[look === 'prominent' && !accent ? 'ink' : look], disabled && 'opacity-40')}
           style={style}
         >
           {children}

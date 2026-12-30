@@ -41,7 +41,7 @@ function GatewayUsage({ gateway }: { gateway: GatewayModel }) {
   else if (usage.phase === 'unsupported') {
     body = (
       <Group>
-        <Note>This gateway’s Hermes doesn’t report usage. Updating Hermes on the gateway adds it.</Note>
+        <Note>Update Hermes to see usage.</Note>
       </Group>
     )
   } else if (usage.phase === 'failed') {
@@ -125,7 +125,7 @@ function ByBot({ usage, gateway }: { usage: UsageOverview; gateway: GatewayModel
       title="By Bot"
       footer={
         <>
-          <Foot>A Bot’s usage covers its chats, routines, helpers and any other apps it talks in. Room replies count toward the Bot that wrote them.</Foot>
+          <Foot>Everything each Bot does, not only chats.</Foot>
           <Notes usage={usage} gateway={gateway} />
         </>
       }
@@ -184,7 +184,7 @@ function PlanLimits({ gateway }: { gateway: GatewayModel }) {
   }, [limits, online])
   const color = (limit: PlanLimit) => (isUsedUp(limit) ? theme.danger : limit.usedPercent >= 90 ? theme.needsYouInk : theme.ink)
   return limits.accounts.map((account) => (
-    <Group key={account.id} title={`${account.provider.name} Subscription`} footer={`Used by ${conjunction(account.bots.map((bot) => bot.name))}. The numbers come from ${account.provider.name} through your gateway, and can be a few minutes old.`}>
+    <Group key={account.id} title={`${account.provider.name} Subscription`} footer={`Used by ${conjunction(account.bots.map((bot) => bot.name))}. Can be a few minutes old.`}>
       {account.provider.limits.map((limit) => (
         <Amount key={limit.label} label={limit.label} value={`${Math.round(limit.usedPercent)}% used${resetWords(limit)}`} share={limit.usedPercent / 100} color={color(limit)} />
       ))}

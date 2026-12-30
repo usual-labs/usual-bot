@@ -62,8 +62,7 @@ function Lock() {
       footer={
         <>
           {!lock.canAsk && !lock.isOn && <Foot>Set a passcode in Settings › Face ID & Passcode to use the lock.</Foot>}
-          <Foot>Replies and queued messages carry on. The App Switcher hides your chats.</Foot>
-          <Foot>Notifications still show what Bots say. Turn off Show previews in Notifications to hide it.</Foot>
+          <Foot>Notifications still show what Bots say.</Foot>
         </>
       }
     >
@@ -92,7 +91,7 @@ export function TailscaleGroup() {
   const words = state.kind === 'running' ? `Connected as ${state.name}${state.address === '' ? '' : ` (${state.address})`}.` : state.kind === 'needsLogin' ? 'Sign in to add this iPhone to your tailnet.' : state.kind === 'failed' ? 'It couldn’t start. Turn it off and on again.' : 'Starting…'
   return (
     <Group>
-      <Toggle label="Built-in Tailscale" detail="Reach Hermes on your tailnet with the Tailscale app off." isOn={isOn} onChange={(on) => tailscale.setOn(on)} />
+      <Toggle label="Built-in Tailscale" detail="Works with the Tailscale app off." isOn={isOn} onChange={(on) => tailscale.setOn(on)} />
       {isOn && <Note tone={problem || state.kind === 'failed' ? 'danger' : 'secondary'}>{problem ?? words}</Note>}
       {isOn && state.kind === 'needsLogin' && <Row label="Sign In to Tailscale" tone="accent" onPress={() => tailscale.signIn()} />}
     </Group>
@@ -106,12 +105,12 @@ function TailscalePage() {
     <PageScroll>
       <TailscaleGroup />
       {gateway && !gateway.isDemo && (
-        <Group footer="After changing it, connect again so the gateway is reached the new way.">
+        <Group footer="Connect again after changing it.">
           <Row label="Connect Again" tone="accent" onPress={() => gateway.link?.reconnect()} />
         </Group>
       )}
       {isOn && state.kind === 'running' && (
-        <Group footer="Takes this iPhone’s Usual Bot out of your tailnet. Your other devices stay.">
+        <Group footer="Your other devices stay signed in.">
           <Row label="Sign Out of Tailscale" tone="danger" onPress={() => void tailscale.signOut()} />
         </Group>
       )}

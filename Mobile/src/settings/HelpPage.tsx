@@ -1,4 +1,4 @@
-/** Settings › Help & About: the version, the guide and licences, and what this iPhone keeps. An update waiting is on the list itself. */
+/** Settings › Help & About: the version, the guide and licences, and diagnostics. An update waiting is on the list itself. */
 import { independenceLine, userGuideURL, versionText } from '@/features/settings/About'
 import { reportProblem } from '@/features/report/reportRequests'
 import { useApp } from '@/model/react'
@@ -6,7 +6,6 @@ import { type Page, usePages } from '../kit/pages'
 import { Group, LinkRow, PageScroll, Row } from '../kit/rows'
 import { diagnosticsPage } from './DiagnosticsPage'
 import { licencesPage } from './LicencesPage'
-import { storagePage } from './StoragePage'
 
 const repository = 'https://github.com/usual-labs/usual-bot'
 
@@ -25,7 +24,6 @@ function HelpPage() {
         <Row label="Report a Problem" symbol="exclamationmark.bubble" onPress={() => reportProblem()} hint="Shows everything a report would include, for you to read before sending" />
       </Group>
       <Group>
-        <Row label="Storage" symbol="internaldrive" opens onPress={() => push(storagePage)} />
         <Row label="Diagnostics" symbol="stethoscope" opens onPress={() => push(diagnosticsPage)} />
       </Group>
     </PageScroll>

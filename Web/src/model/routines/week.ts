@@ -1,5 +1,5 @@
 /**
- * When routines run over the coming days, for the Routines page's Week. Worked out here from each schedule,
+ * When routines run, for the Routines page's Week and its calendar (`calendar.ts`). Worked out here from each schedule,
  * as Hermes would: a cron expression on the routine's clock, an interval from its next run, a one-off at
  * its next run. A schedule this can't read shows only its next run.
  *
@@ -61,11 +61,17 @@ function startOf(clock: RoutineClock, date: WallDate): number {
   return Date.UTC(date.year, date.month - 1, date.day)
 }
 
+/** Midnight on `zone`, the device's, of `count` days and the one after them, starting `skip` days after `now`'s. */
+export function dayStarts(now: number, count: number, zone = deviceZone(), skip = 0): number[] {
+  const device: RoutineClock = { kind: 'zone', id: zone }
+  const first = addDays(dateOn(device, now), skip)
+  return Array.from({ length: count + 1 }, (_, offset) => startOf(device, addDays(first, offset)))
+}
+
 /** The runs of `routines` over `count` days from the start of `now`'s day on `zone`, the browser's. Paused and finished routines don't run. */
 export function weekDays(routines: Routine[], now = Date.now(), count = 7, zone = deviceZone()): WeekDay[] {
   const device: RoutineClock = { kind: 'zone', id: zone }
-  const today = dateOn(device, now)
-  const starts = Array.from({ length: count + 1 }, (_, offset) => startOf(device, addDays(today, offset)))
+  const starts = dayStarts(now, count, zone)
   const end = starts[count]!
   const byDay = new Map<number, WeekEntry[]>()
   for (const routine of routines) {
@@ -92,7 +98,10 @@ export function runTimes(routine: Routine, now: number, end: number, device: Rou
   const every = intervalMinutes(text)
   if (every !== null && every > 0 && routine.nextRun !== undefined) {
     const runs: number[] = []
-    for (let at = routine.nextRun; at < end && runs.length < limit; at += every * 60_000) if (at >= now) runs.push(at)
+    const step = every * 60_000
+    // Straight to the first from `now`: a week far ahead is many steps away.
+    const first = routine.nextRun + Math.max(0, Math.ceil((now - routine.nextRun) / step)) * step
+    for (let at = first; at < end && runs.length < limit; at += step) runs.push(at)
     return runs
   }
   const cron = isOneOff(routine) ? null : parseCronFields(routine.schedule)

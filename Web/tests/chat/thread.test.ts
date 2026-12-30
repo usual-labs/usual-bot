@@ -1,7 +1,7 @@
 /**
  * Steering, stopping, approvals, questions, secrets and undo, through the real link and canonical channel.
  */
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Content } from '@/model/chat/transcriptItem'
 import { eventFrame, type ScriptedGateway, until } from './gateway'
 import { openChat } from './play'
@@ -258,5 +258,25 @@ describe('undo and edit on the canonical gateway', () => {
     await edited
     expect(thread.prefill).toBe('Second, but shorter')
     expect(thread.state.items.filter((item) => item.content.kind === 'user')).toHaveLength(2)
+  })
+})
+
+describe('a notice Hermes means to leave by itself', () => {
+  it('goes after its time, counted from when the chat is on screen', async () => {
+    const { thread } = await open()
+    thread.isVisible = false
+    vi.useFakeTimers()
+    try {
+      thread.apply({ type: 'notification.show', session_id: 'local-chat', payload: { text: '✓ Credit access restored', kind: 'ttl', ttl_ms: 8000, key: 'credits.restored' } } as never)
+      vi.advanceTimersByTime(20_000)
+      expect(contents(thread.state.items)).toHaveLength(1)
+      thread.isVisible = true
+      vi.advanceTimersByTime(7000)
+      expect(contents(thread.state.items)).toHaveLength(1)
+      vi.advanceTimersByTime(1500)
+      expect(contents(thread.state.items)).toEqual([])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

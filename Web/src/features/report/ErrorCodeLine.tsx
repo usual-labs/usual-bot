@@ -4,7 +4,7 @@ import { reportProblem } from '@/features/report/reportRequests'
 import { cn } from '@/lib/utils'
 import type { ErrorCode } from '@/model/report/errorCode'
 
-const linkButton = 'cursor-pointer rounded-sm text-ink underline-offset-2 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50'
+const linkButton = 'rounded-sm text-ink underline-offset-2 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50'
 
 export function ErrorCodeLine({ code, className }: { code: ErrorCode; className?: string }) {
   const [copied, setCopied] = useState(false)
@@ -45,7 +45,7 @@ export function ReportProblemButton() {
       type="button"
       onClick={() => reportProblem()}
       aria-description="Shows what a report includes, to read before sending"
-      className="flex min-h-11 cursor-pointer items-center px-3.5 py-2 text-left text-[14px] text-ink outline-none hover:bg-selection focus-visible:bg-selection"
+      className="flex min-h-11 items-center px-3.5 py-2 text-left text-[14px] text-ink outline-none hover-fill focus-visible:bg-selection"
     >
       Report a Problem
     </button>

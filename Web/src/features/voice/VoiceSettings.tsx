@@ -66,7 +66,7 @@ export function VoiceSettings() {
 
       <SettingsSection
         title="Voice calls"
-        footer={mac ? 'Automatic uses GPT-Live when your gateway has it, otherwise On-device.' : 'Automatic uses GPT-Live when your gateway has it, otherwise Gateway. Either may cost money.'}
+        footer={mac ? 'Automatic uses GPT-Live if your gateway has it.' : 'Automatic uses GPT-Live if your gateway has it. It may cost money.'}
       >
         <SettingsPicker label="Call engine" value={preferences.engine} onChange={(value) => (preferences.engine = value as CallEngineChoice)} choices={mac ? ownCallEngines : callEngines} />
         {mac && <SpeechLanguagePicker mac={mac} first="Follow System" />}
@@ -75,7 +75,7 @@ export function VoiceSettings() {
       {/* It needs a keyboard. */}
       {(desktop || !isPhone) && <PushToTalkSettings />}
 
-      <SettingsSection title="On this Mac" footer={mac ? 'Read Aloud and On-device calls speak with this voice. On-device dictation and calls hear the microphone chosen in System Settings.' : deviceVoiceFooter()}>
+      <SettingsSection title="On this Mac" footer={!mac && !BrowserVoice.isAvailable ? 'This Mac has no voices to read messages aloud with.' : undefined}>
         {microphones.length > 0 && (
           <SettingsPicker
             label="Microphone"
@@ -133,11 +133,6 @@ function useMicrophones(): MediaDeviceInfo[] {
   return devices
 }
 
-function deviceVoiceFooter(): string {
-  if (!BrowserVoice.isAvailable) return 'This Mac has no voices to read messages aloud with.'
-  return 'Read Aloud uses this voice.'
-}
-
 type Kind = 'voice' | 'dictation'
 
 /** Dictation's first choice in the app: no provider's name, so none can be it. */
@@ -162,7 +157,7 @@ function EveryBotsVoice({ gateway }: { gateway: GatewayModel }) {
   const automatic = voice.offersAutomaticDictation || (dictation === '' && !hearsItself) ? [{ value: '', label: 'Gateway, Automatic', disabled: offline }] : []
   const providers = [...new Set([...dictationProviders, ...(dictation ? [dictation] : [])])]
   return (
-    <SettingsSection title="Voice and dictation" footer={`Every Bot speaks and hears with these.${hearsItself ? '' : ' Your voice goes to your gateway’s speech-to-text, which may cost money.'}`}>
+    <SettingsSection title="Voice and dictation" footer={`For every Bot.${hearsItself ? '' : ' Dictation goes to your gateway and may cost money.'}`}>
       <SettingsPicker
         label="Voice"
         value={spoken}
@@ -209,7 +204,7 @@ function EveryBotsVoice({ gateway }: { gateway: GatewayModel }) {
           ))}
         </div>
       )}
-      {!isOnline && <Line>Offline. Change voices when the gateway is back.</Line>}
+      {!isOnline && <Line>You’re offline. Change voices when the gateway is back.</Line>}
       {microphone && <Line>{microphone}</Line>}
       <AlertDialog open={confirming !== null} onOpenChange={(open) => !open && setConfirming(null)}>
         <AlertDialogContent size="sm">

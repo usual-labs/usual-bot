@@ -106,7 +106,7 @@ export function ModelButton({ asRow = false, ...props }: ModelButtonProps) {
           onClick={() => setOpen(true)}
           aria-label={`Model: ${short}`}
           aria-description="Shows the models you can switch this chat to"
-          className="flex min-h-11 w-full cursor-pointer items-center gap-3 px-3.5 py-2.5 text-left text-[14px] text-ink outline-none hover:bg-ink/8 focus-visible:bg-ink/8 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
+          className="flex min-h-11 w-full items-center gap-3 px-3.5 py-2.5 text-left text-[14px] text-ink outline-none hover-fill focus-visible:bg-ink/8 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
         >
           <Cpu className="size-[17px] shrink-0 text-secondary-ink" strokeWidth={1.75} aria-hidden="true" />
           <span className="flex-1">Model</span>
@@ -162,7 +162,7 @@ export function ModelList({ thread, agentName, agentDefault, picking, dismiss, p
         aria-current={selected ? 'true' : undefined}
         onClick={() => pick(name, provider)}
         className={cn(
-          'flex w-full cursor-pointer items-center gap-1.5 rounded-[7px] px-2 py-1.5 text-left text-[13px] text-ink outline-none hover:bg-ink/8 focus-visible:bg-ink/8',
+          'flex w-full items-center gap-1.5 rounded-[7px] px-2 py-1.5 text-left text-[13px] text-ink outline-none hover-fill focus-visible:bg-ink/8',
           selected && 'bg-ink/8'
         )}
       >
@@ -189,7 +189,7 @@ export function ModelList({ thread, agentName, agentDefault, picking, dismiss, p
           disabled={!folds}
           onClick={toggle}
           aria-expanded={folds ? isOpen : undefined}
-          className="flex w-full items-center gap-1 px-2 pt-2 pb-[3px] text-left text-[11px] text-secondary-ink outline-none enabled:cursor-pointer focus-visible:underline"
+          className="flex w-full items-center gap-1 px-2 pt-2 pb-[3px] text-left text-[11px] text-secondary-ink outline-none enabled:hover:text-ink focus-visible:underline"
         >
           <span className="flex-1 font-semibold uppercase">{group.provider.name}</span>
           {folds && (

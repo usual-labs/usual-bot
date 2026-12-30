@@ -40,8 +40,8 @@ export function IconButton({
           aria-label={label}
           aria-pressed={pressed}
           className={cn(
-            'relative inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full text-ink outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default disabled:opacity-50',
-            look === 'round' ? 'bg-floating shadow-float hover:bg-selection' : 'text-secondary-ink hover:bg-selection hover:text-ink',
+            'relative inline-flex shrink-0 items-center justify-center rounded-full text-ink outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50',
+            look === 'round' ? 'bg-floating shadow-float hover-fill' : 'text-secondary-ink hover-fill hover:text-ink',
             pressed && 'bg-selection',
             className
           )}

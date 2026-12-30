@@ -54,7 +54,7 @@ function SideChatRow({ chat, entries, open }: { chat: SideChat; entries: MenuEnt
             type="button"
             onClick={open}
             aria-label={`Side chat, ${name}, ${line}, ${time}`}
-            className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-[10px] px-2 py-1.5 text-left outline-none hover:bg-selection focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className="flex min-w-0 flex-1 items-center gap-3 rounded-[10px] px-2 py-1.5 text-left outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
             <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-[8px] bg-selection text-secondary-ink">
               <MessagesSquare className="size-[18px]" strokeWidth={1.75} />
@@ -67,7 +67,7 @@ function SideChatRow({ chat, entries, open }: { chat: SideChat; entries: MenuEnt
           </button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button type="button" aria-label={`More for ${name}`} className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-secondary-ink outline-none hover:bg-selection hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50">
+              <button type="button" aria-label={`More for ${name}`} className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-secondary-ink outline-none hover-fill hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50">
                 <Ellipsis className="size-4" aria-hidden="true" />
               </button>
             </DropdownMenuTrigger>

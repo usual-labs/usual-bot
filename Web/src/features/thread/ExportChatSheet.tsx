@@ -79,10 +79,10 @@ function ExportChatSheet({ gateway, contact, thread, close }: { gateway: Gateway
         footer={secretsNote(hidesSecrets)}
       >
         <div className="flex items-center justify-between gap-3">
-          <Label htmlFor={secretsId} className="font-normal">
+          <span id={secretsId} className="text-sm">
             Hide secrets
-          </Label>
-          <Switch id={secretsId} checked={hidesSecrets} onCheckedChange={setHidesSecrets} />
+          </span>
+          <Switch aria-labelledby={secretsId} checked={hidesSecrets} onCheckedChange={setHidesSecrets} />
         </div>
       </SheetSection>
       {status && (

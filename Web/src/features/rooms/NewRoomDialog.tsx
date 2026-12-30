@@ -123,7 +123,7 @@ function NewRoomSheet({ gateway, close, created }: { gateway: GatewayModel; clos
                   aria-checked={isPicked}
                   disabled={full}
                   onClick={() => toggle(agent)}
-                  className="flex min-h-11 w-full cursor-pointer items-center gap-2.5 px-3 py-1.5 text-left outline-none focus-visible:bg-selection disabled:cursor-default disabled:opacity-50"
+                  className="flex min-h-11 w-full items-center gap-2.5 px-3 py-1.5 text-left outline-none hover-fill focus-visible:bg-selection disabled:opacity-50"
                 >
                   <AgentAvatar contact={{ ...agent, activity: 'idle' }} size={28} />
                   <span className="min-w-0 flex-1 truncate text-[14px] text-ink">{agent.name}</span>

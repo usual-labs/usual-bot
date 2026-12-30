@@ -24,6 +24,7 @@ import { StopFailedBar } from '@/features/composer/StopFailedBar'
 import { ReplyToWords } from '@/features/composer/ReplyToWords'
 import '@/features/composer/ChatModelSection'
 import { StatusCapsule } from '@/features/status/ChatStatus'
+import { runningList } from '@/features/status/runningList'
 import { useShell } from '@/features/shell/ShellContext'
 import { useShortcut } from '@/features/shell/useShortcuts'
 import { usePlanLimitShown } from '@/features/usage/dismissedLimits'
@@ -76,15 +77,17 @@ function ChatComposer({ gatewayId, contactId }: { gatewayId: string; contactId: 
   const thread = useThread(contactId)
   const draft = useDraft(contactId)
   const contact = gateway?.contact(contactId) ?? null
-  const { statusPlace } = useLabs()
+  const { statusPlace, clearBox } = useLabs()
+  const list = useModel(runningList)
   /** The chat whose goal you opened from the capsule, which holds it otherwise. */
   const [goalOf, setGoalOf] = useState<string | null>(null)
   if (!gateway || !thread || !draft || !contact) return null
   const hasCapsule = statusPlace === 'capsule'
-  const showsGoal = goalOf === contactId
+  const showsGoal = clearBox ? list.chat === contactId : goalOf === contactId
+  const showGoal = (shows: boolean) => (clearBox ? runningList.show(shows ? contactId : null) : setGoalOf(shows ? contactId : null))
   return (
     <>
-      {hasCapsule && <StatusCapsule key={contactId} gateway={gateway} thread={thread} showsGoal={showsGoal} toggleGoal={() => setGoalOf(showsGoal ? null : contactId)} />}
+      {hasCapsule && <StatusCapsule key={contactId} gateway={gateway} chat={contactId} thread={thread} showsGoal={showsGoal} toggleGoal={() => showGoal(!showsGoal)} />}
       {/* The box waits for the chat to load. */}
       {thread.phase === 'ready' && <ChatBox gateway={gateway} thread={thread} draft={draft} contact={contact} goal={!hasCapsule ? 'bar' : showsGoal ? 'opened' : 'inCapsule'} />}
     </>
@@ -101,6 +104,7 @@ function editLabel(thread: ChatThread, item: TranscriptItem): string {
 function ChatBox({ gateway, thread, draft, contact, goal }: { gateway: GatewayModel; thread: ChatThread; draft: DraftEntry; contact: Contact; goal: 'bar' | 'opened' | 'inCapsule' }) {
   const shell = useShell()
   const composer = useComposerState(gateway.id, contact.id)
+  const { clearBox } = useLabs()
   const call = useModel(currentCall)
   const agentName = contact.name
   const edited = composer.editing === null ? null : (thread.state.items.find((item) => item.id === composer.editing) ?? null)
@@ -193,7 +197,8 @@ function ChatBox({ gateway, thread, draft, contact, goal }: { gateway: GatewayMo
       <ChatDropZone enabled onDrop={(intake) => composer.take(intake)} />
       <ReplyToWords composer={composer} drafts={gateway.drafts} author={agentName} />
       {composerAccessories().map((accessory) => accessory.watch && <accessory.watch key={`${accessory.id}-watch`} {...accessoryProps} />)}
-      <ComposerBars bars={bars} phone={shell.isPhone} chatId={contact.id} />
+      {/* Settings › Labs has them in the chat, its header and the chat list instead (`chatPlaces.ts`). */}
+      <ComposerBars bars={clearBox ? [] : bars} phone={shell.isPhone} chatId={contact.id} />
       {(thread.canHold || thread.outbox.length > 0) && composer.attachments.some((file) => !isPasted(file.name)) && (
         // Long pastes alone go as their text, which can wait (`pastesGoAsText`).
         // Files go up to the gateway before their message, so they can't wait with it, nor go ahead of what does.

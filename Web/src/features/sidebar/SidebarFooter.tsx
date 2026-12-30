@@ -1,6 +1,6 @@
 /**
- * The wide page's sidebar foot. The connection in a capsule, which opens a menu, and a round button listing
- * what needs you, with its count. The rail keeps only the round button. The Mac app's menu bar has
+ * The wide page's sidebar foot. The connection in a capsule, whose menu switches to your other gateways,
+ * and a round button listing what needs you, with its count. The rail keeps only the round button. The Mac app's menu bar has
  * Library and Plugins; a browser has none, so its menu has them too.
  */
 import { AlertTriangle, CircleArrowDown, Clock, Copy, LibraryBig, ListChecks, type LucideIcon, MessageSquareWarning, Puzzle, RotateCw, Server, Settings } from 'lucide-react'
@@ -74,6 +74,7 @@ function ConnectionCapsule({ app, gateway }: { app: AppModel; gateway: GatewayMo
   const state = gateway.linkState
   const name = gatewayName(app.activeGateway ?? gateway.summary)
   const hasNews = app.gatewaysWithNews.size > 0
+  const others = app.signedIn.filter((saved) => saved.id !== gateway.id)
   const label = state.kind === 'online' ? name : state.kind === 'connecting' ? 'Connecting…' : 'Offline, retrying…'
   const status = linkStatusText(state)
   const code = state.kind === 'offline' && gateway.link ? connectionCode(gateway.link.lastClose ?? null, gateway.link.hasNetwork) : null
@@ -85,8 +86,8 @@ function ConnectionCapsule({ app, gateway }: { app: AppModel; gateway: GatewayMo
         <button
           type="button"
           aria-label={`Gateway ${name}, ${status}`}
-          aria-description={[unread > 0 ? `${unread} unread in the Inbox` : '', hasNews ? 'New notifications on your other gateway' : ''].filter(Boolean).join(', ') || undefined}
-          className="flex h-9 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-full bg-floating px-3.5 text-[12.5px] text-secondary-ink shadow-float outline-none hover:bg-selection focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          aria-description={[unread > 0 ? `${unread} unread in the Inbox` : '', hasNews ? 'New notifications on another gateway' : ''].filter(Boolean).join(', ') || undefined}
+          className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-full bg-floating px-3.5 text-[12.5px] text-secondary-ink shadow-float outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
           <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', linkDotClass(state))} />
           <span className="truncate">{label}</span>
@@ -95,13 +96,13 @@ function ConnectionCapsule({ app, gateway }: { app: AppModel; gateway: GatewayMo
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent side="top" align="start" sideOffset={8} className={cn(panelLook, 'w-(--radix-dropdown-menu-trigger-width) min-w-0')}>
-        <div role="group" aria-label={`Gateway ${name}, ${status}`} className="flex min-h-[34px] flex-wrap items-center gap-x-2 py-1.5 pr-[7px] pl-1.5 text-[13px]">
-          <span className="flex w-4 shrink-0 justify-center pl-1">
+        <div role="group" aria-label={`Gateway ${name}, ${status}`} className="flex min-h-[34px] flex-wrap items-center py-1.5 pr-[7px] pl-1.5 text-[13px]">
+          <span className="flex w-6 shrink-0 justify-center">
             <span aria-hidden="true" className={cn('size-2 rounded-full', linkDotClass(state))} />
           </span>
-          <span className="mr-auto min-w-0 text-ink [overflow-wrap:anywhere]">{name}</span>
+          <span className="mr-auto min-w-0 pl-0.5 text-ink [overflow-wrap:anywhere]">{name}</span>
           {/* Beside the name where both fit, otherwise under it. */}
-          <span className="pl-6 text-secondary-ink">{[status, code].filter(Boolean).join(' ')}</span>
+          <span className="pl-[26px] text-secondary-ink">{[status, code].filter(Boolean).join(' ')}</span>
         </div>
         {code && (
           <>
@@ -113,10 +114,21 @@ function ConnectionCapsule({ app, gateway }: { app: AppModel; gateway: GatewayMo
             </DropdownMenuItem>
           </>
         )}
+        {others.map((saved) => {
+          const isNew = app.gatewaysWithNews.has(saved.id)
+          return (
+            <DropdownMenuItem key={saved.id} className={rowLook} aria-label={`Switch to ${gatewayName(saved)}`} aria-description={isNew ? 'New notifications' : undefined} onSelect={() => navigation.openGateway(saved.id)}>
+              {/* A ring, not a dot: only the gateway in use is connected. */}
+              <span className="flex w-6 shrink-0 justify-center">
+                <span aria-hidden="true" className="size-2 rounded-full border border-secondary-ink" />
+              </span>
+              <span className="min-w-0 flex-1 py-1 pl-0.5 [overflow-wrap:anywhere]">{gatewayName(saved)}</span>
+              {isNew && <NewsDot />}
+            </DropdownMenuItem>
+          )
+        })}
         <DropdownMenuItem className={rowLook} onSelect={() => navigation.openSettings('gateway')}>
-          <Row icon={Server} detail={hasNews && <NewsDot />}>
-            Gateways
-          </Row>
+          <Row icon={Server}>Gateways</Row>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         {!desktop && (
@@ -192,7 +204,7 @@ function NeedsYouButton({ gateway, compact, width }: { gateway: GatewayModel; co
                 type="button"
                 aria-label="Needs you"
                 aria-description={String(count)}
-                className="relative flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-floating text-secondary-ink shadow-float outline-none hover:bg-selection focus-visible:ring-[3px] focus-visible:ring-ring/50 data-[state=open]:bg-selection"
+                className="relative flex size-9 shrink-0 items-center justify-center rounded-full bg-floating text-secondary-ink shadow-float outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50 data-[state=open]:bg-selection"
               >
                 <ListChecks className="size-4" aria-hidden="true" />
                 {count > 0 && (

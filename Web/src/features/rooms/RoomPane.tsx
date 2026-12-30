@@ -47,6 +47,7 @@ import { messagePins } from '@/features/thread/messagePins'
 import { receivedCount } from '@/features/thread/NewMessagesPill'
 import { useAsked } from '@/features/thread/replyShading'
 import { AskedContext } from '@/features/thread/shadeMarks'
+import { useLabs } from '@/model/settings/labs'
 import { copyChatLink, useLinkedMessage } from '@/features/shell/chatLinks'
 import { isToolActivity, type Row, widgetSuccession } from '@/features/thread/transcriptRows'
 import { Centred, ConversationFrame, LoadFailed } from '@/features/thread/ThreadPane'
@@ -230,6 +231,9 @@ function RoomConversation({ gateway, contact, room, openFile }: { gateway: Gatew
     </>
   )
 
+  const { clearBox } = useLabs()
+  const waits = room.approvals.length + room.retries.length > 0 || pause !== null
+
   const counts = useMemo<WindowRows>(() => ({ shown: (index) => !isToolActivity(items[index]) }), [items])
   const rows = (start: number, until: number | null): Row[] => {
     const shown: Row[] = []
@@ -242,7 +246,8 @@ function RoomConversation({ gateway, contact, room, openFile }: { gateway: Gatew
 
   const renderRow = (row: Row, dates: ReadonlyMap<number, string>): ReactNode => {
     if (row.kind === 'live') return live
-    if (row.kind === 'cards') return cards
+    // Marked, for the way down to it.
+    if (row.kind === 'cards') return waits ? <div className="contents" data-waiting-cards="">{cards}</div> : cards
     if (row.kind !== 'item') return null
     const item = items[row.index]
     const date = dates.get(item.id)
@@ -300,6 +305,7 @@ function RoomConversation({ gateway, contact, room, openFile }: { gateway: Gatew
               sent={sent}
               received={receivedCount(items)}
               header={header}
+              waits={clearBox && waits}
               label={`Conversation in ${contact.name}`}
             />
           </AskedContext.Provider>

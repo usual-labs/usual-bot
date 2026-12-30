@@ -171,6 +171,8 @@ export interface DesktopBridge {
   }
   /** The Hermes running on this Mac; `null` when none answers. An app from before it has none. */
   hermesHere?(): Promise<HermesHere | null>
+  /** This Mac's name, which the app before 0.24.0 gave gateways (`forgetOldMac`). */
+  macName?(): Promise<string | null>
   /** Dictation and calls "On this Mac" (`desktopSpeech.ts`). Not in an app run from a checkout. */
   readonly speech?: DesktopSpeech
   /** Hands a file on the page to the Mac. An app from before this has none. */

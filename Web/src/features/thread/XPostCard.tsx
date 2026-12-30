@@ -57,7 +57,7 @@ function XPostCard({ url, id }: { url: string; id: string }) {
       rel="noopener noreferrer"
       aria-label={xPostSpoken(post, now)}
       aria-description="Opens the post on X"
-      className="flex w-full max-w-[420px] flex-col gap-2.5 rounded-[16px] border border-border bg-code-fill p-3 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      className="flex w-full max-w-[420px] flex-col gap-2.5 rounded-[16px] border border-border bg-code-fill hover-fill p-3 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
       <span className="flex items-start gap-2.5">
         <Avatar post={post} />
@@ -140,7 +140,7 @@ function WaitingCard({ url }: { url: string }) {
       rel="noopener noreferrer"
       aria-label="Post on X"
       aria-description="Opens the post on X"
-      className="flex w-full max-w-[380px] items-center gap-2.5 rounded-[12px] border border-border bg-code-fill p-2 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      className="flex w-full max-w-[380px] items-center gap-2.5 rounded-[12px] border border-border bg-code-fill hover-fill p-2 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
       <span className="grid size-9 shrink-0 place-items-center rounded-[8px] bg-border/50">
         <XMark />

@@ -74,9 +74,14 @@ export function parseApproval(request: RequestLike): ApprovalPrompt | null {
 
 /** The command shortened for one line of text. */
 export function shortCommand(approval: Pick<ApprovalPrompt, 'command'>): string {
-  const line = approval.command.split(/\r?\n/)[0] ?? approval.command
+  return shortened(approval.command, 60)
+}
+
+/** The first line of `text`, cut to fit in a sentence of the app's. */
+export function shortened(text: string, most = 40): string {
+  const line = text.split(/\r?\n/)[0] ?? text
   const scalars = [...line]
-  return scalars.length > 60 ? scalars.slice(0, 59).join('') + '…' : line
+  return scalars.length > most ? scalars.slice(0, most - 1).join('') + '…' : line
 }
 
 

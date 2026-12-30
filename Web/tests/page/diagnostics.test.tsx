@@ -32,7 +32,7 @@ describe('Settings › Help & About › Diagnostics', () => {
     const page = await open('/settings/help')
     const words = () => section('Diagnostics').textContent
     expect(words()).toContain('3.4 MB from the last 2 days')
-    expect(words()).toContain('Kept for 7 days, 200 MB at most. Crash reports are kept 30 days, 5 at most.')
+    expect(words()).toContain('Never includes messages, names or keys. Stays on this Mac until you share it.')
     await page.press(/^Share Crash on 24 Dec at/)
     expect(desk.did).toContainEqual(['shareCrash', 'crash-1'])
     await page.press('Export')

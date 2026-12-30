@@ -32,23 +32,30 @@ export const shadeFades: ReadonlyArray<{ value: ShadeFade; label: string }> = [
 ]
 
 export const labsWords = {
-  section: 'Bot status',
-  statusPlace: 'Show what a Bot is doing',
-  statusPlaceNote: 'Working, typing, running in background or needing you.',
-  screenSection: 'Computer and browser',
-  liveScreen: 'Show a Bot’s screen in its chat',
-  liveScreenNote: 'A picture of its computer or browser while it uses it, and when it needs you there. Uses more data.',
-  shades: 'Reply shading',
+  section: 'Experiments',
+  /** Over them, in place of the section's name. */
+  heading: 'Experiments. They may change or go.',
+  statusPlace: 'Bot status',
+  replyBubbles: 'Reply bubbles',
+  clearBox: 'Nothing above the message box',
+  clearBoxNote: 'Goals, queues and notices go in the chat and the chat list.',
+  routineCalendar: 'Routines calendar',
+  liveScreen: 'Bot’s screen in its chat',
+  liveScreenNote: 'Uses more data.',
+  xPosts: 'Posts from X',
+  /** `device`: "Mac" or "iPhone". */
+  xPostsNote: (device: string) => `X sees this ${device}’s address.`,
   shadeReplies: 'Shade long replies',
-  shadeRepliesNote: 'What matters stands out and the rest fades. Point at a faded line to read it.',
+  /** Where they go, said before it's turned on. */
+  shadeRepliesNote: (service: string) => `Sends them and your messages to ${service}.`,
   shadeCount: 'Shades',
-  shadeCountNote: 'How many, from what matters most to what matters least.',
-  shadeFade: 'Fade',
-  shadeFadeNote: 'How far the lines that matter less fade.',
-  footer: 'We’re still trying these out. They may change or go.'
+  shadeFade: 'Fade'
 } as const
 
 const placeKey = 'labs.statusPlace'
+const bubblesKey = 'labs.replyBubbles'
+const clearBoxKey = 'labs.clearBox'
+const calendarKey = 'labs.routineCalendar'
 const screenKey = 'labs.liveScreen'
 const shadesKey = 'labs.shades'
 const servicesKey = 'labs.shades.service'
@@ -59,7 +66,7 @@ export class Labs extends Observable {
   constructor() {
     super()
     // A chat in a window of its own follows too.
-    for (const key of [placeKey, screenKey, shadesKey, servicesKey, countKey, fadeKey]) local.onChange(key, () => this.changed())
+    for (const key of [placeKey, bubblesKey, clearBoxKey, calendarKey, screenKey, shadesKey, servicesKey, countKey, fadeKey]) local.onChange(key, () => this.changed())
   }
 
   get statusPlace(): StatusPlace {
@@ -75,6 +82,39 @@ export class Labs extends Observable {
   setStatusPlace(place: StatusPlace) {
     if (this.statusPlace === place) return
     local.set(placeKey, place === usualPlace ? null : place)
+    this.changed()
+  }
+
+  /** A Bot's messages are in bubbles, as yours are. On unless it's turned off. */
+  get replyBubbles(): boolean {
+    return local.get(bubblesKey) !== 'off'
+  }
+
+  setReplyBubbles(on: boolean) {
+    if (this.replyBubbles === on) return
+    local.set(bubblesKey, on ? null : 'off')
+    this.changed()
+  }
+
+  /** What sits in bars above the message box goes elsewhere: the end of the chat, its header, and the chat list (`chatPlaces.ts`). */
+  get clearBox(): boolean {
+    return local.get(clearBoxKey) === 'on'
+  }
+
+  setClearBox(on: boolean) {
+    if (this.clearBox === on) return
+    local.set(clearBoxKey, on ? 'on' : null)
+    this.changed()
+  }
+
+  /** The Routines page is a calendar, with results open beside its Inbox. The Mac only: iPhone has no such page. */
+  get routineCalendar(): boolean {
+    return local.get(calendarKey) === 'on'
+  }
+
+  setRoutineCalendar(on: boolean) {
+    if (this.routineCalendar === on) return
+    local.set(calendarKey, on ? 'on' : null)
     this.changed()
   }
 

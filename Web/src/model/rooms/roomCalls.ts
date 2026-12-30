@@ -64,7 +64,7 @@ export function applyRoomCalls(calls: RoomCalls, room: RoomThread) {
 export function roomsChanged(model: GatewayModel, payload: unknown) {
   const named = field(payload, 'room_ids')
   if (!Array.isArray(named)) {
-    for (const [id, room] of model.rooms) if (model.isShown(id) || room.activity !== 'idle') void room.sync()
+    for (const [id, room] of model.rooms) if (model.isOnScreen(id) || room.activity !== 'idle') void room.sync()
     model.readRosterSoon()
     return
   }

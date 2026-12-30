@@ -1,19 +1,21 @@
-/** Settings › Labs: what's being tried out. */
+/** Settings › Labs: what's being tried out, in one list. */
+import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { SettingsPicker, SettingsSection, SettingsToggle } from '@/features/settings/parts'
-import { ReplyShadingSettings } from '@/features/settings/ReplyShadingSettings'
+import { ReplyShadingRows } from '@/features/settings/ReplyShadingSettings'
 import { labsWords, type StatusPlace, statusPlaces, useLabs } from '@/model/settings/labs'
 
 export function LabsSettings() {
   const labs = useLabs()
+  const chats = useChatPreferences()
   return (
-    <div className="flex flex-col gap-6">
-      <ReplyShadingSettings />
-      <SettingsSection title={labsWords.section}>
-        <SettingsPicker label={labsWords.statusPlace} note={labsWords.statusPlaceNote} value={labs.statusPlace} onChange={(value) => labs.setStatusPlace(value as StatusPlace)} choices={[...statusPlaces]} />
-      </SettingsSection>
-      <SettingsSection title={labsWords.screenSection} footer={labsWords.footer}>
-        <SettingsToggle label={labsWords.liveScreen} note={labsWords.liveScreenNote} checked={labs.liveScreen} onChange={(on) => labs.setLiveScreen(on)} />
-      </SettingsSection>
-    </div>
+    <SettingsSection title={labsWords.section} heading={labsWords.heading}>
+      <SettingsPicker label={labsWords.statusPlace} value={labs.statusPlace} onChange={(value) => labs.setStatusPlace(value as StatusPlace)} choices={[...statusPlaces]} />
+      <SettingsToggle label={labsWords.replyBubbles} checked={labs.replyBubbles} onChange={(on) => labs.setReplyBubbles(on)} />
+      <SettingsToggle label={labsWords.clearBox} note={labsWords.clearBoxNote} checked={labs.clearBox} onChange={(on) => labs.setClearBox(on)} />
+      <SettingsToggle label={labsWords.routineCalendar} checked={labs.routineCalendar} onChange={(on) => labs.setRoutineCalendar(on)} />
+      <SettingsToggle label={labsWords.liveScreen} note={labsWords.liveScreenNote} checked={labs.liveScreen} onChange={(on) => labs.setLiveScreen(on)} />
+      <SettingsToggle label={labsWords.xPosts} note={labsWords.xPostsNote('Mac')} checked={chats.showsXPosts} onChange={(on) => chats.set('showsXPosts', on)} />
+      <ReplyShadingRows />
+    </SettingsSection>
   )
 }

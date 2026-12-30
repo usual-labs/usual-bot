@@ -174,11 +174,11 @@ function NameRow({ app, summary }: { app: AppModel; summary: GatewaySummary }) {
   )
 }
 
-const actionRow = 'flex min-h-11 w-full cursor-pointer items-center px-3.5 py-2 text-left text-[14px] text-ink outline-none hover:bg-selection focus-visible:bg-selection'
+const actionRow = 'flex min-h-11 w-full items-center px-3.5 py-2 text-left text-[14px] text-ink outline-none hover-fill focus-visible:bg-selection'
 
 function AskHermesSection() {
   return (
-    <SettingsSection title="Ask Hermes" footer="Your main Bot sets up what Usual Bot has no screen for, and brings Bots over with Hermes’s importer.">
+    <SettingsSection title="Ask Hermes">
       <button type="button" className={actionRow} onClick={() => askHermes()}>
         Ask Hermes
       </button>

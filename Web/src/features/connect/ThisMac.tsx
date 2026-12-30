@@ -77,7 +77,7 @@ export function HermesHereRow({ here, disabled, onConnect }: { here: HermesHere;
           type="button"
           disabled={disabled}
           onClick={onConnect}
-          className="-mx-2 flex cursor-pointer items-center gap-3 rounded-xl px-2 py-1.5 text-left outline-none hover:bg-selection focus-visible:bg-selection disabled:cursor-default disabled:opacity-50"
+          className="-mx-2 flex items-center gap-3 rounded-xl px-2 py-1.5 text-left outline-none hover-fill focus-visible:bg-selection disabled:opacity-50"
         >
           {label}
           <span className="shrink-0 rounded-full bg-primary px-3.5 py-1.5 text-[14px] font-semibold text-primary-foreground">Connect</span>

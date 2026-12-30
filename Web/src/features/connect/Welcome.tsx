@@ -138,7 +138,7 @@ function Group({ title, children }: { title?: string; children: ReactNode }) {
   )
 }
 
-const rowClass = 'flex min-h-[60px] w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left outline-none hover:bg-selection focus-visible:bg-selection'
+const rowClass = 'flex min-h-[60px] w-full items-center gap-3 px-4 py-2.5 text-left outline-none hover-fill focus-visible:bg-selection'
 
 function RowText({ title, line }: { title: string; line: string }) {
   return (

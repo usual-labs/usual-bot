@@ -10,7 +10,7 @@ import { type Routine, routineTitle, soonestRoutines } from '@/model/routines/ro
 import type { RoutineList } from '@/model/routines/RoutineList'
 import type { SkillList } from '@/model/skills/SkillList'
 import { type ProfilePageExtension, type ProfilePageProps } from '@/features/profile/extensions'
-import { ProfileSection, RowSwitch, relativeTime } from '@/features/profile/ProfileParts'
+import { ProfileSection, RowOpener, RowSwitch, relativeTime } from '@/features/profile/ProfileParts'
 
 /** A page of the profile, by its address under `/profile/`. */
 export type ProfilePage = 'routines' | 'skills' | 'apps' | 'machine' | (string & {})
@@ -90,7 +90,7 @@ export function ProfileRows({
 }
 
 const rowClass =
-  'flex min-h-11 w-full cursor-pointer items-center gap-3 px-3.5 py-2.5 text-left text-[14px] text-ink outline-none hover:bg-selection focus-visible:bg-selection focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset'
+  'flex min-h-11 w-full items-center gap-3 px-3.5 py-2.5 text-left text-[14px] text-ink outline-none hover-fill focus-visible:bg-selection focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset'
 
 function ExtensionValue({ extension, props }: { extension: ProfilePageExtension; props: ProfilePageProps }) {
   const value = extension.useValue?.(props) ?? null
@@ -118,15 +118,11 @@ function NextRoutine({ routine, list, open, now }: { routine: Routine; list: Rou
   const title = routineTitle(routine, list.profile)
   return (
     <div className="flex items-center gap-3 px-3.5 py-2">
-      <button
-        type="button"
-        onClick={open}
-        className="flex min-w-0 flex-1 cursor-pointer flex-col items-start gap-0.5 rounded-md text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-        aria-description="Opens Routines"
-      >
+      <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
         <span className="line-clamp-2 text-[14px] text-ink">{title}</span>
         {routine.nextRun !== undefined && <span className="text-[12.5px] text-secondary-ink">{relativeTime(routine.nextRun, now)}</span>}
-      </button>
+      </div>
+      <RowOpener label={title} hint="Opens Routines" onOpen={open} />
       <RowSwitch label={title} checked={routine.isOn} onChange={(on) => list.setOn(on, routine)} />
     </div>
   )

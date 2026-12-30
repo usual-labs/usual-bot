@@ -31,7 +31,7 @@ function WeekRow({ entry, open }: { entry: GroupWeekEntry; open: () => void }) {
       type="button"
       onClick={open}
       aria-description="Shows the routine"
-      className="flex w-full cursor-pointer items-baseline gap-2.5 px-3.5 py-2.5 text-left outline-none hover:bg-selection/60 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
+      className="flex w-full items-baseline gap-2.5 px-3.5 py-2.5 text-left outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
     >
       <span className="min-w-[72px] text-[13px] font-medium text-ink tabular-nums">{times(entry)}</span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">

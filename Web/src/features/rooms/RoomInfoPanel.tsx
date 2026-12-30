@@ -88,7 +88,7 @@ function Panel({ gateway, room, contact }: { gateway: GatewayModel; room: RoomTh
         )}
       </div>
 
-      <ul aria-label="Members" className="flex flex-col divide-y divide-border rounded-[14px] bg-pane px-3">
+      <ul aria-label="Members" className="flex flex-col divide-y divide-border overflow-hidden rounded-[14px] bg-pane">
         {members.map((member) => {
           const label = (
             <>
@@ -109,13 +109,13 @@ function Panel({ gateway, room, contact }: { gateway: GatewayModel; room: RoomTh
             <li key={member.id}>
               {/* A hidden Bot's chat has nowhere to open. */}
               {hidden.has(member.id) ? (
-                <span className="flex items-center gap-3 py-2.5">{label}</span>
+                <span className="flex items-center gap-3 px-3 py-2.5">{label}</span>
               ) : (
                 <button
                   type="button"
                   onClick={() => navigation.openContact(member.id)}
                   aria-description={`Opens ${member.name}’s chat`}
-                  className="flex w-full cursor-pointer items-center gap-3 py-2.5 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                  className="flex w-full items-center gap-3 px-3 py-2.5 text-left outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
                 >
                   {label}
                   <ChevronRight aria-hidden="true" className="size-3.5 shrink-0 text-secondary-ink" />
@@ -153,7 +153,7 @@ function Panel({ gateway, room, contact }: { gateway: GatewayModel; room: RoomTh
         )
       )}
 
-      <div className="flex flex-col divide-y divide-border rounded-[14px] bg-pane px-3">
+      <div className="flex flex-col divide-y divide-border overflow-hidden rounded-[14px] bg-pane">
         {settings && <Action title="Room Settings" disabled={unavailable !== null} onClick={() => setSettingsShown(true)} />}
         {/* Hermes after 0.23.6; before it, a room's Bots are the ones it was made with. */}
         {editsMembers(room) && everyone.length > 0 && <Action title="Change Members" disabled={unavailable !== null} onClick={() => setMembersShown(true)} />}
@@ -195,7 +195,7 @@ function Action({ title, onClick, disabled, destructive = false }: { title: stri
       onClick={onClick}
       disabled={disabled}
       className={cn(
-        'flex min-h-11 w-full cursor-pointer items-center text-left text-[14px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default disabled:opacity-50',
+        'flex min-h-11 w-full items-center px-3 text-left text-[14px] outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset disabled:opacity-50',
         destructive ? 'text-danger' : 'text-ink'
       )}
     >

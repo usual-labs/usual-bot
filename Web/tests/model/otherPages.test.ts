@@ -108,6 +108,23 @@ describe('a chat read in a window of its own', () => {
     app.stop()
   })
 
+  it('counts as read beside the window in front, not behind another app', () => {
+    const { main, own } = twoWindows()
+    const app = createDemoApp(info, new URLSearchParams())
+    app.start()
+    const model = app.active!
+    model.setVisibleContact('forge')
+    const stop = followOtherPages(model, main)
+    model.isFocused = false
+    own.tell(true, null, Date.now())
+    expect(model.isShown('forge')).toBe(true)
+    own.tell(false, null, Date.now())
+    expect(model.isShown('forge')).toBe(false)
+    expect(model.isOnScreen('forge')).toBe(true)
+    stop()
+    app.stop()
+  })
+
   it('isn’t notified by either window, and only the main one says the rest', async () => {
     const { main, own } = twoWindows()
     const posted: string[] = []

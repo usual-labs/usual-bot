@@ -83,7 +83,7 @@ export function NewMessagesPill({ count, onJump, onDismiss }: { count: number; o
         title="Jump to latest message"
         aria-label={`Jump to latest message, ${text}`}
         onClick={onJump}
-        className="flex h-full cursor-pointer items-center gap-1 rounded-l-full pr-1 pl-2.5 text-[12px] font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        className="flex h-full items-center gap-1 rounded-l-full pr-1 pl-2.5 text-[12px] font-medium outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
       >
         <ArrowDown className="size-3 stroke-[2.5]" aria-hidden="true" />
         {text}
@@ -93,7 +93,7 @@ export function NewMessagesPill({ count, onJump, onDismiss }: { count: number; o
         title="Dismiss"
         aria-label="Dismiss new messages"
         onClick={onDismiss}
-        className="flex h-full cursor-pointer items-center rounded-r-full pr-2.5 pl-0.5 opacity-80 outline-none hover:opacity-100 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        className="flex h-full items-center rounded-r-full pr-2.5 pl-0.5 opacity-80 outline-none hover:opacity-100 focus-visible:ring-[3px] focus-visible:ring-ring/50"
       >
         <X className="size-3 stroke-[3]" aria-hidden="true" />
       </button>

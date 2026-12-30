@@ -6,6 +6,7 @@
  */
 import type { ChatThread } from '@/model/chat/ChatThread'
 import type { QueuedMessage } from '@/model/chat/queuedMessage'
+import { noticeWords } from '@/model/chat/noticeWords'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
@@ -171,7 +172,7 @@ export function answerTo(sent: string, since: AskedAt, items: readonly Transcrip
   let notice: string | null = null
   for (const { content } of items.slice(asked + 1)) {
     if (content.kind === 'assistant' && content.text.trim() !== '') replies.push(content.text)
-    else if (content.kind === 'notice') notice = content.text
+    else if (content.kind === 'notice') notice = noticeWords(content).line
     else if (content.kind === 'viewNotice') notice = content.simple
   }
   return replies.length > 0 ? { kind: 'answered', text: replies.join('\n\n') } : { kind: 'none', notice }

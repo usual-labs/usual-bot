@@ -35,7 +35,7 @@ export function PicturePile({ paths }: { paths: readonly string[] }) {
       aria-label={pileLabel(paths.length)}
       aria-description="Opens the first"
       onClick={open}
-      className="relative block max-w-full cursor-zoom-in rounded-[14px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      className="relative block max-w-full cursor-zoom-in hover:brightness-90 rounded-[14px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
       style={{
         width: size.width,
         aspectRatio: `${size.width} / ${size.height}`,

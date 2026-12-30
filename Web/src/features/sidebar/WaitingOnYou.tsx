@@ -57,7 +57,7 @@ export function WaitingEntryRow({ gateway, layout, openChat }: { gateway: Gatewa
           onClick={open}
           aria-label={`Waiting on you, ${count} waiting`}
           title="Waiting on you"
-          className="relative inline-flex size-10 cursor-pointer items-center justify-center rounded-full bg-needs-you-fill text-needs-you-ink outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className="relative inline-flex size-10 items-center justify-center rounded-full bg-needs-you-fill hover-fill text-needs-you-ink outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
           <Hand className="size-4 fill-current" aria-hidden="true" />
           <span className="absolute -right-1.5 -bottom-1">{badge}</span>
@@ -72,7 +72,7 @@ export function WaitingEntryRow({ gateway, layout, openChat }: { gateway: Gatewa
       aria-label={`Waiting on you, ${count} waiting`}
       title={layout === 'mac' ? 'Waiting on you' : undefined}
       className={cn(
-        'flex w-full cursor-pointer items-center gap-2.5 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+        'flex w-full items-center gap-2.5 text-left outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50',
         layout === 'phone' ? 'px-4 py-3 active:bg-selection' : 'rounded-[12px] bg-needs-you-fill px-3 py-[9px]'
       )}
     >

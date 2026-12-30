@@ -14,6 +14,7 @@ import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { TranscriptWindow, windowPage, windowPress, type WindowRows } from '@/model/chat/transcriptWindow'
 import { watch } from '@/model/watch/watch'
 import { cn } from '@/lib/utils'
+import { NeedsYouPill, useAskBelow } from '@/features/thread/askBelow'
 import { foundAnnouncement } from '@/features/thread/announcements'
 import { useChatFinder } from '@/features/thread/chatFinder'
 import { useConversationScroll } from '@/features/thread/conversationScroll'
@@ -64,6 +65,8 @@ export interface TranscriptProps {
   header?: ReactNode
   /** The status capsule floats over the end (Settings › Labs), which leaves it room. */
   hasCapsule?: boolean
+  /** Something in it waits on you, and the way down says so (Settings › Labs). */
+  waits?: boolean
   label: string
 }
 
@@ -74,7 +77,7 @@ const openingLasts = 2000
 
 const everyRow: WindowRows = {}
 
-export function Transcript({ items, load, lineLoads = 0, rows, counts = everyRow, renderRow, datedItems, newLine, target, onJumped, arrival, sent, received = 0, earlier, header, hasCapsule = false, label }: TranscriptProps) {
+export function Transcript({ items, load, lineLoads = 0, rows, counts = everyRow, renderRow, datedItems, newLine, target, onJumped, arrival, sent, received = 0, earlier, header, hasCapsule = false, waits = false, label }: TranscriptProps) {
   const reduced = useReducedMotion()
   const { scroll, chrome } = useConversationScroll()
   const { atEnd } = chrome
@@ -222,6 +225,7 @@ export function Transcript({ items, load, lineLoads = 0, rows, counts = everyRow
 
   // Messages from others that came in since you left the end, for the pill that counts them.
   const newBelow = useNewBelow(received, load, atEnd)
+  const ask = useAskBelow(scroll, waits, reduced)
 
   // MARK: Jumps
 
@@ -286,31 +290,32 @@ export function Transcript({ items, load, lineLoads = 0, rows, counts = everyRow
       </div>
       <div aria-hidden="true" className="edge-scrim-top pointer-events-none absolute inset-x-0 top-0 h-[calc(var(--chat-top)+16px)]" />
       {/* Above the fade behind the bars and the message box. */}
-      {chrome.isAway && newBelow.count > 0 && (
+      {chrome.isAway && (
         <div className={cn('pointer-events-none absolute inset-x-0 flex justify-center', hasCapsule ? 'bottom-12' : 'bottom-7')}>
-          <NewMessagesPill
-            count={newBelow.count}
-            onJump={() => toLatest(true)}
-            onDismiss={() => {
-              newBelow.dismiss()
-              setHasNew(false)
-            }}
-          />
-        </div>
-      )}
-      {chrome.isAway && newBelow.count === 0 && (
-        <div className={cn('pointer-events-none absolute inset-x-0 flex justify-center', hasCapsule ? 'bottom-12' : 'bottom-7')}>
-          <button
-            type="button"
-            aria-label="Jump to latest message"
-            aria-description={hasNew ? 'New messages' : undefined}
-            title="Jump to latest message"
-            onClick={() => toLatest(true)}
-            className="pointer-events-auto relative flex size-9 cursor-pointer items-center justify-center rounded-full bg-floating text-ink shadow-float outline-none hover:bg-selection focus-visible:ring-[3px] focus-visible:ring-ring/50"
-          >
-            <ArrowDown className="size-4" aria-hidden="true" />
-            {hasNew && <span aria-hidden="true" className="absolute top-0 right-0 size-2.5 rounded-full border-2 border-floating bg-new-line" />}
-          </button>
+          {ask.isBelow ? (
+            <NeedsYouPill onJump={() => ask.go() || toLatest(true)} />
+          ) : newBelow.count > 0 ? (
+            <NewMessagesPill
+              count={newBelow.count}
+              onJump={() => toLatest(true)}
+              onDismiss={() => {
+                newBelow.dismiss()
+                setHasNew(false)
+              }}
+            />
+          ) : (
+            <button
+              type="button"
+              aria-label="Jump to latest message"
+              aria-description={hasNew ? 'New messages' : undefined}
+              title="Jump to latest message"
+              onClick={() => toLatest(true)}
+              className="pointer-events-auto relative flex size-9 items-center justify-center rounded-full bg-floating text-ink shadow-float outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            >
+              <ArrowDown className="size-4" aria-hidden="true" />
+              {hasNew && <span aria-hidden="true" className="absolute top-0 right-0 size-2.5 rounded-full border-2 border-floating bg-new-line" />}
+            </button>
+          )}
         </div>
       )}
     </div>

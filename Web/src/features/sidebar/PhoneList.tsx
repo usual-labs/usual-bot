@@ -12,6 +12,7 @@ import { SearchResults } from '@/features/search/SearchResults'
 import { LibraryButton } from '@/features/library/LibraryView'
 import { ContactList } from '@/features/sidebar/ContactList'
 import { linkDotClass } from '@/features/sidebar/GatewayStatusButton'
+import { GatewayCards } from '@/features/sidebar/GatewayCards'
 import { EmptyList, NewButton } from '@/features/sidebar/Sidebar'
 import { useWorthDoingCount, WorthDoingMark } from '@/features/settings/gateway/WorthDoingRow'
 import { FilterButton } from '@/features/sidebar/SidebarFilter'
@@ -39,7 +40,7 @@ export function PhoneList({ gateway, selected }: { gateway: GatewayModel; select
             aria-label="Settings"
             aria-description={linkStatusText(state)}
             onClick={() => navigation.openSettings()}
-            className="relative inline-flex size-11 cursor-pointer items-center justify-center rounded-full bg-floating text-ink shadow-float outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className="relative inline-flex size-11 items-center justify-center rounded-full bg-floating hover-fill text-ink shadow-float outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
             <Settings className="size-5" strokeWidth={1.75} aria-hidden="true" />
             <span aria-hidden="true" className={cn('absolute right-2 bottom-2 size-2 rounded-full ring-2 ring-floating', linkDotClass(state))} />
@@ -57,6 +58,9 @@ export function PhoneList({ gateway, selected }: { gateway: GatewayModel; select
       <h1 className="sr-only">Chats</h1>
 
       <nav aria-label="Chat list" className="thin-scroll min-h-0 flex-1 overflow-y-auto pb-4">
+        <div className="flex flex-col gap-2 px-4 pb-2 empty:hidden">
+          <GatewayCards gateway={gateway} />
+        </div>
         {contacts.length ? (
           <ContactList
             gateway={gateway}
@@ -89,7 +93,7 @@ export function PhoneList({ gateway, selected }: { gateway: GatewayModel; select
             className="min-w-0 flex-1 bg-transparent text-[16px] text-ink outline-none placeholder:text-secondary-ink [&::-webkit-search-cancel-button]:hidden"
           />
           {query && (
-            <button type="button" aria-label="Clear Search" onClick={() => setQuery('')} className="cursor-pointer text-secondary-ink">
+            <button type="button" aria-label="Clear Search" onClick={() => setQuery('')} className="text-secondary-ink hover:text-ink">
               <X className="size-4" aria-hidden="true" />
             </button>
           )}

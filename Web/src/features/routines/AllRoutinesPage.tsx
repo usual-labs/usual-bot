@@ -31,7 +31,7 @@ export const modeKey = 'routinesMode'
 type Sheet = { kind: 'new'; contactId: string } | { kind: 'routine'; contactId: string; id: string } | { kind: 'result' }
 
 /** Re-renders when any of `models` changes. */
-function useModels(models: Observable[]) {
+export function useModels(models: Observable[]) {
   const store = useMemo(
     () => ({
       subscribe: (listener: () => void) => {
@@ -150,7 +150,7 @@ export function AllRoutinesPage({ gateway: shared, isPhone }: { gateway: Gateway
 }
 
 /** A sheet for a Bot that's still there; a Bot gone meanwhile closes it. */
-function SheetFor({ group, children }: { group: RoutineGroup | undefined; children: (group: RoutineGroup) => ReactNode }) {
+export function SheetFor({ group, children }: { group: RoutineGroup | undefined; children: (group: RoutineGroup) => ReactNode }) {
   return group ? <>{children(group)}</> : null
 }
 
@@ -185,7 +185,7 @@ function RoutineGroups({ groups, online, open, create }: { groups: RoutineGroup[
               key={group.contact.id}
               type="button"
               onClick={() => create(group.contact.id)}
-              className="flex w-full cursor-pointer items-center gap-2.5 px-3.5 py-2.5 text-left text-[14px] text-ink outline-none hover:bg-selection/60 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
+              className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-[14px] text-ink outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
             >
               <Plus className="size-4 text-secondary-ink" aria-hidden="true" />
               New Routine for {group.contact.name}
@@ -216,7 +216,7 @@ function BotSection({ group, create, children }: { group: RoutineGroup; create: 
 }
 
 /** Every 30 seconds while the Inbox shows: a result filed, or read somewhere else. */
-function useInboxRefresh(gateway: GatewayModel, showing: boolean) {
+export function useInboxRefresh(gateway: GatewayModel, showing: boolean) {
   useEffect(() => {
     if (!showing) return
     let stopped = false

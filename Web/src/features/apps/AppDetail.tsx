@@ -67,10 +67,10 @@ export function AppDetail({ list: shared, server: opened, agentName, close }: { 
         </div>
       </div>
       {!plugin && (
-        <label htmlFor={switchId} className="flex items-center justify-between gap-3 text-[14px] text-ink">
-          Available to {agentName}
-          <Switch id={switchId} checked={server.enabled} onCheckedChange={(on) => void list.setEnabled(on, server)} />
-        </label>
+        <div className="flex items-center justify-between gap-3 text-[14px] text-ink">
+          <span id={switchId}>Available to {agentName}</span>
+          <Switch aria-labelledby={switchId} checked={server.enabled} onCheckedChange={(on) => void list.setEnabled(on, server)} />
+        </div>
       )}
       {usesSignIn(server) && !plugin && (
         <SheetSection title="Sign-in">
@@ -149,10 +149,10 @@ function ToolLabel({ tool, lines, id }: { tool: MCPTool; lines: 1 | 3; id?: stri
 function ToolSwitch({ tool, on, change }: { tool: MCPTool; on: boolean; change: (on: boolean) => void }) {
   const id = useId()
   return (
-    <label className="flex items-center justify-between gap-3">
+    <div className="flex items-center justify-between gap-3">
       <ToolLabel tool={tool} lines={1} id={id} />
       <Switch aria-labelledby={id} checked={on} onCheckedChange={change} />
-    </label>
+    </div>
   )
 }
 

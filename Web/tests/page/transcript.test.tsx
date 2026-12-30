@@ -12,20 +12,21 @@ import type { TranscriptItem } from '@/model/chat/transcriptItem'
 
 const messages = (count: number): TranscriptItem[] => Array.from({ length: count }, (_, id) => ({ id, content: { kind: 'assistant', text: `Message ${id}.` }, rowId: null, reactions: [], date: null }))
 
-function page(items: TranscriptItem[], over: { newLine?: number | null; lineLoads?: number; target?: number | null; sent?: number; onJumped?: () => void; earlier?: EarlierMessages } = {}) {
+function page(items: TranscriptItem[], over: { newLine?: number | null; lineLoads?: number; target?: number | null; sent?: number; waits?: boolean; onJumped?: () => void; earlier?: EarlierMessages } = {}) {
   return (
     <Transcript
       items={items}
       load={1}
       lineLoads={over.lineLoads}
       rows={(start, until) => transcriptRows(items, items.length, start, [], new Set(), until)}
-      renderRow={(row) => (row.kind === 'item' ? <p data-testid="message">{row.id}</p> : <p>{row.kind}</p>)}
+      renderRow={(row) => (row.kind === 'item' ? <p data-testid="message">{row.id}</p> : <p data-waiting-cards={row.kind === 'cards' && over.waits ? '' : undefined}>{row.kind}</p>)}
       datedItems={items}
       newLine={over.newLine ?? null}
       target={over.target ?? null}
       onJumped={over.onJumped ?? (() => undefined)}
       arrival={String(items.length)}
       sent={over.sent ?? 0}
+      waits={over.waits}
       earlier={over.earlier}
       header={<p>The beginning</p>}
       label="Chat"
@@ -180,4 +181,35 @@ describe('what’s built of a conversation', () => {
     expect(outlined()).toBe(false)
     finder.dispose()
   })
+})
+
+it('has one button for the way down, which says Needs you only while that’s out of sight', async () => {
+  const items = messages(30)
+  await show(page(items, { waits: false }))
+  const scroller = [...document.querySelectorAll<HTMLElement>('div')].find((element) => element.className.includes('overflow-y-auto'))!
+  const scrollTo = (top: number) =>
+    act(async () => {
+      scroller.scrollTop = top
+      scroller.dispatchEvent(new Event('scroll'))
+      await new Promise((resolve) => setTimeout(resolve, 30))
+    })
+  const ways = () => [...document.querySelectorAll('button')].map((button) => button.getAttribute('aria-label') ?? '').filter((label) => /^(Jump to latest|Needs you)/.test(label))
+  // jsdom lays nothing out: where the card is on a page 600 px tall.
+  let top = 900
+  const real = HTMLElement.prototype.getBoundingClientRect
+  HTMLElement.prototype.getBoundingClientRect = function () {
+    return this === scroller ? new DOMRect(0, 0, 900, 600) : this.matches('[data-row]') && this.textContent === 'cards' ? new DOMRect(0, top, 900, 50) : real.call(this)
+  }
+  try {
+    await scrollTo(400)
+    await scrollTo(100)
+    expect(ways()).toEqual(['Jump to latest message'])
+    await show(page(items, { waits: true }))
+    expect(ways()).toEqual(['Needs you. Show what the Bot needs'])
+    top = 300
+    await scrollTo(90)
+    expect(ways()).toEqual(['Jump to latest message'])
+  } finally {
+    HTMLElement.prototype.getBoundingClientRect = real
+  }
 })

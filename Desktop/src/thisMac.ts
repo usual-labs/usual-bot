@@ -1,3 +1,4 @@
+import { execFile } from 'node:child_process'
 import type { HermesHere } from '../../Web/shared/desktop.js'
 
 /** The Webapp's default port, then the older dashboard's. */
@@ -17,6 +18,11 @@ export async function hermesHere(ports: readonly number[] = hermesPorts, within 
     answered ??= here
   }
   return answered
+}
+
+/** This Mac's name in System Settings › General › About; `null` when it can't be read. `os.hostname()` is another one. */
+export function macName(): Promise<string | null> {
+  return new Promise((resolve) => execFile('/usr/sbin/scutil', ['--get', 'ComputerName'], { timeout: answerMs }, (error, out) => resolve(error ? null : out.trim() || null)))
 }
 
 async function ask(address: string, within: number): Promise<HermesHere | null> {

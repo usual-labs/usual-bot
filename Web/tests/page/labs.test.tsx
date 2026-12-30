@@ -13,6 +13,7 @@ afterEach(() =>
   act(() => {
     labs.setStatusPlace('row')
     labs.setShades(false)
+    labs.setReplyBubbles(true)
     labs.setShadeCount(3)
     labs.setShadeFade('medium')
   })
@@ -30,7 +31,7 @@ describe('Settings › Labs', () => {
     const page = await openPage('/settings/labs')
     await page.settle(10)
     expect(document.querySelector('[role=tab][data-state=active]')?.textContent).toBe('Labs')
-    expect(page.text()).toContain('Show what a Bot is doing')
+    expect(page.text()).toContain('Bot status')
     expect(page.text()).toContain('At the end of the chat')
     expect(labs.statusPlace).toBe('row')
   })
@@ -38,6 +39,34 @@ describe('Settings › Labs', () => {
   it('keeps Under its name once it’s chosen', () => {
     labs.setStatusPlace('name')
     expect(new Labs().statusPlace).toBe('name')
+  })
+})
+
+describe('replies in bubbles', () => {
+  const bubbles = () => document.querySelectorAll('.reply-bubble')
+
+  it('are how a Bot’s words start, with a table on a card between them', async () => {
+    const page = await openPage('/g/{gateway}/c/atlas')
+    await wait(page, () => bubbles().length > 0 && document.querySelector('[role=group][aria-label=Table]') !== null)
+    expect(document.querySelector('.reply-bubble table')).toBeNull()
+  })
+
+  it('go at once when they’re turned off, and stay off', async () => {
+    const page = await openPage('/g/{gateway}/c/atlas')
+    await wait(page, () => bubbles().length > 0)
+    const words = document.querySelector('.reply-bubble')!.textContent!
+    await act(async () => labs.setReplyBubbles(false))
+    expect(bubbles()).toHaveLength(0)
+    expect(page.text()).toContain(words)
+    expect(new Labs().replyBubbles).toBe(false)
+  })
+
+  it('turn off in Settings › Labs', async () => {
+    const page = await openPage('/settings/labs')
+    await page.settle(10)
+    const named = (toggle: Element) => document.getElementById(toggle.getAttribute('aria-labelledby') ?? '')?.textContent
+    await act(async () => Array.from(document.querySelectorAll<HTMLElement>('[role=switch]')).find((toggle) => named(toggle) === 'Reply bubbles')!.click())
+    expect(labs.replyBubbles).toBe(false)
   })
 })
 
@@ -94,13 +123,14 @@ it('has neither under its name', async () => {
 })
 
 describe('reply shading', () => {
+  const shading = () => [...document.querySelectorAll<HTMLButtonElement>('[role=switch]')].at(-1)!
   const shaded = () => document.querySelectorAll('.message-markdown [data-shade]').length
 
   it('is off, and says where replies go before it’s turned on', async () => {
     const page = await openPage('/settings/labs')
     await page.settle(10)
-    expect(document.querySelector('[role=switch]')?.getAttribute('aria-checked')).toBe('false')
-    expect(page.text()).toContain('go to Vercel AI Gateway to be scored')
+    expect(shading().getAttribute('aria-checked')).toBe('false')
+    expect(page.text()).toContain('Sends them and your messages to Vercel AI Gateway.')
     expect(page.text()).not.toContain('API key')
   })
 
@@ -108,7 +138,7 @@ describe('reply shading', () => {
     shadeDemo()
     const page = await openPage('/settings/labs')
     await page.settle(10)
-    await act(async () => document.querySelector<HTMLButtonElement>('[role=switch]')!.click())
+    await act(async () => shading().click())
     await wait(page, () => page.has('Remove the Vercel AI Gateway key'))
     const row = () => document.querySelector('[aria-label="Test the Vercel AI Gateway key"]')?.parentElement?.textContent
     expect(row()).toBe('API keySavedTestRemove')
@@ -153,11 +183,11 @@ describe('reply shading', () => {
     await act(async () => labs.setShades(true))
     const example = () => document.querySelector('[aria-label="Example reply"]')!
     const shades = () => [...example().querySelectorAll<HTMLElement>('[data-shade]')].map((line) => line.dataset.shade)
-    expect(shades()).toEqual(['plain', 'plain', 'quiet'])
+    expect(shades()).toEqual(['plain', 'quiet'])
     await act(async () => labs.setShadeCount(4))
     expect(shades()).toEqual(['useful', 'plain', 'quiet'])
     await act(async () => labs.setShadeCount(2))
-    expect(shades()).toEqual(['plain', 'plain', 'plain'])
+    expect(shades()).toEqual(['plain'])
     await act(async () => labs.setShadeFade('strong'))
     expect(example().querySelector('.fade-strong')).not.toBeNull()
   })

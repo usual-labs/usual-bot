@@ -114,6 +114,7 @@ const bridge: DesktopBridge = {
     openSettings: () => ipcRenderer.send('desktop:hermes-settings')
   },
   hermesHere: () => ipcRenderer.invoke('desktop:hermes-here'),
+  macName: () => ipcRenderer.invoke('desktop:mac-name'),
   ...(ipcRenderer.sendSync('desktop:speech-now') === true ? { speech } : {}),
   files: {
     share: (name, data) => ipcRenderer.send('desktop:share-file', { name, data }),

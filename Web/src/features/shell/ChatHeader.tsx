@@ -21,6 +21,8 @@ import { useWorkingTabs } from '@/features/pane/useWorkingTabs'
 import { nameLineFor, NameLineView } from '@/features/shell/NameLine'
 import { useShellNavigation } from '@/features/shell/navigation'
 import { useShell } from '@/features/shell/ShellContext'
+import { ConnectionMark } from '@/features/sidebar/GatewayCards'
+import { RunningButton } from '@/features/status/RunningButton'
 import { useLoadedFinder } from '@/features/thread/chatFinder'
 import { allowedTitle, chatCopyEntries, useChatMoreEntries } from '@/features/thread/chatMore'
 import type { NameLine } from '@/model/chat/nameLine'
@@ -56,6 +58,8 @@ export function ChatHeader({ gateway, contact, members, profileShown }: { gatewa
           <NamePill {...name} phone />
         </div>
         <div className="flex shrink-0 items-center gap-2">
+          <ConnectionMark gateway={gateway} size={44} />
+          {isBot && <RunningButton contact={contact} size={44} isNarrow />}
           {isBot && <ScreenButtons gateway={gateway} contact={contact} size={44} />}
           <PhoneMore gateway={gateway} contact={contact} canCall={isBot && thread?.phase === 'ready' && shell.calling === null} />
         </div>
@@ -88,7 +92,7 @@ export function ChatHeader({ gateway, contact, members, profileShown }: { gatewa
 
 /** What floats: solid, with an edge and a shadow, so it stands off the words under it. */
 const floats = 'border border-border bg-floating shadow-float'
-const floatingButton = 'border border-border hover:bg-[color-mix(in_srgb,var(--ink)_6%,var(--floating))]'
+const floatingButton = 'border border-border'
 
 /** The name (`children`) in its pill, and at the other end a Bot's call and the side pane, each in its own. */
 function FloatingHeader({ gateway, contact, own = false, children }: { gateway: GatewayModel; contact: Contact; own?: boolean; children: ReactNode }) {
@@ -100,6 +104,8 @@ function FloatingHeader({ gateway, contact, own = false, children }: { gateway: 
         {/* With a line, as wide as the longest usual one, so it keeps its size as the line under the name changes. The name fills it, so all of it can be pressed. */}
         <div className={cn('flex h-full w-fit rounded-full *:w-full', contact.kind !== 'agent' || !hasNameLine ? 'min-w-0' : own ? 'min-w-[min(256px,100%-52px)]' : 'min-w-[min(256px,100%-104px)]', floats)}>{children}</div>
         <div className="flex shrink-0 items-center gap-2">
+          {own && <ConnectionMark gateway={gateway} size={hasNameLine ? 44 : 36} className={floatingButton} />}
+          {contact.kind === 'agent' && <RunningButton contact={contact} size={hasNameLine ? 44 : 36} className={floatingButton} />}
           {contact.kind === 'agent' && <CallButton gateway={gateway} contact={contact} />}
           {!own && <PaneButton gateway={gateway} contact={contact} />}
         </div>
@@ -219,8 +225,8 @@ export function NamePill({
       aria-expanded={pressed}
       aria-description={hint}
       className={cn(
-        'flex min-w-0 cursor-pointer items-center gap-2 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
-        phone ? 'h-11 max-w-full rounded-full bg-floating pr-[18px] pl-1.5 shadow-float hover:bg-selection' : 'h-full rounded-full hover:bg-ink/6 data-[state=open]:bg-ink/6',
+        'flex min-w-0 items-center gap-2 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+        phone ? 'h-11 max-w-full rounded-full bg-floating pr-[18px] pl-1.5 shadow-float hover-fill' : 'h-full rounded-full hover-fill data-[state=open]:bg-ink/6',
         !phone && (isOneLine ? 'pr-3.5 pl-[5px]' : 'pr-4 pl-2.5')
       )}
     >
@@ -272,7 +278,7 @@ function PhoneMore({ gateway, contact, canCall }: { gateway: GatewayModel; conta
         <button
           type="button"
           aria-label="More"
-          className="inline-flex size-11 cursor-pointer items-center justify-center rounded-full bg-floating text-ink shadow-float outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className="inline-flex size-11 items-center justify-center rounded-full bg-floating hover-fill text-ink shadow-float outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
           <Ellipsis className="size-5" aria-hidden="true" />
         </button>

@@ -36,8 +36,8 @@ Confirm a call against a real gateway before building on it.
     wrote last and its own Stop (`runningWork.ts`). The Mac has no bar for them (the developer's
     call, December 2026: it took room for something you rarely act on). The iPhone does, with a
     single Stop, when Labs has the status under the name.
-  - The terminal is a switch in the Mac's Settings › General, on at first (the developer's call, December
-    2026: off, nobody found it).
+  - The Mac's terminal is always there, with no switch (the developer's call, 30 December 2026). It opens only
+    when asked.
 - Only a message that starts with a command runs it; a `/skill` later in the text is sent as
   written, as in the official app. Hermes's fast mode has no control here.
 
@@ -416,7 +416,7 @@ read at Hermes `2bd378ed1b`. Both apps draw it with the same page (`Web/shared/w
 - **A post on X gets a card with the post** (`xPost.ts`): its author, words, first picture, and reply
   and like counts, read from X's embed data (`cdn.syndication.twimg.com/tweet-result`, which X's
   embedded posts and react-tweet read), with no sign-in. At most three a reply, and X sees the
-  device's address. Settings › General's **Show posts from X** turns them off. That data is
+  device's address. Settings › Labs' **Posts from X**, on by default, turns them off. That data is
   undocumented, so anything else (a deleted or private post, an answer that changed shape) shows no
   card, only the link; offline the card waits and is asked again on reconnect. X answers some posts
   only with a `token`, whatever its value, so the app works it out as the embed script does. The data
@@ -510,6 +510,14 @@ read at Hermes `2bd378ed1b`. Both apps draw it with the same page (`Web/shared/w
   the chart leaves it out. Periods are the official app's 7, 30 and 90 days.
 - **Not used for usage:** `usage.bars` is the Nous subscription's dollar meter (`agent.billing_usage`),
   and `insights.get` counts sessions and messages only.
+- **Settings › Storage is measured by our plugin** (`dashboard/storage_api.py`), as Hermes reports only the
+  disk's free space (`/api/system/stats`), not what a Bot takes. The main Bot's home is Hermes's own folder, so
+  only the kinds of entry a Bot has count as its, and the rest is **Hermes itself**: on the developer's
+  gateway that's three quarters of the 38 GB. Hard links count once, or the versions in `installs/` would add
+  up to more than the disk has.
+  - The walk took 100 seconds there at Utility priority, so it runs on a thread that rests between folders, the
+    answer is always the last one, and the first shows the Bots before the total.
+  - The app deletes nothing: tidying is a message to the main Bot.
 - **Subscription limits come from `model.options`** (`providers[].usage.windows`; `planLimit.ts`).
   - Hermes asks the provider (for a Claude sign-in, Anthropic's `api/oauth/usage`, which Anthropic
     doesn't document) and caches the answer for 15 minutes, refreshing in the background. The first
@@ -902,6 +910,42 @@ How each app gets at the microphone and the speakers is in [mac.md](mac.md) (Spe
       takes the place of a going goal's bar, which a press on its words opens. The row leaves the bar.
     - With the row or the capsule, iPhone has no bar for what a Bot left running: **Show** opens the Bot's page, which has
       its Stop. A room's messages, the ⌥Space panel and notifications are as before.
+
+## Nothing above the message box (Labs)
+
+The owner's idea (30 December 2026): the bars there are easy one by one, and hard together, as each pair is another
+case for order and room. So each thing goes where it belongs. It isn't about space. It's a trial, off until turned on, and
+the bars stay as they were without it.
+
+- **What's about the gateway goes by the chat list, not in a chat:** the connection and plan limits, one card a
+  limit whatever the number of Bots or rooms on it. A used-up limit can't be hidden. There's no Switch Model there, as it's no one chat's.
+- **What's going goes behind one button in the chat's top; what ended or waits goes in the chat** (`chatPlaces.ts`,
+  `useChatEnd.ts`). A done goal's line goes once the chat goes on, and the mark kept for that is a hash, not its words.
+- **Queued messages are dashed bubbles.** Faded ones didn't read as waiting. With this on, so are those waiting for a connection.
+- **"Needs you" is the button back down, not a second one.** One spot says the most pressing thing below: Needs you,
+  then how many new messages, then the arrow. It shows only while the card is out of sight.
+- The message box keeps what's part of writing: its suggestions, attachments and the reply being answered.
+
+## Reply bubbles (Labs)
+
+- **Replies are in bubbles on both apps, and Labs can turn them off** (the owner's call, 30 December 2026). The Mac had
+  dropped them for plain words across the column (#360) while iPhone kept them. The choice is each device's own.
+- **Off, only what's around the words goes.** On iPhone they keep a bubble's space above and below, or messages in a row
+  would read as one.
+- On the Mac a reply's files sit between its bubbles, on iPhone inside them. The Mac's bubbles share no corner, as each
+  message's bar is between them.
+
+## Routines calendar (Labs)
+
+- **The Mac's Routines page as a calendar, off unless it's turned on** (the owner's call, 30 December 2026). The list,
+  week and Inbox stay as they were without it. When one is chosen, delete the other: `RoutineCalendarPage` or
+  `AllRoutinesPage`, each with its own Inbox list.
+- **It has parts of the day, not hours:** a run is a moment with no known length, so an hour grid is mostly empty. A
+  page too narrow for seven columns lists the days. A routine that runs more than four times in a day is one bar over
+  its days, or an hourly one would fill the week. Those with nothing in the week shown are listed under it, so each
+  routine is somewhere on the page.
+- **Of the past it shows only today's last run of each routine.** Earlier runs take a call per routine
+  (`/api/cron/jobs/{id}/runs`), and a past time from the schedule isn't proof it ran.
 
 ## Reply shading (Labs)
 
@@ -1496,8 +1540,8 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
   while scrolling past. On iPhone a code block gets only the bar. The match Find shows isn't outlined as
   other jumps' messages are (`ChatFinder.outlines`): the outline ran into the bar and said the same twice.
 - **No outline beside a chat.** The Mac's rail was tried in Labs and removed: in a long chat its marks run
-  together into a dark smudge. The iPhone's Go To sheet went too, as one row too many: Find reaches the same
-  places.
+  together into a dark smudge. The iPhone's Go To sheet and the narrow window's went too, as one row too many:
+  Find reaches the same places.
 - **⌥↑ and ⌥↓ step through your messages from the last place a jump went,** or from the end. With a draft
   in the message box they stay the box's keys.
 - **A quote finds its original by its words:** the newest earlier message whose letters and digits hold the
@@ -1557,6 +1601,11 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
     `config.yaml`, and never writes over it. The GET returns the whole config file; only
     `command_allowlist` is kept.
   - Only taking an allow away is here, by decision; adding rules stays out.
+- **A notice is one short line; the rest is behind Show More** (`noticeWords.ts`). Hermes writes its notices
+  for a terminal and sends only their text, so the ones people meet are told by their wording. When Hermes
+  changes it, they fold whole as "Message from Hermes" until the app catches up: check the patterns
+  against the files they name when you raise the Hermes version. Plugin updates in a row join into one line, and one Hermes means to leave
+  (`kind: "ttl"`) goes once its time has passed with the chat on screen, as you could be away for all of it.
 - **Answered approvals fold into one line per turn,** not a notice each: a new answer joins the approvals
   line since the turn began, even with steps between. A turn started on another device may have no item here
   that starts it yet, so while a reply runs only a line from this turn counts. Each answer keeps whether it
@@ -1915,9 +1964,16 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
 
 - **The browser view comes from the `usual-bot` plugin, not Hermes.** Hermes has no way to watch a headless
   real-profile browser (`browser.use_real_profile`). Its Bot Screen is a Linux desktop only. The plugin's
-  route attaches to that browser's DevTools port and streams CDP screencast frames. A plugin route keeps it
+  route attaches to that browser's DevTools port, or to the one of the Chromium Hermes opens for a chat
+  without a real profile, and streams CDP screencast frames. A plugin route keeps it
   working without changes to Hermes; the cost is that it checks sign-in with a private Hermes function
   (`_ws_auth_ok`), which an update could change.
+- **A chat's own Chromium is found by its folder's name, never guessed.** Hermes names it with a hash of the
+  Bot's home and the chat's session (`_default_user_data_dir`), so `browsers.py` makes the same one. A
+  browser the Bot named itself is noted by the plugin's hook. Nothing matches: nothing shows, rather than
+  another chat's page. If Hermes changes the name, these pictures stop and nothing else does.
+- **Only the picture in the chat shows that Chromium,** and the full view opened from it. **Browser** in the
+  profile still offers to set up your real profile.
 - **Watch only.** The feed ignores what the app sends.
 - **Text and frames are told apart by their first byte:** the feed's text is always a JSON object (`{`), and
   JPEG and PNG never start with one.
@@ -2029,19 +2085,25 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
   - The card stays from the first use to the reply's end, at one size: coming and going with each tool would
     move the chat. The reply takes its place, and the line with how long it took, which only replies over 30 s get, says it used its computer.
   - Which picture: `browser*` is the plugin's feed for a Bot with your real profile, as Hermes tries that first,
-    else the computer, where Hermes opens its own browser. A Bot with a cloud browser and a computer that's on
+    else the computer when it's on, where Hermes opens its own browser, else the chat's own Chromium. That one
+    opens some time into the step and nothing says so, so it's looked for every 2 s, and the card comes once
+    it's there: a browser in the cloud never gets an empty card. A Bot with a cloud browser and a computer that's on
     shows the computer, though the page isn't there: nothing the app gets says which browser was used.
+  - The browser's last page stays after the reply, marked Last page, until your next message or Hide. Hermes
+    closes its own Chromium as the reply ends, often within 10 s, and the only setting against it opens a real
+    window (`browser.headed`). The computer has no such picture: it's still there to open.
   - One still every 2 s, not the live stream. The browser's feed comes as fast as the page changes, at Data
     Saver, and is drawn every 2 s: slowing the feed itself needs the plugin. It has its own connection
     (`MediaHub.glimpse`), as the full view closes the shared one when you leave it.
   - Take Over takes control as the screen opens on iPhone. The Mac's button is Open Screen: that's a side pane tab
     which opens again with the app, and a restart mustn't take control.
-  - Nothing of the picture is kept in the chat or its offline copy: it can show anything.
+  - Nothing of the picture is kept in the chat or its offline copy: it can show anything. The last page is in
+    memory only, and gone with the app.
 
 ## A Bot's terminal
 
-- **Tabs of the side pane, Mac only, for Bots only.** Shells are there unless Settings › General turns them off,
-  as many as you like; the commands the Bot ran need no setting. iPhone, the ⌥Space panel and rooms have
+- **Tabs of the side pane, Mac only, for Bots only.** As many shells as you like, and the
+  commands the Bot ran. iPhone, the ⌥Space panel and rooms have
   none: a room would have to pick a member.
 - **A shell belongs to its tab, and lives in the main window.** It goes on while another tab, Bot or window
   shows, and ends with its tab or the app; a tab that comes back after Quit has a fresh one. In a window of
