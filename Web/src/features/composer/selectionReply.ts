@@ -23,7 +23,29 @@ export interface SelectedWords {
 /** Where the selected words are, kept as the selection itself moves on. */
 export function selectedRange(): Range | null {
   const selection = typeof window === 'undefined' ? null : window.getSelection()
-  return selection && selection.rangeCount > 0 && !selection.isCollapsed ? selection.getRangeAt(0).cloneRange() : null
+  return selection && selection.rangeCount > 0 && !selection.isCollapsed ? wordsOf(selection.getRangeAt(0)) : null
+}
+
+/** From the first selected word to the last. A triple click selects up to the start of the next paragraph or table, which would put Reply over there. */
+function wordsOf(selected: Range): Range {
+  const words = selected.cloneRange()
+  const root = selected.commonAncestorContainer
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+  let found = false
+  for (let node = root instanceof Text ? root : walker.nextNode(); node; node = walker.nextNode()) {
+    if (!selected.intersectsNode(node)) {
+      if (found) break
+      continue
+    }
+    const text = node.nodeValue ?? ''
+    const from = node === selected.startContainer ? selected.startOffset : 0
+    const part = text.slice(from, node === selected.endContainer ? selected.endOffset : text.length)
+    if (part.trim() === '') continue
+    if (!found) words.setStart(node, from + part.length - part.trimStart().length)
+    words.setEnd(node, from + part.trimEnd().length)
+    found = true
+  }
+  return words
 }
 
 /** The selected words in the page, and the element they start in. */
