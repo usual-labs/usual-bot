@@ -34,7 +34,7 @@ export function SideChatRows({ gateway, contact, chats }: { gateway: GatewayMode
           { kind: 'item', label: 'Open', icon: PanelRight, onSelect: open },
           { kind: 'item', label: 'Open in New Window', icon: AppWindowMac, onSelect: () => openInOwnWindow(tabPath(gateway.id, contact.id, tab)) },
           separator,
-          { kind: 'item', label: 'Delete…', icon: Trash2, destructive: true, onSelect: () => shell.showDialog((close) => <DeleteSideChat gateway={gateway} chat={chat} close={close} />) }
+          { kind: 'item', label: 'Delete', icon: Trash2, destructive: true, onSelect: () => shell.showDialog((close) => <DeleteSideChat gateway={gateway} chat={chat} close={close} />) }
         ]
         return <SideChatRow key={chat.id} chat={chat} entries={entries} open={open} />
       })}
