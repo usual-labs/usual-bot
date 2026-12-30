@@ -69,6 +69,8 @@ export interface BotBrowserOptions {
   /** Makes a picture's address from its bytes; `URL.createObjectURL` in the page. */
   makeImage?: (bytes: Uint8Array) => string
   freeImage?: (url: string) => void
+  /** Draws a picture at most this often, the newest then: a small picture in a chat. */
+  everyMs?: number
   isDemo?: boolean
   /** The demo: a Bot whose browser isn't set up yet. */
   demoLacks?: boolean
@@ -95,6 +97,8 @@ export class BotBrowser extends Observable {
   /** Whether the page can be seen. While it can't, frames still arrive but aren't drawn; the newest is when it can be seen again. */
   private seen = true
   private missedFrame: Uint8Array | null = null
+  private lastDrawn = 0
+  private drawsNext: ReturnType<typeof setTimeout> | null = null
   /** Where the plugin answers: `usual-bot`'s routes, or `usual-browser`'s on a gateway with the plugins from before they merged. */
   private path: string = UsualPlugin.path
   private readonly options: BotBrowserOptions
@@ -195,6 +199,9 @@ export class BotBrowser extends Observable {
     const socket = this.socket
     this.socket = null
     this.missedFrame = null
+    this.lastDrawn = 0
+    if (this.drawsNext) clearTimeout(this.drawsNext)
+    this.drawsNext = null
     if (socket && socket.readyState <= 1) socket.close(RelayClose.normal)
   }
 
@@ -220,11 +227,21 @@ export class BotBrowser extends Observable {
         this.changed()
       }
     } else {
-      this.showFrame(message)
+      const wait = this.lastDrawn + (this.options.everyMs ?? 0) - Date.now()
+      if (wait <= 0 || this.connection.kind !== 'live') return this.showFrame(message)
+      this.missedFrame = message.slice()
+      this.drawsNext ??= setTimeout(() => {
+        this.drawsNext = null
+        const missed = this.missedFrame
+        if (!missed || !this.seen || this.connection.kind !== 'live') return
+        this.missedFrame = null
+        this.showFrame(missed)
+      }, wait)
     }
   }
 
   private showFrame(bytes: Uint8Array) {
+    this.lastDrawn = Date.now()
     const previous = this.frame
     this.frame = (this.options.makeImage ?? objectURL)(bytes)
     if (previous) (this.options.freeImage ?? freeObjectURL)(previous)

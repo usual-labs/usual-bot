@@ -11,6 +11,8 @@ import type { FindEarlier } from '@/model/chat/threadEarlier'
 import { type Contact, profileOf } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useModel } from '@/model/observable'
+import { useLiveScreen } from '@/features/screen/useLiveScreen'
+import { useApp } from '@/model/react'
 import { useLabs } from '@/model/settings/labs'
 import { readAloudModel } from '@/model/voice/readAloud'
 import { Cards, Failure } from '../cards/Cards'
@@ -18,6 +20,7 @@ import { ChatBox } from '../composer/ChatBox'
 import { showChatPictures, showPile } from '../files/gallery'
 import { Files, type FileSource } from '../files/source'
 import { useChatActions } from './actions'
+import { phoneHub } from '../screen/ways'
 import { openProfile } from '../profile/BotProfile'
 import { FindBars } from './FindBars'
 import { Frame } from './Frame'
@@ -83,7 +86,8 @@ export function BotChat({ gateway, contact, thread, item, link, taken, asked }: 
   const isForABot = isRunning && thread.turnIsForABot
   const said = useMemo(() => chatSaid({ items, load, newLine, cardsAt, failure, times: replyTimes, isRunning, isForABot }), [items, load, newLine, cardsAt, failure, replyTimes, isRunning, isForABot])
   const { statusPlace } = useLabs()
-  const rows = isOpen ? chatRows(thread, said, goingOut.of(id), statusPlace === 'row') : nothing
+  const liveScreen = useLiveScreen(phoneHub(useApp()), gateway, contact, thread)
+  const rows = isOpen ? chatRows(thread, said, goingOut.of(id), statusPlace === 'row', liveScreen) : nothing
   const [showsGoal, setShowsGoal] = useState(false)
   const capsule = (showCards: () => void) => <StatusCapsule gateway={gateway} contact={contact} thread={thread} showsGoal={showsGoal} toggleGoal={() => setShowsGoal(!showsGoal)} showCards={showCards} />
   // Older messages coming in at the top aren't news.

@@ -1959,6 +1959,21 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
   notification is raised as "needs you", so a chat set to notify only when it needs you still tells you, and a
   snoozed one comes back. Push can't follow from the app: the gateway pushes the reply as a message, which
   that level holds back, so with push on the app posts this one alert itself.
+- **Settings › Labs tries the screen in the chat itself** (`liveScreen.ts`, December 2026, off by default), as
+  going to watch the computer is a detour. While a reply uses `computer_use` or a `browser*` tool, the chat ends
+  with a picture of it; after a reply that asks for you, the same card says Action needed, in place of the card
+  over the message box. If it stays, remove that card and the switch.
+  - The card stays from the first use to the reply's end, at one size: coming and going with each tool would
+    move the chat. The reply takes its place, and the line with how long it took, which only replies over 30 s get, says it used its computer.
+  - Which picture: `browser*` is the plugin's feed for a Bot with your real profile, as Hermes tries that first,
+    else the computer, where Hermes opens its own browser. A Bot with a cloud browser and a computer that's on
+    shows the computer, though the page isn't there: nothing the app gets says which browser was used.
+  - One still every 2 s, not the live stream. The browser's feed comes as fast as the page changes, at Data
+    Saver, and is drawn every 2 s: slowing the feed itself needs the plugin. It has its own connection
+    (`MediaHub.glimpse`), as the full view closes the shared one when you leave it.
+  - Take Over takes control as the screen opens on iPhone. The Mac's button is Open Screen: that's a window
+    which opens again with the app, and a restart mustn't take control.
+  - Nothing of the picture is kept in the chat or its offline copy: it can show anything.
 
 ## A Bot's terminal
 

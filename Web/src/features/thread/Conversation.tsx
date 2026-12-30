@@ -19,6 +19,10 @@ import { type Contact, profileOf } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { cn } from '@/lib/utils'
 import { StatusRow } from '@/features/status/ChatStatus'
+import { LiveScreenCard } from '@/features/screen/LiveScreenCard'
+import { useLiveScreen } from '@/features/screen/useLiveScreen'
+import { useApp } from '@/model/react'
+import { mediaHub } from '@/model/screen/mediaHub'
 import { useLabs } from '@/model/settings/labs'
 import { appearedAnnouncement, type WaitingCards } from '@/features/thread/announcements'
 import { ApprovalCard } from '@/features/thread/cards/ApprovalCard'
@@ -192,6 +196,7 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
   /** What you wrote offline, at the end of the chat (`OutboxBubbles`). */
   const outbox = thread.outbox
   const { statusPlace } = useLabs()
+  const liveScreen = useLiveScreen(mediaHub(useApp()), gateway, contact, thread)
   const hasStatusRow = statusPlace === 'row' && (items.length > 0 || running)
   /** What follows the message you're rewriting shows faded: Send replaces it. */
   const editing = composer.editing
@@ -205,6 +210,8 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
         return hasCards ? <div className="contents" data-waiting-cards="">{cards}</div> : cards
       case 'status':
         return <StatusRow gateway={gateway} contact={contact} thread={thread} />
+      case 'screen':
+        return <LiveScreenCard gateway={gateway} contact={contact} thread={thread} machine={row.machine} />
       case 'outbox':
         return <OutboxBubbles thread={thread} messages={outbox} />
       case 'exchange': {
@@ -247,7 +254,7 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
 
   // Older messages coming in at the top are neither new nor sent.
   const recent = thread.state.items
-  const arrival = [recent.length, running ? 1 : 0, waitingKey, outbox.length, thread.lostTurns.length].join('|')
+  const arrival = [recent.length, running ? 1 : 0, waitingKey, outbox.length, thread.lostTurns.length, liveScreen].join('|')
   const sent = useMemo(() => recent.filter((item) => item.content.kind === 'user').length, [recent])
   const received = useMemo(() => receivedCount(recent), [recent])
   const earlier: EarlierMessages | undefined = thread.hasEarlier ? { failed: thread.earlierFailed, load: () => thread.loadEarlier() } : undefined
@@ -273,6 +280,7 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
                     lineLoads={thread.lineLoads}
                     rows={(start, until) => [
                       ...transcriptRows(items, cardsAt, start, exchanges, keptFailures, until),
+                      ...(liveScreen && until === null ? [{ kind: 'screen', id: -5, machine: liveScreen } as const] : []),
                       ...(outbox.length > 0 && until === null ? [{ kind: 'outbox', id: -3 } as const] : []),
                       ...(hasStatusRow && until === null ? [{ kind: 'status', id: -4 } as const] : [])
                     ]}

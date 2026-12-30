@@ -1629,6 +1629,11 @@ same groups. Preferences stay on this device.
   name**, as usual; **Above the message box**, in a capsule with **Stop** or **Show**, which also holds
   a goal while it's going (click or tap its words for the goal's own bar); or **At the end of the
   chat**, where its next message goes. Rooms stay as they are.
+  **Show a Bot’s screen in its chat** puts a picture of the Bot's [computer](#a-bots-computer) or
+  [browser](#a-bots-browser) at the end of its chat while it uses it, new every 2 seconds; click or tap it for
+  the live view. When the Bot needs you at its computer, the same card says **Action needed**, with **I’m
+  Done** and **Open Screen** (**Take Over** on iPhone). It's off unless you turn it on, on each device, and
+  uses more data. A Bot that browses any other way, such as in the cloud, has no picture to show.
 
   On the Mac, **Shade long replies** keeps the lines that matter in a long reply dark, such as what you need
   to answer or do, and fades the rest. Point at a faded paragraph to read it as usual. It needs a key of
