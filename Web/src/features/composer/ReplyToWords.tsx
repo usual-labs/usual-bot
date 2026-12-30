@@ -156,7 +156,7 @@ function ReplyButton({ words, reply }: { words: () => SelectedWords | null; repl
       onMouseDown={(event) => event.preventDefault()}
       onClick={() => reply(place.words)}
       style={{ left: place.left, top: place.top, height: buttonHeight }}
-      className="fixed z-40 flex cursor-pointer items-center gap-1.5 rounded-full border border-ink/12 bg-floating pr-1.5 pl-3 text-[13px] font-medium text-ink shadow-[0_2px_6px_rgb(0_0_0/0.18)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      className="fixed z-40 flex items-center gap-1.5 rounded-full border border-ink/12 bg-floating hover-fill pr-1.5 pl-3 text-[13px] font-medium text-ink shadow-[0_2px_6px_rgb(0_0_0/0.18)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
       Reply
       <kbd className="rounded-[5px] bg-ink/8 px-[5px] py-px font-sans text-secondary-ink">{key}</kbd>

@@ -46,13 +46,14 @@ function InboxRow({ result, contact, open, mark }: { result: InboxResult; contac
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>
-        <div className="group flex items-start gap-1 pr-2">
+        <div className="row-fill group flex items-start gap-1 pr-2">
           <button
             type="button"
+            data-row-button=""
             onClick={open}
             aria-label={`${result.unread ? 'Unread. ' : ''}${result.routineName}, from ${contact?.name ?? result.profile}, ${when}. ${line}`}
             aria-description="Opens the result"
-            className="flex min-w-0 flex-1 cursor-pointer items-start gap-2.5 py-2.5 pl-3 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
+            className="flex min-w-0 flex-1 items-start gap-2.5 py-2.5 pl-3 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
           >
             <span aria-hidden="true" className={cn('mt-[6px] size-2 shrink-0 rounded-full', result.unread ? 'bg-new-line' : 'bg-transparent')} />
             <span className="flex min-w-0 flex-1 flex-col gap-[3px]">

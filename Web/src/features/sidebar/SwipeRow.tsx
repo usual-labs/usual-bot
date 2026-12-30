@@ -222,7 +222,7 @@ function ActionButton({ action, onRun }: { action: SwipeAction; onRun: (action: 
       tabIndex={-1}
       aria-hidden="true"
       onClick={() => onRun(action)}
-      className="flex flex-1 cursor-pointer flex-col items-center justify-center gap-1 text-[12px] font-medium text-on-color"
+      className="flex flex-1 flex-col items-center justify-center gap-1 text-[12px] font-medium text-on-color hover:brightness-110"
     >
       <Icon className="size-5" aria-hidden="true" />
       {action.label}

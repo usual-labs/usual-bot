@@ -84,7 +84,7 @@ export function SendToSheet({
               <button
                 type="button"
                 onClick={() => pick(contact)}
-                className="flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-lg px-2 py-1.5 text-left outline-none hover:bg-selection/60 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                className="flex min-h-12 w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50"
               >
                 <ContactAvatar contact={{ ...contact, activity: 'idle' }} members={contact.memberIds.flatMap((id) => gateway.contact(id) ?? [])} size={32} showsStatus={false} />
                 <span className="flex min-w-0 flex-1 flex-col">

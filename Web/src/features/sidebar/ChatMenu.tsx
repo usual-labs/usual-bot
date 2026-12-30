@@ -34,7 +34,7 @@ export function MoreButton({ label, entries, className }: { label: string; entri
           aria-label={label}
           title={label}
           className={cn(
-            'inline-flex size-6 cursor-pointer items-center justify-center rounded-full text-secondary-ink outline-none hover:bg-selection hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50',
+            'inline-flex size-6 items-center justify-center rounded-full text-secondary-ink outline-none hover-fill hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50',
             open ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-has-focus-visible:opacity-100 focus-visible:opacity-100',
             className
           )}

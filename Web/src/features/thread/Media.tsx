@@ -37,7 +37,7 @@ function ReplyImage({ path }: { path: string }) {
       aria-label={`Image ${name}`}
       title={`Open ${name}`}
       onClick={() => openMedia(source, { name, path })}
-      className="relative block max-w-full cursor-zoom-in overflow-hidden rounded-[14px] border border-border bg-bubble outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      className="relative block max-w-full cursor-zoom-in hover:brightness-90 overflow-hidden rounded-[14px] border border-border bg-bubble outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
       // Its border is around the picture, not over it.
       style={{ width: size.width + 2, aspectRatio: `${size.width + 2} / ${size.height + 2}` }}
     >
@@ -60,7 +60,7 @@ function MediaProblem({ name, message, retry }: { name: string; message: string;
       <div className="flex min-w-0 flex-col gap-1">
         <span className="truncate text-[13px] font-semibold text-ink">{name}</span>
         <span className="text-[12.5px] text-secondary-ink">{message}</span>
-        <button type="button" onClick={retry} className="mt-1 flex w-fit cursor-pointer items-center gap-1 text-[12.5px] font-medium text-ink outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50">
+        <button type="button" onClick={retry} className="mt-1 flex w-fit items-center gap-1 text-[12.5px] font-medium text-ink outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50">
           <RotateCw className="size-3" aria-hidden="true" /> Try Again
         </button>
       </div>
@@ -118,7 +118,7 @@ function AudioMessage({ path, isVoice, transcript }: { path: string; isVoice: bo
   return (
     <div role="group" aria-label={isVoice ? 'Voice memo' : `Audio ${name}`} className="flex w-full max-w-[420px] flex-col gap-1.5 rounded-[14px] bg-selection px-3 py-2.5">
       <div className="flex items-center gap-2.5">
-        <button type="button" aria-label={label} title={phase.kind === 'failed' ? phase.message : label} onClick={toggle} className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-primary text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+        <button type="button" aria-label={label} title={phase.kind === 'failed' ? phase.message : label} onClick={toggle} className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground outline-none hover:bg-primary/90 focus-visible:ring-[3px] focus-visible:ring-ring/50">
           {phase.kind === 'loading' ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : phase.kind === 'failed' ? <RotateCw className="size-4" aria-hidden="true" /> : playing ? <Pause className="size-4" aria-hidden="true" /> : <Play className="size-4 translate-x-px" aria-hidden="true" />}
         </button>
         <input
@@ -133,7 +133,7 @@ function AudioMessage({ path, isVoice, transcript }: { path: string; isVoice: bo
           onChange={(event) => {
             if (audio.current) audio.current.currentTime = Number(event.target.value)
           }}
-          className="h-1 min-w-0 flex-1 cursor-pointer accent-(--ink)"
+          className="h-1 min-w-0 flex-1 accent-(--ink)"
         />
         <span className="shrink-0 text-[12px] text-secondary-ink tabular-nums">{playTime(playing || time > 0 ? time : duration)}</span>
         <button
@@ -145,7 +145,7 @@ function AudioMessage({ path, isVoice, transcript }: { path: string; isVoice: bo
             setSpeed(next)
             if (audio.current) audio.current.playbackRate = next
           }}
-          className="shrink-0 cursor-pointer rounded-md px-1 text-[12px] font-semibold text-secondary-ink outline-none hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className="shrink-0 rounded-md px-1 text-[12px] font-semibold text-secondary-ink outline-none hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
           {speed}×
         </button>
@@ -153,7 +153,7 @@ function AudioMessage({ path, isVoice, transcript }: { path: string; isVoice: bo
       {!isVoice && <span className="truncate text-[12px] text-secondary-ink">{name}</span>}
       {transcript && (
         <div className="flex flex-col gap-1">
-          <button type="button" aria-expanded={showsTranscript} onClick={() => setShowsTranscript(!showsTranscript)} className="w-fit cursor-pointer text-[12.5px] font-medium text-secondary-ink outline-none hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50">
+          <button type="button" aria-expanded={showsTranscript} onClick={() => setShowsTranscript(!showsTranscript)} className="w-fit text-[12.5px] font-medium text-secondary-ink outline-none hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50">
             {showsTranscript ? 'Hide Transcript' : 'Show Transcript'}
           </button>
           {showsTranscript && <p className="text-[13px] text-ink select-text">{transcript}</p>}
@@ -193,7 +193,7 @@ function VideoMessage({ path }: { path: string }) {
       <video src={phase.url} controls autoPlay aria-label={`Video ${name}`} onPlay={(event) => startedPlaying(event.currentTarget)} className="block max-h-[360px] w-full max-w-[420px] rounded-[14px] bg-code-fill" />
     )
   return (
-    <button type="button" aria-label="Play video" aria-description={name} title={`Play ${name}`} onClick={() => setWanted(true)} className="flex h-[200px] w-full max-w-[360px] cursor-pointer flex-col items-center justify-center gap-2 rounded-[14px] bg-code-fill text-secondary-ink outline-none hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50">
+    <button type="button" aria-label="Play video" aria-description={name} title={`Play ${name}`} onClick={() => setWanted(true)} className="flex h-[200px] w-full max-w-[360px] flex-col items-center justify-center gap-2 rounded-[14px] bg-code-fill text-secondary-ink outline-none hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50">
       {phase.kind === 'loading' ? <LoaderCircle className="size-6 animate-spin" aria-hidden="true" /> : <Play className="size-8" aria-hidden="true" />}
       <span className="max-w-[90%] truncate text-[12.5px]">{name}</span>
     </button>
@@ -211,7 +211,7 @@ function MediaFile({ path }: { path: string }) {
       type="button"
       onClick={() => openAsTab(source, { name, path })}
       title={viewable ? `Open ${name}` : `Get ${name} from the gateway`}
-      className={cn('flex w-full max-w-[360px] cursor-pointer items-center gap-2.5 rounded-[12px] border border-border bg-pane px-3 py-2.5 text-left outline-none hover:bg-selection focus-visible:ring-[3px] focus-visible:ring-ring/50')}
+      className={cn('flex w-full max-w-[360px] items-center gap-2.5 rounded-[12px] border border-border bg-pane px-3 py-2.5 text-left outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50')}
     >
       {viewable ? <FileText className="size-5 shrink-0 text-secondary-ink" aria-hidden="true" /> : <Download className="size-5 shrink-0 text-secondary-ink" aria-hidden="true" />}
       <span className="flex min-w-0 flex-col">

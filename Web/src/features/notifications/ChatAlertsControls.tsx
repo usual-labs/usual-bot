@@ -151,7 +151,7 @@ export function ChatAlertsSection({ gateway, contact }: { gateway: GatewayModel;
 function LevelSelect({ labelledBy, level, disabled, onChange }: { labelledBy: string; level: AlertLevel; disabled: boolean; onChange: (level: AlertLevel) => void }) {
   return (
     <Select value={level} onValueChange={(value) => onChange(value as AlertLevel)} disabled={disabled}>
-      <SelectTrigger size="sm" aria-labelledby={labelledBy} className="max-w-[60%] border-none bg-transparent shadow-none hover:bg-selection">
+      <SelectTrigger size="sm" aria-labelledby={labelledBy} className="max-w-[60%] border-none bg-transparent shadow-none">
         <SelectValue />
       </SelectTrigger>
       <SelectContent align="end">

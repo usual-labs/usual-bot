@@ -43,6 +43,9 @@ together is in [docs/agents/mac.md](../docs/agents/mac.md), how a gateway is tal
 
 - Colours only through the tokens in `src/styles.css` (`bg-pane`, `text-secondary-ink`, `bg-user-bubble`…), Lucide
   icons, no glass: what floats is solid `bg-floating` with `shadow-float`.
+- The pointer comes from `src/styles.css`, never a class on a control. Hover is `hover-fill` (`row-fill` for a row whose
+  main button has others beside it). In a row with a switch only the switch and `RowOpener`'s arrow are clickable:
+  the words get no `<label>`, pointer or hover.
 - Text follows [writing.md](../docs/guides/writing.md). People see "Bots", never "agents".
 - Every screen handles light and dark, the keyboard and VoiceOver, offline and reconnecting, a reply running.
 - What only the Mac app can do is behind `desktop` (`src/lib/desktop.ts`) and the bridge in `shared/desktop*.ts`. Without it

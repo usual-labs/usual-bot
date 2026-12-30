@@ -185,7 +185,7 @@ function RoutineGroups({ groups, online, open, create }: { groups: RoutineGroup[
               key={group.contact.id}
               type="button"
               onClick={() => create(group.contact.id)}
-              className="flex w-full cursor-pointer items-center gap-2.5 px-3.5 py-2.5 text-left text-[14px] text-ink outline-none hover:bg-selection/60 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
+              className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-[14px] text-ink outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
             >
               <Plus className="size-4 text-secondary-ink" aria-hidden="true" />
               New Routine for {group.contact.name}

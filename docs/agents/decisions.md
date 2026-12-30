@@ -1495,8 +1495,8 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
   while scrolling past. On iPhone a code block gets only the bar. The match Find shows isn't outlined as
   other jumps' messages are (`ChatFinder.outlines`): the outline ran into the bar and said the same twice.
 - **No outline beside a chat.** The Mac's rail was tried in Labs and removed: in a long chat its marks run
-  together into a dark smudge. The iPhone's Go To sheet went too, as one row too many: Find reaches the same
-  places.
+  together into a dark smudge. The iPhone's Go To sheet and the narrow window's went too, as one row too many:
+  Find reaches the same places.
 - **⌥↑ and ⌥↓ step through your messages from the last place a jump went,** or from the end. With a draft
   in the message box they stay the box's keys.
 - **A quote finds its original by its words:** the newest earlier message whose letters and digits hold the

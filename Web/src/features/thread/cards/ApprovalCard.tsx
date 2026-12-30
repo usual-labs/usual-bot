@@ -94,7 +94,7 @@ export function ApprovalCard({
       {kind === 'command' && (
         <>
           {showsCommand && command}
-          <button type="button" onClick={() => setShowsCommand(!showsCommand)} aria-expanded={showsCommand} className="w-fit cursor-pointer rounded-md text-[12.5px] text-secondary-ink outline-none hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50">
+          <button type="button" onClick={() => setShowsCommand(!showsCommand)} aria-expanded={showsCommand} className="w-fit rounded-md text-[12.5px] text-secondary-ink outline-none hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50">
             {showsCommand ? 'Hide Command' : 'Show Command'}
           </button>
         </>

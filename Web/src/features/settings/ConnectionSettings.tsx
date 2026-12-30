@@ -174,7 +174,7 @@ function NameRow({ app, summary }: { app: AppModel; summary: GatewaySummary }) {
   )
 }
 
-const actionRow = 'flex min-h-11 w-full cursor-pointer items-center px-3.5 py-2 text-left text-[14px] text-ink outline-none hover:bg-selection focus-visible:bg-selection'
+const actionRow = 'flex min-h-11 w-full items-center px-3.5 py-2 text-left text-[14px] text-ink outline-none hover-fill focus-visible:bg-selection'
 
 function AskHermesSection() {
   return (

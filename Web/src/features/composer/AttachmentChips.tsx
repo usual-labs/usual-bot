@@ -251,7 +251,7 @@ export function AttachmentChips({
                     aria-label={`Mark Up ${attachment.name}`}
                     aria-description="Draw on it and add numbered notes"
                     onClick={() => setMarking(attachment)}
-                    className="absolute -right-1 -bottom-1 grid size-[18px] cursor-pointer place-items-center rounded-full bg-primary text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                    className="absolute -right-1 -bottom-1 grid size-[18px] place-items-center rounded-full bg-primary hover:bg-primary/80 text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
                   >
                     <Pencil className="size-2.5" strokeWidth={3} aria-hidden="true" />
                   </button>
@@ -263,7 +263,7 @@ export function AttachmentChips({
               type="button"
               aria-label={`Remove ${isVoiceNote(attachment.name) ? 'voice note' : shownFileName(attachment.name)}`}
               onClick={() => onRemove(attachment)}
-              className="absolute -top-1 -right-1 grid size-[18px] cursor-pointer place-items-center rounded-full bg-primary text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              className="absolute -top-1 -right-1 grid size-[18px] place-items-center rounded-full bg-primary hover:bg-primary/80 text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
             >
               <X className="size-2.5" strokeWidth={3} aria-hidden="true" />
             </button>

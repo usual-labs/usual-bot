@@ -17,7 +17,7 @@ export function StopFailedBar({ thread }: { thread: ChatThread }) {
         onClick={() => thread.stop()}
         aria-label="Retry Stop"
         aria-description="Tries to stop the reply again"
-        className="shrink-0 cursor-pointer rounded-md px-1 text-[12.5px] font-semibold text-ink outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default disabled:opacity-40 disabled:no-underline"
+        className="shrink-0 rounded-md px-1 text-[12.5px] font-semibold text-ink outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-40 disabled:no-underline"
       >
         Retry
       </button>

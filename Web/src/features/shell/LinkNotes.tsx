@@ -28,7 +28,7 @@ export function LinkPill({ note, onClick }: { note: LinkNote; onClick: () => voi
     <button
       type="button"
       onClick={onClick}
-      className="flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-floating px-3.5 text-[13px] text-secondary-ink shadow-float outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      className="flex h-9 items-center gap-1.5 rounded-full bg-floating hover-fill px-3.5 text-[13px] text-secondary-ink shadow-float outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
       {note !== 'noNetwork' && <Loader2 className="size-3 motion-safe:animate-spin" aria-hidden="true" />}
       {linkNoteText[note]}

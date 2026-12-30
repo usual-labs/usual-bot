@@ -22,7 +22,7 @@ export function AttachmentProblemLine({ text, onDismiss }: { text: string; onDis
             type="button"
             aria-label="Dismiss"
             onClick={onDismiss}
-            className="grid size-[18px] shrink-0 cursor-pointer place-items-center rounded-full text-secondary-ink outline-none hover:bg-ink/8 hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className="grid size-[18px] shrink-0 place-items-center rounded-full text-secondary-ink outline-none hover-fill hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
             <X className="size-3" strokeWidth={2.5} aria-hidden="true" />
           </button>
@@ -47,7 +47,7 @@ export function AttachmentTile({ attachment, onOpen }: { attachment: Attachment;
   const tooLarge = tooLargeNote(attachment)
   if (isImage && url && !failed && !tooLarge) {
     return (
-      <button type="button" title={`Open ${attachment.name}`} onClick={onOpen} className="block size-16 cursor-zoom-in overflow-hidden rounded-[12px] bg-ink/8 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+      <button type="button" title={`Open ${attachment.name}`} onClick={onOpen} className="block size-16 cursor-zoom-in hover:brightness-90 overflow-hidden rounded-[12px] bg-ink/8 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
         <img src={url} alt={`Image ${attachment.name}`} className="size-full object-cover" onError={() => setFailed(true)} />
       </button>
     )

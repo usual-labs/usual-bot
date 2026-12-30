@@ -133,7 +133,7 @@ function Choice({ index, choice, picked, multiple = false, onClick }: { index: n
       aria-pressed={multiple ? undefined : picked}
       onClick={onClick}
       className={cn(
-        'message-text flex w-full cursor-pointer items-center gap-2.5 rounded-[12px] border border-border bg-pane px-3 py-2 text-left text-ink outline-none hover:bg-selection focus-visible:ring-[3px] focus-visible:ring-ring/50',
+        'message-text flex w-full items-center gap-2.5 rounded-[12px] border border-border bg-pane px-3 py-2 text-left text-ink outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50',
         picked && 'border-ink'
       )}
     >

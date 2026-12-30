@@ -118,7 +118,7 @@ export function ScreenClips({ screen }: { screen: ScreenGrabs }) {
               aria-label={clipSpoken(clip)}
               aria-expanded={clip.id === shownId}
               onClick={() => setShownId(clip.id === shownId ? null : clip.id)}
-              className={cn('flex h-9 cursor-pointer items-center gap-2 rounded-[10px] border-[1.5px] border-transparent bg-selection pr-2.5 pl-1.5 text-[12.5px] text-ink outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50', clip.id === shownId && 'border-ink')}
+              className={cn('flex h-9 items-center gap-2 rounded-[10px] border-[1.5px] border-transparent bg-selection hover-fill pr-2.5 pl-1.5 text-[12.5px] text-ink outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50', clip.id === shownId && 'border-ink')}
             >
               {clip.kind === 'picture' ? <Picture clip={clip} className="h-7 w-9 rounded-[5px] object-cover" /> : <TextQuote aria-hidden="true" className="size-3.5 shrink-0 text-secondary-ink" />}
               <span className="max-w-[180px] truncate">{clipTitle(clip)}</span>

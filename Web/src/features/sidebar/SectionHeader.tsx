@@ -41,7 +41,7 @@ export function SectionHeader({
       aria-expanded={!isFolded}
       aria-label={`${title}, ${sectionSpeech(block, isFolded)}`}
       className={cn(
-        'group/heading flex min-h-[30px] w-full cursor-pointer items-center gap-2 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+        'group/heading flex min-h-[30px] w-full items-center gap-2 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
         phone ? 'px-4 pt-4 pb-1' : 'rounded-[10px] px-2.5 hover:bg-selection/60'
       )}
     >
@@ -131,7 +131,7 @@ export function SectionNameField({ name, phone, commit, cancel }: { name: string
       />
       {phone && (
         // A phone has no Esc.
-        <button type="button" onPointerDown={(event) => event.preventDefault()} onClick={dismiss} className="cursor-pointer text-[15px] text-secondary-ink">
+        <button type="button" onPointerDown={(event) => event.preventDefault()} onClick={dismiss} className="text-[15px] text-secondary-ink hover:text-ink">
           Cancel
         </button>
       )}

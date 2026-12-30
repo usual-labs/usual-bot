@@ -1217,7 +1217,7 @@ tap the name or flick the chat to the left. On the Mac it starts with buttons fo
 **Find**, and the Bot's **Computer**, **Browser** and, where it has one, **Terminal**; right-click the
 name for the same and more in a menu. On iPhone it has rows for **Computer** and **Browser**, and its **…** menu has **Copy Link** and **Export Chat**. The profile shows this
 chat's settings, a row for each part below showing at a glance how many are on, and **Next Up**,
-the Bot's two soonest routines with their switches. A row opens its page; on the Mac, the back
+the Bot's two soonest routines with their switches. A row opens its page (on the Mac, a routine's arrow does); there, the back
 button (or Esc, or ⌘[) returns to the profile.
 
 - **Routines** are the Bot's scheduled jobs. Each shows when it runs, whether it's on, and why the
@@ -1250,7 +1250,7 @@ button (or Esc, or ⌘[) returns to the profile.
     The messaging apps Hermes has connected, such as Telegram, are listed too, when each has a home
     channel to post in. A routine set up in Hermes to send somewhere else keeps going there unless
     you change it. Rooms aren't offered: Hermes doesn't list them as a place for results.
-  - Open a routine to **Edit** it, **Run Now**, **Delete** it, or read its **Runs**. On the Mac it
+  - Open a routine (on the Mac, with the arrow beside its switch) to **Edit** it, **Run Now**, **Delete** it, or read its **Runs**. On the Mac it
     opens over the window; on iPhone, as its own page. Run Now can take a few minutes; you can close
     it and keep going, and the routine shows when it's done, or that Hermes stopped it before it
     started and why. Running a paused routine turns it back on.
@@ -1327,7 +1327,7 @@ The Apps page lists the Bot's MCP servers with where each runs: a web address or
 gateway's machine. The switch turns one on or off. One marked Plugin comes with a Hermes plugin and
 can't be changed here.
 
-- **See its tools.** Click an app. Usual Bot connects to it from the gateway and lists its tools.
+- **See its tools.** On the Mac, click the arrow beside an app's switch; on iPhone, tap the app. Usual Bot connects to it from the gateway and lists its tools.
   Test Connection does that again. Where the server says so, a tool reads "Reads only" or "Can change
   things".
 - **Switch single tools.** On Hermes 1.0 and later, each tool has its own switch. A tool that's off

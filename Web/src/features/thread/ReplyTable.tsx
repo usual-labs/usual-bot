@@ -49,7 +49,7 @@ function SortedHeader({ cell, name, isTrailing, sort, onSort }: { cell: Element;
   return cloneElement(
     cell,
     { 'aria-sort': sort ? (sort.ascending ? 'ascending' : 'descending') : undefined } as object,
-    <button type="button" aria-label={name} aria-description="Sorts the table by this column" onClick={onSort} className={cn('group/sort inline-flex cursor-pointer items-center gap-1 rounded-sm text-inherit outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50', isTrailing && 'flex-row-reverse')}>
+    <button type="button" aria-label={name} aria-description="Sorts the table by this column" onClick={onSort} className={cn('group/sort inline-flex items-center gap-1 rounded-sm text-inherit outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50', isTrailing && 'flex-row-reverse')}>
       {cell.props.children}
       <Arrow className={cn('size-[0.8em] shrink-0 text-secondary-ink opacity-0 transition-opacity', sort ? 'opacity-100' : 'group-hover/sort:opacity-50')} strokeWidth={2.5} aria-hidden="true" />
     </button>
@@ -143,7 +143,7 @@ function Scrolling({ inset = false, children }: { inset?: boolean; children: Rea
 
 function CardButton({ label, icon: Icon, onClick }: { label: string; icon: typeof Copy; onClick: () => void }) {
   return (
-    <button type="button" aria-label={label} title={label} onClick={onClick} className="flex size-7 cursor-pointer items-center justify-center rounded-md outline-none hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50">
+    <button type="button" aria-label={label} title={label} onClick={onClick} className="flex size-7 items-center justify-center rounded-md outline-none hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50">
       <Icon className="size-3.5 phone:size-4" aria-hidden="true" />
     </button>
   )

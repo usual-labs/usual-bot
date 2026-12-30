@@ -23,7 +23,7 @@ function ChipButton({ label, tip, onClick }: { label: string; tip: string; onCli
           type="button"
           aria-label={label}
           onClick={onClick}
-          className="grid size-6 shrink-0 cursor-pointer place-items-center rounded-full text-secondary-ink outline-none hover:bg-ink/8 hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className="grid size-6 shrink-0 place-items-center rounded-full text-secondary-ink outline-none hover-fill hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
           <X className="size-3" strokeWidth={2.5} aria-hidden="true" />
         </button>
@@ -42,15 +42,16 @@ export function ReplyChip({ text, note = '', cancelLabel, escapes = true, edit, 
     </span>
   )
   return (
-    <div className={`flex min-h-[34px] items-center gap-2 rounded-[12px] border border-border bg-surface pr-1 pl-3 phone:border-ink/12 phone:bg-ink/8 ${note === '' ? '' : 'py-1.5'}`}>
+    <div className={`flex min-h-[34px] items-center gap-2 rounded-[12px] border border-border bg-surface pr-1 pl-3 row-fill phone:border-ink/12 phone:bg-ink/8 ${note === '' ? '' : 'py-1.5'}`}>
       {edit ? (
         <Tooltip>
           <TooltipTrigger asChild>
             <button
               type="button"
+              data-row-button=""
               onClick={edit}
               aria-label={note === '' ? text : `${text}. Your reply: ${note}`}
-              className="flex min-w-0 flex-1 cursor-pointer rounded-[8px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              className="flex min-w-0 flex-1 rounded-[8px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
             >
               {words}
             </button>
@@ -171,7 +172,7 @@ export function ReplyField({ excerpt, note, onNote, onSubmit }: { excerpt: strin
               type="button"
               aria-label="Add Reply"
               onClick={onSubmit}
-              className="grid size-6 shrink-0 cursor-pointer place-items-center rounded-full text-secondary-ink outline-none hover:bg-ink/8 hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              className="grid size-6 shrink-0 place-items-center rounded-full text-secondary-ink outline-none hover-fill hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50"
             >
               <CornerDownLeft className="size-3.5" aria-hidden="true" />
             </button>

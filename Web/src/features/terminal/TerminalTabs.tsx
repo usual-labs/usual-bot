@@ -190,7 +190,7 @@ function ShellScreen({ terminal, takesKeys }: { terminal: ShellModel; takesKeys:
 
 function RestartButton({ onClick, title }: { onClick: () => void; title: string }) {
   return (
-    <button type="button" onClick={onClick} className="cursor-pointer rounded-md border border-terminal-divider px-2.5 py-1 text-[12px] text-terminal-ink outline-none hover:bg-terminal-selected-tab focus-visible:ring-[3px] focus-visible:ring-ring/50">
+    <button type="button" onClick={onClick} className="rounded-md border border-terminal-divider px-2.5 py-1 text-[12px] text-terminal-ink outline-none hover:bg-terminal-selected-tab focus-visible:ring-[3px] focus-visible:ring-ring/50">
       {title}
     </button>
   )
@@ -220,7 +220,7 @@ function BarButton({ label, onClick, children }: { label: string; onClick: () =>
       aria-label={label}
       title={label}
       onClick={onClick}
-      className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-terminal-secondary-ink outline-none hover:text-terminal-ink focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-terminal-secondary-ink outline-none hover:text-terminal-ink focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
       {children}
     </button>

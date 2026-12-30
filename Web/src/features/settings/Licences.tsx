@@ -54,7 +54,7 @@ function Parts() {
       <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
         {list.parts.map(({ name, licence, texts }) => (
           <li key={name}>
-            <button type="button" aria-expanded={opened === name} onClick={() => setOpened(opened === name ? null : name)} className="flex w-full cursor-pointer items-center justify-between gap-3 px-3 py-1.5 text-left outline-none hover:bg-selection focus-visible:bg-selection">
+            <button type="button" aria-expanded={opened === name} onClick={() => setOpened(opened === name ? null : name)} className="flex w-full items-center justify-between gap-3 px-3 py-1.5 text-left outline-none hover-fill focus-visible:bg-selection">
               <span className="min-w-0 break-words text-ink">{name}</span>
               <span className="shrink-0 text-secondary-ink">{licence}</span>
             </button>
@@ -63,7 +63,7 @@ function Parts() {
         ))}
         {desktopMac?.showChromiumLicences && (
           <li>
-            <button type="button" onClick={() => desktopMac?.showChromiumLicences?.()} className="flex w-full cursor-pointer items-center justify-between gap-3 px-3 py-1.5 text-left outline-none hover:bg-selection focus-visible:bg-selection">
+            <button type="button" onClick={() => desktopMac?.showChromiumLicences?.()} className="flex w-full items-center justify-between gap-3 px-3 py-1.5 text-left outline-none hover-fill focus-visible:bg-selection">
               <span className="text-ink">Chromium and what it’s made of</span>
               <span className="shrink-0 text-secondary-ink">Opens in your browser</span>
             </button>

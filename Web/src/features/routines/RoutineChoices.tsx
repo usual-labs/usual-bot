@@ -174,11 +174,11 @@ export function RoutineOptions({
       <div className="flex flex-col gap-3">
         {features.stopAfter && !isOneOff && (
           <div className="flex flex-col gap-2">
-            <label htmlFor={ids.stops} className="flex items-center justify-between gap-3 text-[14px] text-ink">
-              Stop after a number of runs
+            <div className="flex items-center justify-between gap-3 text-[14px] text-ink">
+              <span id={ids.stops}>Stop after a number of runs</span>
               {/* On, it starts at the count it had, or 5. */}
-              <Switch id={ids.stops} checked={times !== null} onCheckedChange={(on) => onChange({ ...draft, repeatTimes: on ? (routine?.repeatTimes ?? 5) : null })} />
-            </label>
+              <Switch aria-labelledby={ids.stops} checked={times !== null} onCheckedChange={(on) => onChange({ ...draft, repeatTimes: on ? (routine?.repeatTimes ?? 5) : null })} />
+            </div>
             {times !== null && (
               <div className="flex items-center gap-2 text-[14px]">
                 <Label htmlFor={ids.times} className="font-normal">
@@ -193,10 +193,10 @@ export function RoutineOptions({
         )}
         {features.continuity && (
           <div className="flex flex-col gap-1">
-            <label htmlFor={ids.continuity} className="flex items-center justify-between gap-3 text-[14px] text-ink">
-              Each run sees the last one’s output
-              <Switch id={ids.continuity} checked={draft.continuity} onCheckedChange={(on) => onChange({ ...draft, continuity: on })} />
-            </label>
+            <div className="flex items-center justify-between gap-3 text-[14px] text-ink">
+              <span id={ids.continuity}>Each run sees the last one’s output</span>
+              <Switch aria-labelledby={ids.continuity} checked={draft.continuity} onCheckedChange={(on) => onChange({ ...draft, continuity: on })} />
+            </div>
             <p className="text-[12px] text-secondary-ink">So {agentName} can skip what it already told you.</p>
           </div>
         )}

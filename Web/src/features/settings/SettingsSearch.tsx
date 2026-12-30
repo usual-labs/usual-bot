@@ -27,7 +27,7 @@ export function SettingsSearchField({ value, onChange }: { value: string; onChan
         className="min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-secondary-ink [&::-webkit-search-cancel-button]:hidden"
       />
       {value && (
-        <button type="button" onClick={() => onChange('')} aria-label="Clear search" className="grid size-5 cursor-pointer place-items-center rounded-full text-secondary-ink hover:text-ink">
+        <button type="button" onClick={() => onChange('')} aria-label="Clear search" className="grid size-5 place-items-center rounded-full text-secondary-ink hover:text-ink">
           <X aria-hidden="true" className="size-3" />
         </button>
       )}
@@ -49,7 +49,7 @@ export function SettingsSearchResults({ query, onOpen }: { query: string; onOpen
               key={`${result.page} ${result.section} ${result.label}`}
               type="button"
               onClick={() => onOpen(result)}
-              className="flex min-h-11 cursor-pointer flex-col justify-center gap-0.5 px-3.5 py-2 text-left outline-none first:rounded-t-xl last:rounded-b-xl hover:bg-selection focus-visible:bg-selection"
+              className="flex min-h-11 flex-col justify-center gap-0.5 px-3.5 py-2 text-left outline-none first:rounded-t-xl last:rounded-b-xl hover-fill focus-visible:bg-selection"
             >
               <span className="text-[14px] text-ink">{result.label}</span>
               <span className="text-[12px] text-secondary-ink">

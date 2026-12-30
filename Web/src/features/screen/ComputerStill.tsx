@@ -56,7 +56,7 @@ export function ComputerSection({ gateway, contact }: { gateway: GatewayModel; c
         onClick={() => navigation.openScreen('computer')}
         aria-label={`${contact.name}’s Computer`}
         aria-description={`${still.note ?? 'Picture of the screen'}. Opens the live screen.`}
-        className="block w-full cursor-pointer rounded-xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        className="block w-full hover:brightness-90 rounded-xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
       >
         <ScreenStillPicture still={still} />
       </button>

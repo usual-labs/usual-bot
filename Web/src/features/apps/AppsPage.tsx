@@ -10,7 +10,7 @@ import { useModel } from '@/model/observable'
 import type { ConnectorList } from '@/model/apps/ConnectorList'
 import { isFromPlugin, type MCPServer, serverLocation } from '@/model/apps/mcpServer'
 import { type MCPServerList, serverStatus } from '@/model/apps/MCPServerList'
-import { ProfileFailure, ProfileForm, ProfileLoading, ProfileNote, ProfileSection, RowSwitch, SectionAction } from '@/features/profile/ProfileParts'
+import { ProfileFailure, ProfileForm, ProfileLoading, ProfileNote, ProfileSection, RowOpener, RowSwitch, SectionAction } from '@/features/profile/ProfileParts'
 import { AppAdd } from '@/features/apps/AppAdd'
 import { AppDetail } from '@/features/apps/AppDetail'
 import { ConnectorsSection } from '@/features/apps/ConnectorsSection'
@@ -106,13 +106,7 @@ function AppRow({ server, list, open }: { server: MCPServer; list: MCPServerList
   const location = serverLocation(server)
   return (
     <div className="flex items-center gap-3 px-3.5 py-2.5">
-      {/* Its own button, so a click on the switch doesn't open the app too. */}
-      <button
-        type="button"
-        onClick={open}
-        aria-description="Shows its tools and settings"
-        className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-md text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-      >
+      <div className="flex min-w-0 flex-1 items-center gap-3">
         <Icon className="size-[17px] shrink-0 text-secondary-ink" strokeWidth={1.75} aria-hidden="true" />
         <span className="flex min-w-0 flex-col gap-0.5">
           <span className={`truncate text-[14px] ${server.enabled ? 'text-ink' : 'text-secondary-ink'}`}>{server.name}</span>
@@ -123,7 +117,8 @@ function AppRow({ server, list, open }: { server: MCPServer; list: MCPServerList
             {status.words && <span className={status.isProblem ? 'text-danger' : 'text-secondary-ink'}>{status.words}</span>}
           </span>
         </span>
-      </button>
+      </div>
+      <RowOpener label={server.name} hint="Shows its tools and settings" onOpen={open} />
       {isFromPlugin(server) ? (
         <span className="text-[12.5px] text-secondary-ink" title={`From the ${server.plugin} plugin, so it can’t be changed here`}>
           Plugin

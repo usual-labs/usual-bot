@@ -2,14 +2,13 @@
  * What a chat's menus hold about the chat itself. `useChatMoreEntries` is the phone's ⋯ after View Profile
  * and Voice Call; a wide page's menu on the name is ChatHeader.tsx's.
  */
-import { AppWindow, Link, ListTree, type LucideIcon, Search, Share, ShieldCheck } from 'lucide-react'
+import { AppWindow, Link, type LucideIcon, Search, Share, ShieldCheck } from 'lucide-react'
 import { type MenuEntry, separator } from '@/components/menu'
 import { alertMenuEntries } from '@/features/notifications/ChatAlertsControls'
 import { chatLinkEntries, copyChatLink, openChatWindow } from '@/features/shell/chatLinks'
 import type { ShellUI } from '@/features/shell/ShellContext'
 import { type ChatFinder, useLoadedFinder } from '@/features/thread/chatFinder'
 import { askExportChat } from '@/features/thread/ExportChatSheet'
-import { askGoTo } from '@/features/thread/GoToSheet'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import { offersExport } from '@/model/chat/chatExport'
 import type { Contact } from '@/model/contact'
@@ -32,8 +31,7 @@ export function useChatMoreEntries(shell: ShellUI, gateway: GatewayModel, contac
     if (finder) {
       entries.push(
         separator,
-        { kind: 'item', label: findTitle(contact), icon: Search, onSelect: () => openAfterMenu(finder) },
-        { kind: 'item', label: 'Go To', icon: ListTree, onSelect: () => askGoTo(shell, finder) }
+        { kind: 'item', label: findTitle(contact), icon: Search, onSelect: () => openAfterMenu(finder) }
       )
     }
     return entries

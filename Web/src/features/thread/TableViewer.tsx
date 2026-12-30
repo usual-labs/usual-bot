@@ -62,7 +62,7 @@ export function TableViewer({ table, close }: { table: ShownTable; close: () => 
         {/* A near miss on Close isn't the scrim. */}
         <div className="pointer-events-none flex h-14 shrink-0 items-center justify-end phone:px-4">
           <span className="pointer-events-auto p-2">
-            <DialogClose aria-label="Close" title="Close" className="flex size-[38px] cursor-pointer items-center justify-center rounded-full bg-black/45 text-white ring-1 ring-white/20 backdrop-blur-md outline-none hover:bg-black/60 focus-visible:ring-[3px] focus-visible:ring-white/70">
+            <DialogClose aria-label="Close" title="Close" className="flex size-[38px] items-center justify-center rounded-full bg-black/45 text-white ring-1 ring-white/20 backdrop-blur-md outline-none hover:bg-black/60 focus-visible:ring-[3px] focus-visible:ring-white/70">
               <X className="size-4" aria-hidden="true" />
             </DialogClose>
           </span>
@@ -108,7 +108,7 @@ export function TableViewer({ table, close }: { table: ShownTable; close: () => 
 
 function PillButton({ label, icon: Icon, onClick, disabled }: { label: string; icon: typeof Copy; onClick: () => void; disabled?: boolean }) {
   return (
-    <button type="button" aria-label={label} title={label} onClick={onClick} disabled={disabled} className="flex size-9 cursor-pointer items-center justify-center rounded-full outline-none hover:bg-selection focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default disabled:opacity-40 phone:size-11">
+    <button type="button" aria-label={label} title={label} onClick={onClick} disabled={disabled} className="flex size-9 items-center justify-center rounded-full outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-40 phone:size-11">
       <Icon className="size-4" aria-hidden="true" />
     </button>
   )
