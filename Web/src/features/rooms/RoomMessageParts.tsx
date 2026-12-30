@@ -31,7 +31,7 @@ export function RoomReplyQuote({ author, text, color, onShow }: { author: string
       aria-label={`Answering ${author}: ${text}`}
       aria-description="Shows that message"
       style={{ ...style, marginLeft: memberInset, maxWidth: `min(calc(100% - ${memberInset}px), 560px)` }}
-      className="mb-1 flex cursor-pointer items-center gap-1.5 rounded-[6px] text-left text-[12.5px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      className="mb-1 flex items-center gap-1.5 rounded-[6px] text-left text-[12.5px] outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
       <span aria-hidden="true" className={cn('h-4 w-0.5 shrink-0 rounded-full opacity-70', color ? 'bg-[var(--member-light)] dark:bg-[var(--member-dark)]' : 'bg-ink')} />
       <Reply aria-hidden="true" className="size-3 shrink-0 text-secondary-ink" />
@@ -76,7 +76,7 @@ function RoomFileTile({ file, room, openFile }: { file: RoomFile; room: RoomThre
       disabled={!opens}
       title={opens ? undefined : 'This gateway can’t send files back'}
       aria-label={`${file.kind === 'image' ? 'Image' : 'File'} ${file.name}`}
-      className="cursor-pointer rounded-[12px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default"
+      className="rounded-[12px] outline-none enabled:hover:brightness-90 focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
       {file.kind === 'image' && thumbnail ? (
         <img src={thumbnail} alt="" className="block size-16 rounded-[12px] object-cover" />

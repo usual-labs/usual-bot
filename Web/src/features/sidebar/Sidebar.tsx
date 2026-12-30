@@ -116,8 +116,8 @@ export function NewButton({ gateway, look = 'plain', size = 32 }: { gateway: Gat
               type="button"
               aria-label="New Bot or Room"
               className={cn(
-                'inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full text-ink outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
-                look === 'round' ? 'bg-floating shadow-float hover:bg-selection' : 'text-secondary-ink hover:bg-selection hover:text-ink'
+                'inline-flex shrink-0 items-center justify-center rounded-full text-ink outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                look === 'round' ? 'bg-floating shadow-float hover-fill' : 'text-secondary-ink hover-fill hover:text-ink'
               )}
               style={{ width: size, height: size }}
             >

@@ -47,7 +47,7 @@ export function ConnectionNotice({ state, subject, asOf, onRetry }: { state: Lin
           type="button"
           onClick={onRetry}
           aria-description="Tries your gateway again now"
-          className="cursor-pointer rounded-md px-1 text-[12.5px] font-semibold text-ink outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className="rounded-md px-1 text-[12.5px] font-semibold text-ink outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
           Retry
         </button>

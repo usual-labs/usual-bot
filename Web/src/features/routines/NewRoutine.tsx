@@ -115,7 +115,7 @@ function ChoiceRow({ icon: Icon, title, summary, open }: { icon: LucideIcon; tit
       onClick={open}
       aria-label={title}
       aria-description={summary}
-      className="flex w-full cursor-pointer items-center gap-3 rounded-lg px-1 py-1.5 text-left outline-none hover:bg-selection focus-visible:bg-selection"
+      className="flex w-full items-center gap-3 rounded-lg px-1 py-1.5 text-left outline-none hover-fill focus-visible:bg-selection"
     >
       <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-selection text-ink" aria-hidden="true">
         <Icon className="size-4" />

@@ -89,7 +89,7 @@ export function OverlayButton({ onClick, disabled, children }: { onClick: () => 
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="cursor-pointer rounded-full bg-terminal-ink px-4 py-1.5 text-[13px] font-medium text-terminal-background outline-none hover:opacity-90 focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default disabled:opacity-50"
+      className="rounded-full bg-terminal-ink px-4 py-1.5 text-[13px] font-medium text-terminal-background outline-none hover:opacity-90 focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50"
     >
       {children}
     </button>

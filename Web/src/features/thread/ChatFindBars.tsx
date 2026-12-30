@@ -121,7 +121,7 @@ function FindBar({ finder, isRoom, partial }: { finder: ChatFinder; isRoom: bool
         </span>
         <IconButton label="Earlier Match" icon={ChevronUp} size={26} look="plain" disabled={none} onClick={() => finder.step(1)} />
         <IconButton label="Later Match" icon={ChevronDown} size={26} look="plain" disabled={none} onClick={() => finder.step(-1)} />
-        <button type="button" onClick={() => finder.close()} className="ml-1 cursor-pointer rounded-full px-1.5 text-[13px] font-medium text-ink outline-none hover:text-secondary-ink focus-visible:ring-[3px] focus-visible:ring-ring/50">
+        <button type="button" onClick={() => finder.close()} className="ml-1 rounded-full px-1.5 text-[13px] font-medium text-ink outline-none hover:text-secondary-ink focus-visible:ring-[3px] focus-visible:ring-ring/50">
           Done
         </button>
       </div>
@@ -134,11 +134,11 @@ function FindBar({ finder, isRoom, partial }: { finder: ChatFinder; isRoom: bool
 function BackFromQuote({ finder }: { finder: ChatFinder }) {
   return (
     <div role="group" aria-label={finder.backLabel} className="overlay-in pointer-events-auto flex h-[30px] items-center rounded-full bg-floating text-ink shadow-float">
-      <button type="button" onClick={() => finder.goBack()} className="flex h-full cursor-pointer items-center gap-1.5 rounded-l-full pr-1 pl-3 text-[12.5px] font-medium outline-none hover:bg-selection focus-visible:ring-[3px] focus-visible:ring-ring/50">
+      <button type="button" onClick={() => finder.goBack()} className="flex h-full items-center gap-1.5 rounded-l-full pr-1 pl-3 text-[12.5px] font-medium outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50">
         <CornerLeftDown className="size-3.5" aria-hidden="true" />
         {finder.backLabel}
       </button>
-      <button type="button" aria-label="Stay here" title="Stay here" onClick={() => finder.dropBack()} className="flex h-full cursor-pointer items-center rounded-r-full pr-2.5 pl-1.5 outline-none hover:bg-selection focus-visible:ring-[3px] focus-visible:ring-ring/50">
+      <button type="button" aria-label="Stay here" title="Stay here" onClick={() => finder.dropBack()} className="flex h-full items-center rounded-r-full pr-2.5 pl-1.5 outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50">
         <X className="size-3 stroke-[3]" aria-hidden="true" />
       </button>
     </div>
@@ -152,15 +152,16 @@ function PinnedBar({ finder, pins, unpin }: { finder: ChatFinder; pins: PinnedMe
   const pin = order[index]
   const heading = order.length > 1 ? `Pinned ${index + 1} of ${order.length}` : 'Pinned'
   return (
-    <div role="group" aria-label={heading} className="overlay-in pointer-events-auto flex w-full items-center gap-1.5 rounded-[14px] bg-floating py-[5px] pr-1.5 pl-3 shadow-float">
+    <div role="group" aria-label={heading} className="row-fill overlay-in pointer-events-auto flex w-full items-center gap-1.5 rounded-[14px] bg-floating py-[5px] pr-1.5 pl-3 shadow-float">
       <button
         type="button"
+        data-row-button=""
         aria-description={order.length > 1 ? 'Shows it, then the next pin' : 'Shows it in the chat'}
         onClick={() => {
           finder.goToPin(pin)
           finder.showNextPin(order.length)
         }}
-        className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-[10px] text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        className="flex min-w-0 flex-1 items-center gap-2.5 rounded-[10px] text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
       >
         <Pin className="size-3 shrink-0 fill-found-border text-found-border" aria-hidden="true" />
         <span className="flex min-w-0 flex-col">

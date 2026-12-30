@@ -116,7 +116,7 @@ function Results({ gateway, query, variant, onOpen, nothingElse }: { gateway: Ga
               type="button"
               onClick={() => open(hit)}
               aria-label={spokenLabel(hit, contact.name)}
-              className="flex min-h-[60px] w-full cursor-pointer items-center rounded-[12px] px-1 py-1 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 active:bg-selection"
+              className="flex min-h-[60px] w-full items-center rounded-[12px] px-1 py-1 text-left outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50 active:bg-selection"
             >
               <HitRow hit={hit} contact={contact} members={membersOf(contact)} avatarSize={44} large />
             </button>

@@ -36,8 +36,8 @@ export function StarterChips({ selected, pick, centered = false, disabled = fals
             disabled={disabled}
             onClick={() => pick(starter)}
             className={cn(
-              'cursor-pointer rounded-full border px-3.5 py-2 text-[15px] whitespace-nowrap outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 active:opacity-70 disabled:cursor-default',
-              isOn ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-pane text-ink hover:bg-selection'
+              'rounded-full border px-3.5 py-2 text-[15px] whitespace-nowrap outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 active:opacity-70',
+              isOn ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-pane text-ink hover-fill'
             )}
           >
             {starter.title}

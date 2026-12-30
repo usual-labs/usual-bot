@@ -23,7 +23,7 @@ export function ExpandDraftButton({ phone, onClick }: { phone: boolean; onClick:
           aria-label="Expand Draft"
           aria-description="Opens the draft in a larger editor."
           onClick={onClick}
-          className={cn('absolute grid cursor-pointer place-items-center rounded-md text-secondary-ink outline-none hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50', phone ? 'top-px right-px size-11' : 'top-2 right-8 size-7')}
+          className={cn('absolute grid place-items-center rounded-md text-secondary-ink outline-none hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50', phone ? 'top-px right-px size-11' : 'top-2 right-8 size-7')}
         >
           <Maximize2 className={phone ? 'size-[15px]' : 'size-[13px]'} strokeWidth={2.25} aria-hidden="true" />
         </button>
@@ -112,7 +112,7 @@ export function DraftEditor({
           <div className={cn('flex items-center justify-between', phone ? 'px-3 pt-2' : 'px-3 pt-2.5')}>
             <Tooltip>
               <TooltipTrigger asChild>
-                <button type="button" aria-label="Close" onClick={close} className="grid cursor-pointer place-items-center rounded-full text-secondary-ink outline-none hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50" style={{ width: size, height: size }}>
+                <button type="button" aria-label="Close" onClick={close} className="grid place-items-center rounded-full text-secondary-ink outline-none hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50" style={{ width: size, height: size }}>
                   {phone ? <ChevronDown className="size-6" aria-hidden="true" /> : <X className="size-4" strokeWidth={2.5} aria-hidden="true" />}
                 </button>
               </TooltipTrigger>

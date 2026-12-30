@@ -79,7 +79,7 @@ function ComputerAskCard({ gateway, contact, thread }: ComposerAccessoryProps) {
             tabIndex={-1}
             aria-hidden="true"
             onClick={() => navigation.openScreen('computer')}
-            className="w-[116px] shrink-0 cursor-pointer rounded-xl"
+            className="w-[116px] shrink-0 hover:brightness-90 rounded-xl"
           >
             <ScreenStillPicture still={still} height={72} />
           </button>

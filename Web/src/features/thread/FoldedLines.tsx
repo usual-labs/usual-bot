@@ -47,7 +47,7 @@ export function FoldedRow({
   return (
     <div className="flex w-full min-w-0 flex-col gap-1">
       {opens ? (
-        <button type="button" aria-expanded={expanded} aria-label={spoken} onClick={() => setChosen(!expanded)} className="flex max-w-full cursor-pointer rounded-md py-0.5 text-left outline-none hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50">
+        <button type="button" aria-expanded={expanded} aria-label={spoken} onClick={() => setChosen(!expanded)} className="flex max-w-full rounded-md py-0.5 text-left outline-none hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50">
           {line}
         </button>
       ) : (
@@ -90,7 +90,7 @@ export function ReportPeek({ text, style }: { text: string; style: 'code' | 'mar
         {style === 'code' ? <pre className="thin-scroll overflow-x-auto rounded-[12px] bg-code-fill p-3 font-mono text-[12.5px] text-ink select-text">{shown}</pre> : <MessageMarkdown text={shown} />}
       </div>
       {folds && (
-        <button type="button" onClick={() => setAll(!all)} className="w-fit cursor-pointer text-[12.5px] font-medium text-secondary-ink outline-none hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50">
+        <button type="button" onClick={() => setAll(!all)} className="w-fit text-[12.5px] font-medium text-secondary-ink outline-none hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50">
           {all ? 'Show Less' : `Show All ${lines} Lines`}
         </button>
       )}

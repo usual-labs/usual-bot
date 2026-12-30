@@ -287,7 +287,7 @@ function About({ text, limit, ink = false }: { text: string; limit: number; ink?
     <div className="flex flex-col items-start gap-0.5">
       <p className={cn('text-[13.5px] whitespace-pre-wrap select-text', ink ? 'text-ink' : 'text-secondary-ink', !whole && 'line-clamp-3')}>{text}</p>
       {text.length > limit && (
-        <button type="button" className="cursor-pointer text-[13px] text-new-line hover:underline" aria-expanded={whole} onClick={() => setWhole(!whole)}>
+        <button type="button" className="text-[13px] text-new-line hover:underline" aria-expanded={whole} onClick={() => setWhole(!whole)}>
           {whole ? 'Less' : 'More'}
         </button>
       )}

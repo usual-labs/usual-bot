@@ -93,7 +93,7 @@ function InlineCode({ children }: { children?: ReactNode }) {
         event.preventDefault()
         open()
       }}
-      className="cursor-pointer underline decoration-[color-mix(in_srgb,currentColor_45%,transparent)] underline-offset-[3px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      className="underline decoration-[color-mix(in_srgb,currentColor_45%,transparent)] underline-offset-[3px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
       {children}
     </code>

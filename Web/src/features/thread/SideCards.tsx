@@ -71,14 +71,15 @@ export function GoalBar({ thread, goal, phase, agentName, opened = false }: { th
   const note = goalSideNote(goal, phase, offline)
   return (
     <section aria-label="Goal" className={cn('flex flex-col rounded-[17px] pr-2 pl-3.5', open && 'pb-2.5', glass)}>
-      <div className="flex min-h-[34px] items-center gap-1.5">
+      <div className="row-fill -mr-2 -ml-3.5 flex min-h-[34px] items-center gap-1.5 rounded-[17px] pr-2 pl-3.5">
         <button
           type="button"
+          data-row-button=""
           aria-expanded={open}
           aria-label={goalSpoken(goal, phase, offline)}
           aria-description="Shows or hides the details"
           onClick={() => setOpen(!open)}
-          className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className="flex min-w-0 flex-1 items-center gap-2 rounded-md text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
           <span aria-hidden="true" className="flex w-4 shrink-0 justify-center">
             <GoalMark phase={phase} />
@@ -142,7 +143,7 @@ function GoalButton({ thread, action }: { thread: ChatThread; action: GoalAction
           aria-label={goalActionSpoken[action]}
           disabled={!ready}
           onClick={run}
-          className="shrink-0 cursor-pointer rounded-md px-1.5 py-1 text-[13px] font-medium text-ink outline-none hover:bg-selection focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default disabled:opacity-50"
+          className="shrink-0 rounded-md px-1.5 py-1 text-[13px] font-medium text-ink outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50"
         >
           {goalActionLabel[action]}
         </button>

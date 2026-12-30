@@ -321,7 +321,7 @@ export function PictureStage({
           <button
             type="button"
             onClick={retry}
-            className="cursor-pointer rounded-full border border-white/30 px-3 py-1 text-[13px] text-white outline-none hover:bg-white/10 focus-visible:ring-[3px] focus-visible:ring-white/60"
+            className="rounded-full border border-white/30 px-3 py-1 text-[13px] text-white outline-none hover:bg-white/10 focus-visible:ring-[3px] focus-visible:ring-white/60"
           >
             Try Again
           </button>

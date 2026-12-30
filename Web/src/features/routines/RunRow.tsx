@@ -25,7 +25,7 @@ export function RunRow({ run, open }: { run: RoutineRun; open: () => void }) {
       type="button"
       onClick={open}
       aria-description={run.isScriptOnly ? 'Shows what it printed' : 'Opens what was said in this run'}
-      className="flex w-full cursor-pointer items-start gap-2.5 px-3 py-2 text-left outline-none hover:bg-selection focus-visible:bg-selection"
+      className="flex w-full items-start gap-2.5 px-3 py-2 text-left outline-none hover-fill focus-visible:bg-selection"
     >
       <Icon className={cn('mt-0.5 size-3.5 shrink-0', wrong ? 'text-danger' : 'text-secondary-ink')} aria-hidden="true" />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">

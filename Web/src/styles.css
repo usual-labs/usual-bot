@@ -21,6 +21,27 @@
 }
 
 /*
+ * Under the pointer: one grey laid over whatever the control's own fill is, so it shows on every surface in
+ * light and dark. `row-fill` is for a row whose main button (`data-row-button`) has others beside it.
+ * Buttons filled with ink darken their own colour instead, pictures dim, and the chat list keeps a
+ * lighter grey than the chat that's open.
+ */
+@utility hover-fill {
+  @media (hover: hover) {
+    &:hover:not(:disabled, [aria-disabled='true']) {
+      background-image: linear-gradient(var(--hover), var(--hover));
+    }
+  }
+}
+@utility row-fill {
+  @media (hover: hover) {
+    &:has(> [data-row-button]:hover:not(:disabled)) {
+      background-image: linear-gradient(var(--hover), var(--hover));
+    }
+  }
+}
+
+/*
  * Usual Bot's colours in light and dark pairs, under shadcn's names so its components pick them up.
  * Mobile/src/theme.ts has the same ones: a colour changed here changes there too.
  * Near-black and off-white on purpose, never pure black or white text in dark mode.
@@ -71,6 +92,8 @@
   --scrim: rgb(0 0 0 / 0.5);
   --on-color: #ffffff;
   --artwork-fill: #ffffff;
+
+  --hover: color-mix(in srgb, var(--ink) 8%, transparent);
 
   --background: var(--pane);
   --foreground: var(--ink);
@@ -229,6 +252,21 @@
   textarea,
   [contenteditable='true'] {
     user-select: text;
+  }
+  /*
+   * What a click acts on has the pointer, and nothing else does: it's set here, never on a control. The words
+   * beside a switch do nothing, so they keep the arrow; those beside a radio button choose it.
+   */
+  :is(button, a[href], select, summary, [data-clickable], [data-slot='slider']),
+  :is([role='button'], [role='tab'], [role='option'], [role='switch'], [role='checkbox'], [role='radio'], [role^='menuitem']),
+  :is([role='radio'] + label, label:has([type='radio']), [type='range'], [type='checkbox']) {
+    cursor: pointer;
+  }
+  :is(button, input, textarea, select):disabled,
+  [aria-disabled='true'],
+  [data-disabled]:not([data-disabled='false']),
+  :disabled + label {
+    cursor: default;
   }
   /* Messages: 15 px, line height 1.5, letter-spacing 0.2; 18 on phones. */
   .message-text {

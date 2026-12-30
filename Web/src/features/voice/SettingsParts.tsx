@@ -72,7 +72,7 @@ export function SettingsPicker({
       }
     >
       <Select value={shown || none} onValueChange={(next) => onChange(next === none ? '' : next)} disabled={disabled}>
-        <SelectTrigger size="sm" aria-labelledby={id} aria-describedby={note ? `${id}-note` : undefined} className="max-w-[60%] border-none bg-transparent shadow-none hover:bg-selection">
+        <SelectTrigger size="sm" aria-labelledby={id} aria-describedby={note ? `${id}-note` : undefined} className="max-w-[60%] border-none bg-transparent shadow-none">
           <SelectValue />
         </SelectTrigger>
         <SelectContent align="end">

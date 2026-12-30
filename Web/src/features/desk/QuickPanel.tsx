@@ -307,7 +307,7 @@ function Recipients({ bots, chosen, choose, picked }: { bots: PanelBot[]; chosen
           key={bot.id}
           onPointerUp={picked}
           title={bot.name.length > 9 ? bot.name : undefined}
-          className="group flex w-16 shrink-0 cursor-pointer flex-col items-center gap-1.5 rounded-lg text-[12px] text-secondary-ink has-[:checked]:text-ink has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50"
+          className="group flex w-16 shrink-0 flex-col items-center gap-1.5 rounded-lg text-[12px] text-secondary-ink hover:text-ink has-[:checked]:text-ink has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50"
         >
           <input type="radio" name="bot" value={bot.id} checked={bot.id === chosen} onChange={() => choose(bot.id)} className="sr-only" />
           <span className="rounded-full border-2 border-transparent p-0.5 group-has-[:checked]:border-ink">
@@ -354,7 +354,7 @@ function SendStatus({ name, status, problem, takeBack }: { name: string; status:
 /** What the keys do, and a click on one does the same. The keyboard stays in the message box. */
 function KeyHints({ next, send, open, close }: { next: () => void; send: () => void; open: () => void; close: () => void }) {
   const hint = (key: string, label: string, act: () => void) => (
-    <button type="button" tabIndex={-1} onMouseDown={(event) => event.preventDefault()} onClick={act} className="flex cursor-pointer items-center gap-1.5 hover:text-ink">
+    <button type="button" tabIndex={-1} onMouseDown={(event) => event.preventDefault()} onClick={act} className="flex items-center gap-1.5 hover:text-ink">
       <Kbd>{key}</Kbd>
       {label}
     </button>

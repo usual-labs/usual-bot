@@ -37,8 +37,8 @@ export function FilterButton({ gateway, look = 'plain', size = 32 }: { gateway: 
               aria-label="Filter"
               aria-description={filter.on ? 'Unread only' : 'All chats'}
               className={cn(
-                'inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
-                look === 'round' ? 'bg-floating shadow-float hover:bg-selection' : 'hover:bg-selection hover:text-ink',
+                'inline-flex shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                look === 'round' ? 'bg-floating shadow-float hover-fill' : 'hover-fill hover:text-ink',
                 filter.on ? 'text-ink' : look === 'round' ? 'text-ink' : 'text-secondary-ink'
               )}
               style={{ width: size, height: size }}
@@ -66,7 +66,7 @@ export function UnreadFilterBar({ phone }: { phone: boolean }) {
         <ListFilter className="size-3.5" aria-hidden="true" />
         Unread only
       </span>
-      <button type="button" onClick={() => unreadOnly.set(false)} className="cursor-pointer rounded-md px-1 font-medium text-ink outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50">
+      <button type="button" onClick={() => unreadOnly.set(false)} className="rounded-md px-1 font-medium text-ink outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50">
         Show All
       </button>
     </div>
@@ -96,7 +96,7 @@ export function UnreadPill({ jump, compact, onClick }: { jump: UnreadJump; compa
       onClick={onClick}
       aria-label={unreadJumpSpeech(jump)}
       aria-description="Scrolls to it"
-      className="pointer-events-auto inline-flex h-[26px] cursor-pointer items-center gap-1 rounded-full bg-new-line px-2.5 text-[12px] font-medium text-on-color shadow-[0_2px_6px_rgb(0_0_0/0.15)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      className="pointer-events-auto inline-flex h-[26px] items-center gap-1 rounded-full bg-new-line hover:brightness-110 px-2.5 text-[12px] font-medium text-on-color shadow-[0_2px_6px_rgb(0_0_0/0.15)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
       <Arrow className="size-3" strokeWidth={2.5} aria-hidden="true" />
       {compact ? jump.count : `${jump.count} unread`}

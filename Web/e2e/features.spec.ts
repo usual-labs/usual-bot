@@ -3,7 +3,7 @@
  * Inbox, making a room, searching messages, Settings' appearance, and the phone's Back through a
  * profile page.
  */
-import { expect, type Page, test } from '@playwright/test'
+import { expect, type Locator, type Page, test } from '@playwright/test'
 
 const sidebar = (page: Page) => page.getByRole('complementary', { name: 'Chats' })
 /** The name at the top of a chat. The line under it is part of the button's name, so the heading inside finds it. */
@@ -31,8 +31,13 @@ test.describe('wide page', () => {
 
     await profile.getByRole('button', { name: /^Routines\b/ }).click()
     await expect(profile.getByRole('heading', { level: 2, name: 'Routines' })).toBeVisible()
-    const backups = profile.getByRole('button', { name: /^Verify last night’s backups/ })
-    await expect(backups).toContainText('Last run failed')
+    const backups = profile.getByRole('button', { name: 'Open Verify last night’s backups' })
+    await expect(profile.getByText('Last run failed')).toBeVisible()
+    // The arrow opens it and the switch turns it on or off: the words between do nothing, and look it.
+    const cursor = (place: Locator) => place.evaluate((element) => getComputedStyle(element).cursor)
+    expect(await cursor(backups)).toBe('pointer')
+    expect(await cursor(profile.getByRole('switch', { name: 'Verify last night’s backups' }))).toBe('pointer')
+    expect(await cursor(profile.getByText('Verify last night’s backups', { exact: true }))).not.toBe('pointer')
     await expect(profile.getByRole('switch', { name: 'Renew staging certificates' })).not.toBeChecked()
 
     // A routine opens as a sheet with its runs; Esc closes it.

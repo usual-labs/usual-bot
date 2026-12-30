@@ -39,7 +39,7 @@ export function PhoneList({ gateway, selected }: { gateway: GatewayModel; select
             aria-label="Settings"
             aria-description={linkStatusText(state)}
             onClick={() => navigation.openSettings()}
-            className="relative inline-flex size-11 cursor-pointer items-center justify-center rounded-full bg-floating text-ink shadow-float outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className="relative inline-flex size-11 items-center justify-center rounded-full bg-floating hover-fill text-ink shadow-float outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
             <Settings className="size-5" strokeWidth={1.75} aria-hidden="true" />
             <span aria-hidden="true" className={cn('absolute right-2 bottom-2 size-2 rounded-full ring-2 ring-floating', linkDotClass(state))} />
@@ -89,7 +89,7 @@ export function PhoneList({ gateway, selected }: { gateway: GatewayModel; select
             className="min-w-0 flex-1 bg-transparent text-[16px] text-ink outline-none placeholder:text-secondary-ink [&::-webkit-search-cancel-button]:hidden"
           />
           {query && (
-            <button type="button" aria-label="Clear Search" onClick={() => setQuery('')} className="cursor-pointer text-secondary-ink">
+            <button type="button" aria-label="Clear Search" onClick={() => setQuery('')} className="text-secondary-ink hover:text-ink">
               <X className="size-4" aria-hidden="true" />
             </button>
           )}

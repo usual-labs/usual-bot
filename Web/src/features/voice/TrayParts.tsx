@@ -137,8 +137,8 @@ export function TrayButton({
           aria-label={label}
           {...props}
           className={cn(
-            'inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default disabled:text-secondary-ink/50',
-            look === 'end' ? 'bg-call-end text-on-color hover:brightness-110' : look === 'on' ? 'bg-primary text-primary-foreground' : look === 'selected' ? 'bg-box-button-selected text-ink' : 'bg-box-button text-ink hover:brightness-95 dark:hover:brightness-110'
+            'inline-flex shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:text-secondary-ink/50',
+            look === 'end' ? 'bg-call-end text-on-color hover:brightness-110' : look === 'on' ? 'bg-primary text-primary-foreground hover:bg-primary/90' : look === 'selected' ? 'bg-box-button-selected text-ink hover-fill' : 'bg-box-button text-ink hover-fill'
           )}
           style={{ width: size, height: size }}
         >

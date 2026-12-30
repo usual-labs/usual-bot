@@ -38,7 +38,7 @@ export interface PaletteItem {
 }
 
 /** One glyph of a palette, as a menu item of its own, so the arrow keys reach it. */
-const paletteLook = (checked?: boolean) => cn('size-9 cursor-pointer justify-center rounded-full p-0 text-[18px] leading-none', checked && 'bg-selection')
+const paletteLook = (checked?: boolean) => cn('size-9 justify-center rounded-full p-0 text-[18px] leading-none', checked && 'bg-selection')
 
 export const separator: MenuEntry = { kind: 'separator' }
 

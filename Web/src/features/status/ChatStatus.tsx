@@ -70,7 +70,7 @@ function useStatusAction(thread: ChatThread): (action: ChatStatusAction) => void
 function ActionButton({ action, disabled, onPress }: { action: ChatStatusAction; disabled?: boolean; onPress: () => void }) {
   const { title, spoken } = statusActionWords[action]
   return (
-    <button type="button" aria-label={spoken} disabled={disabled} onClick={onPress} className="shrink-0 cursor-pointer rounded-full px-2 py-0.5 text-[13px] leading-5 font-semibold outline-none hover:bg-ink/8 focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default disabled:opacity-50">
+    <button type="button" aria-label={spoken} disabled={disabled} onClick={onPress} className="shrink-0 rounded-full px-2 py-0.5 text-[13px] leading-5 font-semibold outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50">
       {title}
     </button>
   )
@@ -97,10 +97,10 @@ export function StatusCapsule({ gateway, thread, showsGoal, toggleGoal }: { gate
         <div
           data-slot="status-capsule"
           data-status={status.kind}
-          className={cn('pointer-events-auto flex h-[30px] max-w-full items-center rounded-full border pr-1 pl-3 shadow-float', status.kind === 'needsYou' ? 'border-needs-you-ink/40 bg-needs-you-fill text-needs-you-ink' : 'border-border bg-floating text-ink', status.action === null && 'pr-3')}
+          className={cn('row-fill pointer-events-auto flex h-[30px] max-w-full items-center rounded-full border pr-1 pl-3 shadow-float', status.kind === 'needsYou' ? 'border-needs-you-ink/40 bg-needs-you-fill text-needs-you-ink' : 'border-border bg-floating text-ink', status.action === null && 'pr-3')}
         >
           {hasGoal ? (
-            <button type="button" aria-label={now.spoken} aria-description="Shows or hides the goal" aria-expanded={showsGoal} onClick={toggleGoal} className={cn(words, 'cursor-pointer rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50')}>
+            <button type="button" data-row-button="" aria-label={now.spoken} aria-description="Shows or hides the goal" aria-expanded={showsGoal} onClick={toggleGoal} className={cn(words, 'rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50')}>
               <StatusWords kind={status.kind} text={status.words} detail={now.detail} />
             </button>
           ) : (

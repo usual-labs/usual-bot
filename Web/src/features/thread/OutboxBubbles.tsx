@@ -97,7 +97,7 @@ function Action({ label, hint, onClick }: { label: string; hint: string; onClick
       type="button"
       onClick={onClick}
       aria-description={hint}
-      className="cursor-pointer rounded-md px-0.5 text-[12px] font-semibold text-ink outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      className="rounded-md px-0.5 text-[12px] font-semibold text-ink outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
       {label}
     </button>
