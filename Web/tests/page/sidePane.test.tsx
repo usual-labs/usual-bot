@@ -99,7 +99,7 @@ describe('the side pane', () => {
     const page = await openSpace()
     await command(page, 't')
     await page.settle(50)
-    expect(menuItems()).toEqual(['Browser', 'Computer', 'Commands Ops Ran', 'Profile'])
+    expect(menuItems()).toEqual(['Browser', 'Computer', 'Terminal', 'Commands Ops Ran', 'Profile'])
     await page.press('Commands Ops Ran')
     expect(tabs()).toEqual(['Space', '[Commands]'])
   })
@@ -141,8 +141,9 @@ describe('the side pane', () => {
 
   it('has a terminal for each tab, and ⌘J for the last one', async () => {
     const page = await openPage('/g/{gateway}/c/ops')
+    await act(async () => chatPreferences.set('offersTerminal', false))
     await command(page, 'j')
-    // Off until it's turned on in Settings.
+    // It's off in Settings.
     expect(pane()).toBeNull()
     await act(async () => chatPreferences.set('offersTerminal', true))
     await command(page, 'j')

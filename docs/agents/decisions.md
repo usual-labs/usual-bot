@@ -36,8 +36,8 @@ Confirm a call against a real gateway before building on it.
     wrote last and its own Stop (`runningWork.ts`). The Mac has no bar for them (the developer's
     call, December 2026: it took room for something you rarely act on). The iPhone does, with a
     single Stop, when Labs has the status under the name.
-  - The terminal is a switch in the Mac's Settings › General, off at first. It was part of Advanced,
-    so it's on for whoever had picked that (`chatPreferences.ts` reads the old `advancedView`).
+  - The terminal is a switch in the Mac's Settings › General, on at first (the developer's call, December
+    2026: off, nobody found it).
 - Only a message that starts with a command runs it; a `/skill` later in the text is sent as
   written, as in the official app. Hermes's fast mode has no control here.
 
@@ -2019,7 +2019,7 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
 
 ## A Bot's terminal
 
-- **Tabs of the side pane, Mac only, for Bots only.** Shells are there once Settings › General turns them on,
+- **Tabs of the side pane, Mac only, for Bots only.** Shells are there unless Settings › General turns them off,
   as many as you like; the commands the Bot ran need no setting. iPhone, the ⌥Space panel and rooms have
   none: a room would have to pick a member.
 - **A shell belongs to its tab, and lives in the main window.** It goes on while another tab, Bot or window

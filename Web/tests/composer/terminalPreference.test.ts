@@ -1,25 +1,21 @@
 // @vitest-environment jsdom
-/** Who has the terminal: whoever turns it on, and those it was part of the Advanced view for. */
+/** Who has the terminal: everybody but those who turned it off. */
 import { beforeEach, expect, it } from 'vitest'
 import { ChatPreferences } from '@/features/settings/chatPreferences'
 import { local } from '@/lib/storage'
 
-beforeEach(() => {
-  local.set('offersTerminal', null)
-  local.set('advancedView', null)
-})
+beforeEach(() => local.set('offersTerminal', null))
 
-it('is off until you turn it on', () => {
-  const preferences = new ChatPreferences()
-  expect(preferences.offersTerminal).toBe(false)
-  preferences.set('offersTerminal', true)
-  expect(preferences.offersTerminal).toBe(true)
-})
-
-it('stays for someone who had picked the Advanced view, until they turn it off', () => {
-  local.set('advancedView', '1')
+it('is on until you turn it off, and stays off after a restart', () => {
   const preferences = new ChatPreferences()
   expect(preferences.offersTerminal).toBe(true)
   preferences.set('offersTerminal', false)
-  expect(preferences.offersTerminal).toBe(false)
+  expect(new ChatPreferences().offersTerminal).toBe(false)
+})
+
+it('comes back when you turn it on again', () => {
+  local.set('offersTerminal', '0')
+  const preferences = new ChatPreferences()
+  preferences.set('offersTerminal', true)
+  expect(new ChatPreferences().offersTerminal).toBe(true)
 })

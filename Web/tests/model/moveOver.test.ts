@@ -27,7 +27,6 @@ describe('moving over from the SwiftUI app', () => {
       'pushToTalkRecipient.made-up-cloud': 'scout',
       'notifies.made-up-cloud': '0',
       appearance: 'dark',
-      advancedView: '1',
       commandReturnToSend: '0',
       notificationSound: '0',
       callSpeed: '1.2',
@@ -35,7 +34,7 @@ describe('moving over from the SwiftUI app', () => {
     })
     // Fn can't be heard by a page, so the page's own key stays off.
     expect(kept.pushToTalkKey).toBeUndefined()
-    expect(counts).toEqual({ gateways: 2, drafts: 4, quotes: 6, unsent: 3, pins: 3, snoozes: 0, signIns: 0, settings: 5 })
+    expect(counts).toEqual({ gateways: 2, drafts: 4, quotes: 6, unsent: 3, pins: 3, snoozes: 0, signIns: 0, settings: 4 })
     expect(left).toEqual([])
   })
 

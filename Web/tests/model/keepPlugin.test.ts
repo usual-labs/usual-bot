@@ -166,8 +166,11 @@ describe('keeping the plugin up to date', () => {
     const hermes = new FakeHermes()
     hermes.running = null
     const { checkup } = await keep(hermes)
+    const asked = () => hermes.http.calls.filter((call) => call.includes('active-work'))
+    // On a busy computer the three take longer than a while.
+    await vi.waitFor(() => expect(asked()).toHaveLength(3))
     await aWhile()
-    expect(hermes.http.calls.filter((call) => call.includes('active-work'))).toHaveLength(3)
+    expect(asked()).toHaveLength(3)
     expect(hermes.installs).toEqual([])
     expect(worthDoing(checkup).map((row) => row.kind)).toContain('usualPluginUpdate')
   })

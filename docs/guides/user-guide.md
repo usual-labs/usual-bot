@@ -101,8 +101,7 @@ Open it with the button beside the call button, or ⌥⌘S. It works in tabs, as
 - **Space** is always the first tab: the Bot's files, pictures and links from this chat, newest first and
   each once. Click a file to open it as a tab, or a link to open it in your browser. Right-click an item, or
   use its **…**, for **Quick Look**, **Save As** and **Show in Chat**.
-- **+** (⌘T) opens another: the Bot's **Browser** and **Computer**, a **Terminal** if you turned it on in
-  Settings › General, the commands the Bot ran, and its **Profile**. Clicking the Bot's name opens the
+- **+** (⌘T) opens another: the Bot's **Browser** and **Computer**, a **Terminal**, the commands the Bot ran, and its **Profile**. Clicking the Bot's name opens the
   profile too.
 - **Files** you click in the chat open as tabs, and so does a file's path in a Bot's reply.
 
@@ -1121,9 +1120,9 @@ browser's sign-ins, so say yes only to a Bot you trust with them. To turn it off
 
 ## A Bot's terminal (Mac)
 
-Turn on **Show the terminal** in Settings › General, and ⌘J (**View › Show Terminal**), **Terminal** in the
-Bot's profile, or **+** in its [side pane](#the-side-pane-mac) opens a shell beside the chat. ⌘J puts it away
-again. Open as many as you like, each in its own tab.
+⌘J (**View › Show Terminal**), **Terminal** in the Bot's profile, or **+** in its [side pane](#the-side-pane-mac) opens a shell beside the chat. ⌘J puts it away
+again. Open as many as you like, each in its own tab. To hide it, turn off **Show the terminal** in
+Settings › General.
 
 - **Terminal** is a shell on your gateway's computer, as the gateway's user, in the folder the Bot
   runs its commands in, with `HERMES_HOME` set to the Bot's profile. Click it and type: Control
@@ -1558,7 +1557,7 @@ same groups. Preferences stay on this device.
   (⌘−) and **Actual Size** (⌘0) do the same. On iPhone, Usual Bot follows the text size in the system's
   Display & Brightness or Accessibility settings. **Show posts from X** changes what chats show. On the
   Mac, choose Return or ⌘Return to send messages, turn **Check spelling while typing** off or on, and
-  turn on **Show the terminal** for a shell under each Bot's chat (see
+  turn **Show the terminal** off or on for a shell beside each Bot's chat (see
   [A Bot's terminal](#a-bots-terminal-mac)). **Hidden Bots** lists the Bots you've hidden, with **Show**
   to put each back in the sidebar. Under **This Mac**, choose whether to open at login and to
   show Usual Bot in the menu bar (without it, a closed window opens again from the Dock). **Updates**

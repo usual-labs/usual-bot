@@ -10,16 +10,15 @@ export const chatPreferenceKeys = {
   showsXPosts: 'showXPosts',
   /** On: ⌘Return (Ctrl+Return off a Mac) sends and Return adds a line. Not on the iPhone. */
   commandReturnToSend: 'commandReturnToSend',
-  /** The Mac only: a Bot's side pane can have terminals (`ShellTab`). */
+  /** Off: a Bot's side pane has no terminals (`ShellTab`). The Mac only. */
   offersTerminal: 'offersTerminal'
 } as const
 
 export type ChatPreference = keyof typeof chatPreferenceKeys
 
 export class ChatPreferences extends Observable {
-  /** Off until you turn it on. It was part of the Advanced view, so it stays for those who had picked that. */
   get offersTerminal(): boolean {
-    return (local.get(chatPreferenceKeys.offersTerminal) ?? local.get('advancedView')) === '1'
+    return local.get(chatPreferenceKeys.offersTerminal) !== '0'
   }
 
   get showsXPosts(): boolean {
