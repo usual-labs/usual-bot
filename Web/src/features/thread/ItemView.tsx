@@ -52,6 +52,8 @@ export interface ItemViewProps {
   /** The message still being written: its dates, addresses and the like aren't looked for until it's done. */
   writing?: boolean
   author?: MemberAuthor | null
+  /** Rooms only: the files that came with the message. */
+  files?: ReactNode
 }
 
 /** A Bot's message. On a wide page its words sit on the pane, the column's width; on a phone it's a bubble as wide as its text, and messages in a row share a corner where they meet. `bare`: only pictures that came together, which need none. */
@@ -86,13 +88,13 @@ export const ItemView = memo(function ItemView(props: ItemViewProps) {
   )
 })
 
-function ItemContent({ item, scope, agentName, joinsAbove = false, joinsBelow = false, spokenTexts, writing = false, author = null }: ItemViewProps) {
+function ItemContent({ item, scope, agentName, joinsAbove = false, joinsBelow = false, spokenTexts, writing = false, author = null, files }: ItemViewProps) {
   const content = item.content
   const readingKey = `${scope}:${item.id}`
   switch (content.kind) {
     case 'user':
       return (
-        <MessageRow item={item} text={messageParts(splitAttachments(content.text).text).flatMap((part) => (part.kind === 'text' ? [part.text] : [])).join('\n\n')} author="You" isMine readingKey={readingKey}>
+        <MessageRow item={item} text={messageParts(splitAttachments(content.text).text).flatMap((part) => (part.kind === 'text' ? [part.text] : [])).join('\n\n')} author="You" isMine readingKey={readingKey} files={files}>
           <UserBubbleContent text={content.text} itemId={item.id} detects={!writing} said={item.date} />
         </MessageRow>
       )
@@ -113,7 +115,7 @@ function ItemContent({ item, scope, agentName, joinsAbove = false, joinsBelow = 
     case 'member': {
       const name = author?.name ?? content.id
       return (
-        <MessageRow item={item} text={content.text} author={name} mention={author?.handle ?? null} isMine={false} readsAloud readingKey={readingKey} bubbleInset={author?.contact ? 38 : 0}>
+        <MessageRow item={item} text={content.text} author={name} mention={author?.handle ?? null} isMine={false} readsAloud readingKey={readingKey} bubbleInset={author?.contact ? 38 : 0} files={files}>
           <div className="flex w-full min-w-0 items-start gap-2.5">
             {author?.contact && <AgentAvatar contact={author.contact} size={28} showsStatus={false} />}
             <div className="flex min-w-0 flex-1 flex-col items-start gap-1">

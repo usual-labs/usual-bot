@@ -243,7 +243,12 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
             ) : (
               <div className={cn('transition-opacity duration-150', editing !== null && item.id > editing && 'opacity-40')}>
                 <ItemView item={shown} scope={contact.id} agentName={agentName} joinsAbove={joined.above} joinsBelow={joined.below} spokenTexts={spokenTexts(shown, items, row.index)} writing={running && isLast} />
-                {time && isWorthALine(time) && <ReplyTimeLine time={time} afterWork={startedByWork(items, row.index)} />}
+                {time && isWorthALine(time) && (
+                  // As far under the message's bar as the bar is under its words.
+                  <div className="wide:mt-2">
+                    <ReplyTimeLine time={time} afterWork={startedByWork(items, row.index)} />
+                  </div>
+                )}
               </div>
             )}
           </>
@@ -297,7 +302,6 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
                     }}
                     arrival={arrival}
                     sent={sent}
-                    onShowDetails={navigation.toggleDetails}
                     received={received}
                     earlier={earlier}
                     header={header}

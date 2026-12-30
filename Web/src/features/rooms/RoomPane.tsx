@@ -169,7 +169,8 @@ function RoomConversation({ gateway, contact, room, openFile }: { gateway: Gatew
       {room.pending.map((message) => {
         const files = message.files ?? []
         return (
-          <div key={message.id} role="group" aria-label={files.length > 0 ? `${sendingFilesWords(files)} ${message.text}` : `Sending: ${message.text}`} className="row-rise flex flex-col items-end gap-1 opacity-60">
+          // The room under it is its bar's once it's sent (MessageBar.tsx), so nothing moves then.
+          <div key={message.id} role="group" aria-label={files.length > 0 ? `${sendingFilesWords(files)} ${message.text}` : `Sending: ${message.text}`} className="row-rise flex flex-col items-end gap-1 opacity-60 wide:pb-[25.5px]">
             {message.text !== '' && <UserBubbleContent text={message.text} />}
             {files.length > 0 && <span className="text-[12px] text-secondary-ink">{sendingFilesWords(files)}</span>}
           </div>
@@ -249,13 +250,13 @@ function RoomConversation({ gateway, contact, room, openFile }: { gateway: Gatew
     const quote = item.content.kind === 'member' ? room.state.replyTo(item.id) : undefined
     const quoted = quote && quote.memberId !== null ? author(quote.memberId) : null
     // Files alone are a message: no empty bubble over them.
+    const filesRow = files && <RoomFilesRow files={files} room={room} isMine={item.content.kind === 'user'} openFile={openFile} />
     const filesOnly = item.content.kind === 'user' && item.content.text === '' && files !== undefined
     return (
       <>
         {date && <DateLabel text={date} />}
         {quote && <RoomReplyQuote author={quote.memberId === null ? 'You' : (quoted?.name ?? room.state.name(quote.memberId))} text={quote.text} color={quoted?.color ?? null} onShow={() => navigation.openContact(contact.id, { messageId: quote.itemId })} />}
-        {!filesOnly && <ItemView item={item} scope={contact.id} agentName={contact.name} author={item.content.kind === 'member' ? author(item.content.id) : null} writing={room.isBusy && row.index === items.length - 1} />}
-        {files && <RoomFilesRow files={files} room={room} isMine={item.content.kind === 'user'} openFile={openFile} />}
+        {filesOnly ? filesRow : <ItemView item={item} scope={contact.id} agentName={contact.name} author={item.content.kind === 'member' ? author(item.content.id) : null} writing={room.isBusy && row.index === items.length - 1} files={filesRow} />}
       </>
     )
   }
@@ -297,7 +298,6 @@ function RoomConversation({ gateway, contact, room, openFile }: { gateway: Gatew
               }}
               arrival={arrival}
               sent={sent}
-              onShowDetails={navigation.toggleDetails}
               received={receivedCount(items)}
               header={header}
               label={`Conversation in ${contact.name}`}

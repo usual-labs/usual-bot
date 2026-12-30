@@ -1,10 +1,9 @@
 /**
- * Two fingers on a trackpad, or one on a touch screen, to the left over a conversation show each message's
- * time, and to the right over a message reply to it. It moves the rows' elements itself, so a swipe's
- * frames render nothing.
+ * Two fingers on a trackpad, or one on a touch screen, to the right over a message reply to it. It moves
+ * the row's element itself, so a swipe's frames render nothing.
  */
 import { useEffect, useRef } from 'react'
-import { replyReach, SidewaysSwipe, type SwipeMove, timesWidth, WheelGesture } from '@/features/thread/sidewaysSwipe'
+import { replyReach, SidewaysSwipe, WheelGesture } from '@/features/thread/sidewaysSwipe'
 import { watch } from '@/model/watch/watch'
 
 export interface SwipeTargets {
@@ -15,22 +14,19 @@ export interface SwipeTargets {
 }
 
 export interface SwipeOptions {
-  isPhone: boolean
   reducedMotion: boolean
   reply: (itemId: number) => void
-  /** A phone: a flick to the left opens the Bot's page or the room's details. */
-  showDetails?: () => void
 }
 
 /** The fingers have lifted once a swipe says nothing for this long. */
 const liftAfter = 220
 const spring = 'cubic-bezier(0.25, 1.15, 0.5, 1)'
 
-/** Whether something between `target` and the conversation scrolls sideways that way itself. */
-export function takesSwipe(target: EventTarget | null, scroller: HTMLElement, way: 'left' | 'right', phone: boolean): boolean {
+/** Whether something between `target` and the conversation is scrolled sideways, and takes a swipe to the right itself. */
+export function takesSwipe(target: EventTarget | null, scroller: HTMLElement): boolean {
   for (let element = target instanceof Element ? target : null; element && element !== scroller; element = element.parentElement) {
     if (element.scrollWidth <= element.clientWidth + 1 || !/auto|scroll/.test(getComputedStyle(element).overflowX)) continue
-    if (way === 'right' ? element.scrollLeft > 1 : phone || element.scrollLeft < element.scrollWidth - element.clientWidth - 1) return true
+    if (element.scrollLeft > 1) return true
   }
   return false
 }
@@ -43,7 +39,7 @@ export class MessageSwipes {
   private wheel = new WheelGesture()
   private lift: ReturnType<typeof setTimeout> | undefined
   private closing: (() => void) | undefined
-  private touch: { id: number; x: number; y: number; at: number; speed: number } | null = null
+  private touch: { id: number; x: number; y: number } | null = null
 
   constructor(
     private targets: SwipeTargets,
@@ -93,7 +89,7 @@ export class MessageSwipes {
     if (move.kind === 'pass') return
     // Held too: once a page lets a gesture's first event through, the browser scrolls with the rest.
     event.preventDefault()
-    this.show(move)
+    if (move.kind === 'reply') this.showReply(move.distance)
     clearTimeout(this.lift)
     this.lift = setTimeout(() => this.finish(true), liftAfter)
   }
@@ -104,7 +100,7 @@ export class MessageSwipes {
     if (event.touches.length !== 1) return this.onTouchCancel()
     const [touch] = event.touches
     this.finish(false)
-    this.touch = { id: touch.identifier, x: touch.clientX, y: touch.clientY, at: event.timeStamp, speed: 0 }
+    this.touch = { id: touch.identifier, x: touch.clientX, y: touch.clientY }
     this.begin(event.target, true)
   }
 
@@ -112,20 +108,16 @@ export class MessageSwipes {
     const { touch, swipe } = this
     const now = [...event.touches].find((each) => each.identifier === touch?.id)
     if (!touch || !swipe || !now) return
-    const dx = now.clientX - touch.x
-    const took = Math.max(event.timeStamp - touch.at, 1)
-    this.touch = { id: touch.id, x: now.clientX, y: now.clientY, at: event.timeStamp, speed: (dx / took) * 1000 }
-    const move = swipe.moved(dx, now.clientY - touch.y)
-    if (move.kind === 'times' || move.kind === 'reply') {
+    this.touch = { id: touch.id, x: now.clientX, y: now.clientY }
+    const move = swipe.moved(now.clientX - touch.x, now.clientY - touch.y)
+    if (move.kind === 'reply') {
       if (event.cancelable) event.preventDefault()
-      this.show(move)
+      this.showReply(move.distance)
     }
   }
 
   private onTouchEnd = () => {
-    const { touch, swipe } = this
     this.touch = null
-    if (touch && swipe?.phase === 'times' && touch.speed < -700 && swipe.x < -24) this.options().showDetails?.()
     this.finish(true)
   }
 
@@ -139,35 +131,15 @@ export class MessageSwipes {
   // MARK: What it shows
 
   private begin(target: EventTarget | null, byTouch: boolean) {
-    const { scroller } = this.targets
-    const { isPhone } = this.options()
     // Closed here and not as the last one ends, so its spring isn't cut short by its own coasting.
     this.closing?.()
     const row = target instanceof Element ? target.closest<HTMLElement>('[data-swipe-reply]') : null
     this.row = row
     this.released = false
     this.swipe = new SidewaysSwipe(
-      { canReply: row !== null, takesLeft: takesSwipe(target, scroller, 'left', isPhone), takesRight: takesSwipe(target, scroller, 'right', isPhone) },
-      byTouch ? { decideAfter: 8, resistsTimes: isPhone, heldLater: true } : undefined
+      { canReply: row !== null, takesRight: takesSwipe(target, this.targets.scroller) },
+      byTouch ? { decideAfter: 8, heldLater: true } : undefined
     )
-  }
-
-  private show(move: SwipeMove) {
-    if (move.kind === 'times') this.showTimes(move.distance)
-    else if (move.kind === 'reply') this.showReply(move.distance)
-  }
-
-  private showTimes(distance: number) {
-    const { scroller, content } = this.targets
-    const { isPhone, reducedMotion } = this.options()
-    if (scroller.dataset.times === undefined) {
-      scroller.dataset.times = ''
-      watch('chat.times')
-    }
-    const slides = isPhone ? [content] : content.querySelectorAll<HTMLElement>('[data-mine]')
-    for (const element of slides) element.style.transform = `translateX(${-(reducedMotion && distance > 0 ? timesWidth : distance)}px)`
-    const opacity = reducedMotion ? (distance > 0 ? 1 : 0) : Math.min(distance / timesWidth, 1)
-    for (const time of content.querySelectorAll<HTMLElement>('[data-message-time]')) time.style.opacity = String(opacity)
   }
 
   private showReply(distance: number) {
@@ -209,35 +181,27 @@ export class MessageSwipes {
         watch('chat.swipe_reply')
         this.options().reply(id)
       }
-      this.springBack(row, [row])
-    } else if (swipe.phase === 'times') this.springBack(null, [...(this.options().isPhone ? [this.targets.content] : this.targets.content.querySelectorAll<HTMLElement>('[data-mine]'))])
+      this.springBack(row)
+    }
   }
 
-  private springBack(row: HTMLElement | null, moved: HTMLElement[]) {
-    const { scroller, content, arrow } = this.targets
-    if (!row && scroller.dataset.times === undefined) return
+  private springBack(row: HTMLElement) {
+    const { arrow } = this.targets
     const { reducedMotion } = this.options()
-    const fading = row ? [arrow] : [...content.querySelectorAll<HTMLElement>('[data-message-time]')]
-    for (const element of moved) {
-      element.style.transition = reducedMotion ? '' : `transform 0.3s ${spring}`
-      element.style.transform = 'translateX(0)'
-    }
-    for (const element of fading) {
-      element.style.transition = `opacity ${reducedMotion ? 0.15 : 0.3}s ease-out`
-      element.style.opacity = '0'
-    }
+    row.style.transition = reducedMotion ? '' : `transform 0.3s ${spring}`
+    row.style.transform = 'translateX(0)'
+    arrow.style.transition = `opacity ${reducedMotion ? 0.15 : 0.3}s ease-out`
+    arrow.style.opacity = '0'
     const end = () => {
       clearTimeout(timer)
       this.closing = undefined
-      for (const element of [...moved, ...fading]) {
+      for (const element of [row, arrow]) {
         element.style.transition = ''
         element.style.opacity = ''
         element.style.transform = ''
       }
-      if (row) {
-        arrow.hidden = true
-        delete arrow.dataset.armed
-      } else delete scroller.dataset.times
+      arrow.hidden = true
+      delete arrow.dataset.armed
     }
     const timer = setTimeout(end, 320)
     this.closing = end

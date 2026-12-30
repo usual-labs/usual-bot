@@ -48,6 +48,7 @@ export function MessageRow({
   readsAloud = false,
   readingKey,
   bubbleInset = 0,
+  files,
   children
 }: {
   item: TranscriptItem
@@ -65,6 +66,8 @@ export function MessageRow({
   readingKey: string
   /** How far the bubble starts from the row's edge: a room member's avatar sits before it. */
   bubbleInset?: number
+  /** Rooms only: the files that came with it, over its bar. */
+  files?: ReactNode
   children: ReactNode
 }) {
   const actions = useContext(MessageActionsContext)
@@ -100,7 +103,7 @@ export function MessageRow({
   const reactions = item.reactions
   const bar =
     actions && !isPhone ? (
-      <MessageBar item={item} actions={actions} isMine={isMine} reading={canRead ? { isReading, toggle: toggleReading } : null} copy={copy} entries={barMenu(actions, menu, isMine)} onMenu={opening} picking={picking} setPicking={setPicking} />
+      <MessageBar item={item} actions={actions} isMine={isMine} reading={canRead ? { isReading, toggle: toggleReading } : null} copy={copy} entries={barMenu(actions, menu)} onMenu={opening} picking={picking} setPicking={setPicking} />
     ) : null
 
   return (
@@ -119,18 +122,12 @@ export function MessageRow({
         >
           {/* Here rather than in the conversation's row, which has the date and the NEW line too. */}
           <FindMarkBar item={item.id} />
-          {/* For a swipe to the left (messageSwipes.ts): at the column's edge, level with the first line, and on a phone just past the screen's. The menu and the bar say it otherwise. */}
-          {time && (
-            <span data-message-time="" aria-hidden="true" className={cn('pointer-events-none absolute text-[11.5px] whitespace-nowrap text-secondary-ink tabular-nums opacity-0 select-none', isPhone ? 'top-1/2 left-full ml-3 -translate-y-1/2' : isMine ? 'top-2.5 -right-16 w-16 text-right' : 'top-0.5 right-0 bg-pane pl-2')}>
-              {time}
-            </span>
-          )}
-          <div className={cn('flex w-full min-w-0 items-center gap-1.5', isMine && 'justify-end')}>
-            {isMine && bar}
+          <div className={cn('flex w-full min-w-0 items-center', isMine && 'justify-end')}>
             <div className={cn('flex min-w-0 flex-col', isMine ? 'items-end' : 'items-start', !isMine && !isPhone && 'flex-1')}>
               <MessageMenuContext.Provider value={readMenu}>{children}</MessageMenuContext.Provider>
             </div>
           </div>
+          {files}
           {/* A phone has no bar: touch and hold opens the menu, and More Reactions opens here. */}
           {actions && isPhone && canReact && <ReactionPicker open={picking} onOpenChange={setPicking} onPick={(emoji) => actions.react(emoji, item)} picked={reactions.find((reaction) => !reaction.byAgent)?.emoji ?? null} />}
           {isReading && (
@@ -144,7 +141,7 @@ export function MessageRow({
             </button>
           )}
           {reactions.length > 0 && <Reactions item={item} isMine={isMine} inset={bubbleInset} />}
-          {!isMine && bar && <div style={{ marginLeft: bubbleInset }}>{bar}</div>}
+          {bar && <div style={{ marginLeft: isMine ? 0 : bubbleInset }}>{bar}</div>}
         </article>
       </ContextMenuTrigger>
       {actions && (

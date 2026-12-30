@@ -98,10 +98,10 @@ export function messageMenu(actions: MessageActions, state: MenuState, phone: bo
   return tidy([...entries, ...rewindEntries(actions, item)])
 }
 
-/** What ⋯ on the hover bar holds: under a reply, Copy and Read Aloud are icons of their own and leave it. */
-export function barMenu(actions: MessageActions, state: MenuState, isMine: boolean): MenuEntry[] {
+/** What ⋯ on the hover bar holds: Copy and Read Aloud are icons of their own and leave it. */
+export function barMenu(actions: MessageActions, state: MenuState): MenuEntry[] {
   const { item } = state
-  return tidy([...(isMine ? [copyEntry(state)] : []), ...linkEntry(actions, item), ...unreadEntry(actions, item), ...pinEntry(actions, item), ...rewindEntries(actions, item)])
+  return tidy([...linkEntry(actions, item), ...unreadEntry(actions, item), ...pinEntry(actions, item), ...rewindEntries(actions, item)])
 }
 
 const copyEntry = (state: MenuState): MenuEntry => ({ kind: 'item', label: 'Copy', icon: Copy, onSelect: state.copy })
