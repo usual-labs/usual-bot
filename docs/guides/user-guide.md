@@ -564,7 +564,8 @@ sending also puts the keyboard away, and so does a tap anywhere in the chat; tap
   no goals.
 - **React, reply, copy.** Hover or right-click a message on the Mac, or long-press it on iPhone,
   which opens a sheet with reactions above the message's actions and when it was sent. **+** (or
-  **More Reactions** on the Mac) has the full set. Reply quotes the message above the box; on iPhone you can
+  **More Reactions** on the Mac) has the full set. On the Mac the icons are beside the bubble, with the time, **Copy**
+  and **Read Aloud** in **…**; with **Reply bubbles** off in Labs, they're all under the message. Reply quotes the message above the box; on iPhone you can
   also swipe a message to the right to reply to it, from anywhere across its row; on a wide table
   or code block, once it's scrolled back to its start. On the Mac, a two-finger
   swipe to the right on a message does the same. To copy part of a

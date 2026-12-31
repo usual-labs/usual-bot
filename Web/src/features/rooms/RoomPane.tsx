@@ -47,6 +47,7 @@ import { messagePins } from '@/features/thread/messagePins'
 import { receivedCount } from '@/features/thread/NewMessagesPill'
 import { useAsked } from '@/features/thread/replyShading'
 import { AskedContext } from '@/features/thread/shadeMarks'
+import { cn } from '@/lib/utils'
 import { useLabs } from '@/model/settings/labs'
 import { copyChatLink, useLinkedMessage } from '@/features/shell/chatLinks'
 import { isToolActivity, type Row, widgetSuccession } from '@/features/thread/transcriptRows'
@@ -170,8 +171,8 @@ function RoomConversation({ gateway, contact, room, openFile }: { gateway: Gatew
       {room.pending.map((message) => {
         const files = message.files ?? []
         return (
-          // The room under it is its bar's once it's sent (MessageBar.tsx), so nothing moves then.
-          <div key={message.id} role="group" aria-label={files.length > 0 ? `${sendingFilesWords(files)} ${message.text}` : `Sending: ${message.text}`} className="row-rise flex flex-col items-end gap-1 opacity-60 wide:pb-[25.5px]">
+          // The room beside or under it is its bar's once it's sent (MessageBar.tsx), so nothing moves then.
+          <div key={message.id} role="group" aria-label={files.length > 0 ? `${sendingFilesWords(files)} ${message.text}` : `Sending: ${message.text}`} className={cn('row-rise flex flex-col items-end gap-1 opacity-60', replyBubbles ? 'wide:pl-[94px]' : 'wide:pb-[25.5px]')}>
             {message.text !== '' && <UserBubbleContent text={message.text} />}
             {files.length > 0 && <span className="text-[12px] text-secondary-ink">{sendingFilesWords(files)}</span>}
           </div>
@@ -231,7 +232,7 @@ function RoomConversation({ gateway, contact, room, openFile }: { gateway: Gatew
     </>
   )
 
-  const { clearBox } = useLabs()
+  const { clearBox, replyBubbles } = useLabs()
   const waits = room.approvals.length + room.retries.length > 0 || pause !== null
 
   const counts = useMemo<WindowRows>(() => ({ shown: (index) => !isToolActivity(items[index]) }), [items])

@@ -6,6 +6,7 @@ import { Copy, EyeOff, Link, MessageSquareQuote, MessagesSquare, Pencil, Pin, Pi
 import { createContext } from 'react'
 import { announce } from '@/components/announce'
 import { type MenuEntry, separator, tidy } from '@/components/menu'
+import { dateText } from '@/features/thread/dateLabels'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { isLinkable } from '@/model/links/messageRef'
 
@@ -100,10 +101,11 @@ export function messageMenu(actions: MessageActions, state: MenuState, phone: bo
   return tidy([...entries, ...rewindEntries(actions, item)])
 }
 
-/** What ⋯ on the hover bar holds: Copy and Read Aloud are icons of their own and leave it. */
-export function barMenu(actions: MessageActions, state: MenuState): MenuEntry[] {
+/** What ⋯ on the hover bar holds. Beside a bubble that's also the time, Copy and Read Aloud, which are on the bar itself under a message. */
+export function barMenu(actions: MessageActions, state: MenuState, beside: boolean): MenuEntry[] {
   const { item } = state
-  return tidy([...asideEntry(actions, item), ...linkEntry(actions, item), ...unreadEntry(actions, item), ...pinEntry(actions, item), ...rewindEntries(actions, item)])
+  const moved: MenuEntry[] = beside ? [...(item.date === null ? [] : [{ kind: 'note' as const, label: dateText(new Date(item.date)) }]), copyEntry(state), ...readEntry(state), separator] : []
+  return tidy([...moved, ...asideEntry(actions, item), ...linkEntry(actions, item), ...unreadEntry(actions, item), ...pinEntry(actions, item), separator, ...rewindEntries(actions, item)])
 }
 
 function asideEntry({ takeAside }: MessageActions, item: TranscriptItem): MenuEntry[] {
