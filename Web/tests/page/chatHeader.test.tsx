@@ -126,7 +126,23 @@ describe('a computer or browser that isn’t set up', () => {
 })
 
 describe('a message on a wide page', () => {
-  it('has the same actions under it whoever wrote it, and Read Aloud under a Bot’s', async () => {
+  afterEach(() => act(() => labs.setReplyBubbles(true)))
+
+  it('has a few actions beside its bubble, and the rest behind ⋯', async () => {
+    const page = await openPage('/g/{gateway}/c/forge')
+    const reply = [...document.querySelectorAll('article[aria-label^="Forge"]')].at(-1)!
+    const bar = reply.querySelector('.message-bar')!
+    expect([...bar.querySelectorAll('button')].map(nameOf)).toEqual(['React', 'Reply', 'More'])
+    expect(document.querySelector('article[aria-label^="You"] .message-bar')!.querySelectorAll('button')).toHaveLength(2)
+    await page.key(bar.querySelector('button:last-of-type')!, 'Enter')
+    await page.settle(50)
+    expect(menuItems().slice(0, 2)).toEqual(['Copy', 'Read Aloud'])
+    // The time, which has left the bar.
+    expect(document.querySelector('[role=menu]')!.textContent).toMatch(/\d:\d\d/)
+  })
+
+  it('has the same actions under it with bubbles off, whoever wrote it, and Read Aloud under a Bot’s', async () => {
+    labs.setReplyBubbles(false)
     const page = await openPage('/g/{gateway}/c/forge')
     const replies = [...document.querySelectorAll('article[aria-label^="Forge"]')]
     expect(replies.length).toBeGreaterThan(0)

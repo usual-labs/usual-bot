@@ -65,7 +65,7 @@ export interface ItemViewProps {
 
 /**
  * A Bot's message: in bubbles as wide as its text, or, with those off in Labs, its words on the pane, the column's width.
- * On a phone, bubbles in a row share a corner where they meet; on a wide page each message's bar is between them.
+ * On a phone, bubbles in a row share a corner where they meet; on a wide page each message's bar is beside it.
  * `bare`: only pictures that came together, which need none.
  */
 export function AgentBubble({ joinsAbove = false, joinsBelow = false, found = false, bare = false, children }: { joinsAbove?: boolean; joinsBelow?: boolean; found?: boolean; bare?: boolean; children: ReactNode }) {
@@ -87,11 +87,12 @@ export function AgentBubble({ joinsAbove = false, joinsBelow = false, found = fa
   )
 }
 
-/** An item of the conversation. On a wide page a turn starts further down: the rows' own spacing, and as much again unless it joins the reply above. */
+/** An item of the conversation. With bubbles off, a turn on a wide page starts further down: the rows' own spacing, and as much again unless it joins the reply above. */
 export const ItemView = memo(function ItemView(props: ItemViewProps) {
   const { isPhone } = useShell()
+  const { replyBubbles } = useLabs()
   return (
-    <div className={cn('flex w-full min-w-0 flex-col', !isPhone && !props.joinsAbove && 'pt-3')}>
+    <div className={cn('flex w-full min-w-0 flex-col', !isPhone && !replyBubbles && !props.joinsAbove && 'pt-3')}>
       <ItemContent {...props} />
       {props.cards && props.item.content.kind !== 'assistant' && <CardsBelow cards={props.cards} date={props.item.date} />}
     </div>
@@ -111,7 +112,7 @@ function ItemContent({ item, scope, agentName, joinsAbove = false, joinsBelow = 
     case 'assistant':
       return (
         <div className={cn('w-full', joinsAbove && 'phone:-mt-2')}>
-          <MessageRow item={item} text={content.text} author={agentName} isMine={false} readsAloud readingKey={readingKey}>
+          <MessageRow item={item} text={content.text} author={agentName} isMine={false} readsAloud readingKey={readingKey} hasBubble={!isOnlyPictures(content.text)}>
             {/* Each at its own width, and never wider than the row. */}
             <div className="flex w-full min-w-0 flex-col items-start gap-2">
               {!isOnlyCards(content.text) && (
@@ -129,7 +130,7 @@ function ItemContent({ item, scope, agentName, joinsAbove = false, joinsBelow = 
     case 'member': {
       const name = author?.name ?? content.id
       return (
-        <MessageRow item={item} text={content.text} author={name} mention={author?.handle ?? null} isMine={false} readsAloud readingKey={readingKey} bubbleInset={author?.contact ? 38 : 0} files={files}>
+        <MessageRow item={item} text={content.text} author={name} mention={author?.handle ?? null} isMine={false} readsAloud readingKey={readingKey} bubbleInset={author?.contact ? 38 : 0} hasBubble={!isOnlyPictures(content.text)} files={files}>
           <div className="flex w-full min-w-0 items-start gap-2.5">
             {author?.contact && <AgentAvatar contact={author.contact} size={28} showsStatus={false} />}
             <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
@@ -172,7 +173,7 @@ function ItemContent({ item, scope, agentName, joinsAbove = false, joinsBelow = 
       return <PluginCardLine plugin={content.plugin} text={content.text} />
     case 'output':
       return (
-        <MessageRow item={item} text={content.text} author={agentName} isMine={false} readingKey={readingKey}>
+        <MessageRow item={item} text={content.text} author={agentName} isMine={false} readingKey={readingKey} hasBubble={false}>
           <CommandOutput text={content.text} />
         </MessageRow>
       )
