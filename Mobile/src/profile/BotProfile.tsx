@@ -17,6 +17,7 @@ import { gatewayVaults } from '@/model/vault/vaults'
 import { PlainButton } from '../Controls'
 import { botEntries } from '../bots/editBot'
 import { BotAvatar } from '../kit/Avatar'
+import { MoreMark } from '../kit/HeaderButton'
 import { Menu } from '../kit/Menu'
 import { SwitchRow, Tile, type TileColor } from '../kit/more'
 import { openPage, type Page, useBar, usePages } from '../kit/pages'
@@ -24,7 +25,6 @@ import { Group, PageScroll, Row } from '../kit/rows'
 import { navigation } from '../navigation'
 import { phoneAccess } from '../phone/access'
 import { useBotScreens } from '../screen/ways'
-import { Symbol } from '../Symbol'
 import { useTheme } from '../theme'
 import { AlertsSection } from './AlertsSection'
 import { AllowedPage } from './AllowedPage'
@@ -57,15 +57,6 @@ function BotProfile({ gateway, id, close }: { gateway: GatewayModel; id: string;
 
 /** About where its name has gone under the bar, which says it from there. */
 const nameGone = 150
-
-/** The ⋯ at a page's top. */
-export function MoreMark() {
-  return (
-    <View style={styles.more}>
-      <Symbol name="ellipsis" size={20} color={useTheme().ink} />
-    </View>
-  )
-}
 
 function Profile({ gateway, contact }: { gateway: GatewayModel; contact: Contact }) {
   const theme = useTheme()
@@ -212,6 +203,5 @@ const styles = StyleSheet.create({
   name: { fontSize: 26, fontWeight: '700', textAlign: 'center', marginTop: 6 },
   status: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   dot: { width: 8, height: 8, borderRadius: 4 },
-  about: { gap: 4, paddingHorizontal: 16, paddingVertical: 12, alignItems: 'flex-start' },
-  more: { minWidth: 36, minHeight: 36, alignItems: 'center', justifyContent: 'center' }
+  about: { gap: 4, paddingHorizontal: 16, paddingVertical: 12, alignItems: 'flex-start' }
 })

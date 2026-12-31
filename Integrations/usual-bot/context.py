@@ -51,6 +51,19 @@ window.hermes.send("prompt") from a tap, sends that prompt as a hidden message; 
 widget's file, not with prose.
 </usual-bot-context>"""
 
+# Only where the app shows them (`store.shows`), so apart from `TEXT`, which chats have already. The same tag, as
+# that's what an app from before artifacts takes out of a message that has a picture.
+ARTIFACTS_MARKER = '<usual-bot-context about="artifacts" version="1">'
+
+ARTIFACTS = f"""{ARTIFACTS_MARKER}
+For something the user will come back to or change, such as a dashboard, a board, a tracker or a form, make \
+an artifact instead of a widget: a page with data of its own that stays beside the chat, which your routines \
+can keep up to date. Load the skill usual-bot:artifacts, then use make_artifact. Its card shows under your \
+reply by itself, and ::artifact{{id="its-id"}} alone on its own line shows the card of one you made earlier. \
+When the user asks to see a file, an artifact, or your browser or computer, open_in_side_pane opens it \
+beside the chat.
+</usual-bot-context>"""
+
 # Every turn the user starts, and every room turn. Its own tag, so it never passes for `TEXT`.
 # The line before long work is repeated here and holds whatever the voice: Bots with a SOUL voice of
 # their own read a plain "unless your own instructions…" as leave to skip it.
@@ -84,10 +97,10 @@ def _texts(message: dict):
                     yield part["text"]
 
 
-def told(conversation_history) -> bool:
+def told(conversation_history, marker: str = MARKER) -> bool:
     """Whether the chat's history, as the model will next see it, already has the context."""
     return any(
-        MARKER in text
+        marker in text
         for message in conversation_history or []
         if isinstance(message, dict) and message.get("role") == "user"
         for text in _texts(message)

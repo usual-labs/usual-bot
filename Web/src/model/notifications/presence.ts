@@ -19,10 +19,17 @@ export const awayFromReadingSeconds = 120
 /** How often presence repeats while it holds: well inside the plugin's 15 seconds. */
 export const presenceIntervalMs = 5_000
 
+/**
+ * What this app shows that an older one can't. The plugin offers it to a Bot only where you'd see it: it's every
+ * device's, and one of them can have a newer app than the others.
+ */
+export const shownHere = ['artifacts']
+
 export interface PresenceBody {
   device: string
   chat: string | null
   active: boolean
+  shows: string[]
   names?: Record<string, string>
 }
 
@@ -102,7 +109,7 @@ export class PresenceReporter {
     if (!(chat !== null || active || this.reportedChat !== chat || this.reportedActive !== active || namesChanged)) return
     this.reporting = true
     try {
-      await this.sender.send({ device, chat, active, ...(namesChanged ? { names: inputs.names } : {}) }, false)
+      await this.sender.send({ device, chat, active, shows: shownHere, ...(namesChanged ? { names: inputs.names } : {}) }, false)
       this.lastNames = names
       this.reportedChat = chat
       this.reportedActive = active
@@ -118,6 +125,6 @@ export class PresenceReporter {
     if (!device) return
     this.reportedChat = null
     this.reportedActive = false
-    await this.sender.send({ device, chat: null, active: false }, keepalive).catch(() => undefined)
+    await this.sender.send({ device, chat: null, active: false, shows: shownHere }, keepalive).catch(() => undefined)
   }
 }

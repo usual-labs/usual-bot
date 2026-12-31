@@ -158,8 +158,9 @@ How the apps are built, and the traps that come with that, are in [mac.md](mac.m
   `hermes plugins validate` warns on the rest. With no public replacement: `request_secret`
   (`tools.skills_tool`'s capture callback, `human_input_request`, `human_wait_window`), the browser
   flags (`hermes_cli.browser_connect`, `config_backend.write_config_key`, `browser_section`), the
-  dashboard routes' `hermes_cli.web_server_chat`, and `session_surface`, the fallback for a gateway
-  chat labelled `local`, which the public `session_source()` can't name. A missing one turns that
+  dashboard routes' `hermes_cli.web_server_chat`, `session_surface`, the fallback for a gateway
+  chat labelled `local`, which the public `session_source()` can't name, and for artifacts `bots.live_delivery` (waking a
+  Bot) and `profiles._DEFAULT_EXPORT_INCLUDE_ROOT` (the main Bot's backup). A missing one turns that
   feature off rather than stopping a turn. 0.23.6 moved `human_wait_window` with no alias, which put
   typing a secret back on the tool's deadline until the plugin tried the new path first. Check the
   validator's import warnings after each Hermes release.
@@ -193,8 +194,9 @@ How the apps are built, and the traps that come with that, are in [mac.md](mac.m
   unanswered. The reply also stops showing if the link drops; reopening the result reads what was said.
 - **Deleting a Bot can take several seconds.** Hermes stops its gateway first (up to 10 s) before
   removing the folder; the sheet shows Deleting… until the request ends.
-- `/retry` on a message with a photo answers "retry does not support media or unknown content parts".
-  That's the gateway's behaviour: send the message again with the image.
+- **The `/` menu offers `/undo` and `/retry`, which Hermes refuses in a Bot's chat** (`unsupported_command`, seen with
+  its version of 18 December 2026). The chat says so. **Undo** on the message itself works. A Hermes that runs `/retry` answers
+  "retry does not support media or unknown content parts" to one on a message with a photo: send it again with the image.
 - **A real sign-in needs a gated gateway, which loopback isn't.** On `127.0.0.1` Hermes reports no
   `native_pkce`, so the app refuses it. To test sign-in without a real login, set `webapp.enabled`, a
   loopback `webapp.host`, a `webapp.public_url` on an `.invalid` name and
@@ -202,6 +204,11 @@ How the apps are built, and the traps that come with that, are in [mac.md](mac.m
   `HOME` and `HERMES_HOME` in a scratch folder, so it isn't the machine's running gateway. One started
   on the machine's own Hermes home lists every profile in it, and the running gateway picks up a new
   profile by itself.
+- **A gateway that restarts on a very busy Mac can sign everybody out.** Hermes gives each plugin 10 seconds to load,
+  and its own password sign-in is one: past that it's skipped (`Failed to load plugin 'basic': load timed out`), so the
+  gateway refuses every saved sign-in, and the apps drop theirs. Seen on a throwaway gateway with the load at 37,
+  31 December 2026. Restart Hermes, then sign in again. Not fixed: `GET /api/auth/providers` is then without the provider
+  the sign-in came from, so an app could keep it and say the gateway can't sign anybody in.
 - **Connect on Welcome saves the gateway as `http://127.0.0.1:<port>`,** the address it found
   (`Desktop/src/thisMac.ts`). Not verified against a real Hermes: whether Nous sign-in finishes there when
   Web Access registered its callback for the LAN address (`webapp_access.sign_in_address`). An iPhone
@@ -209,6 +216,13 @@ How the apps are built, and the traps that come with that, are in [mac.md](mac.m
 - **A message still on its way to the queue when you Stop lets the hold go (Hermes 1.0).** The
   gateway holds only rows queued at that moment, and a new `prompt.submit` after it releases the
   hold, so the queued messages then run. Not seen; read in `gateway/session_queue_hold.py`.
+- **In a chat this device never showed before, the NEW line follows the newest reply** until you leave it. With no time you
+  last read it, the line counts back from the end (`newLineItem` in `Web/src/model/chat/readState.ts`). The demo's Atlas
+  starts that way.
+- **A message that waited beside a background result can show with Hermes's labels** (`[User message]`,
+  `[Internal notification, not user input]`), and the result with it: Hermes may run the two as one turn and keep them
+  as one row (`gateway/session_queue_batch.py`, since 17 December 2026). Not seen: tried with a background command, each had a
+  turn of its own.
 
 ## Calls
 
@@ -304,9 +318,11 @@ How the apps are built, and the traps that come with that, are in [mac.md](mac.m
   reads the categories back first, the usual workaround), and an answer after a restart or a long sleep.
   The time-sensitive entitlement has to be on the App ID; Xcode's automatic signing adds it, a hand-made
   profile doesn't.
-- **`told.json` is written by two processes:** the gateway as it notifies and the dashboard or Webapp
-  as you read. `store._shared` takes a file lock as well as the thread lock; on Windows, without
-  `fcntl`, it holds only within one process.
+- **On a Windows gateway the plugin's locks hold only within one process,** as there's no `fcntl`. Two
+  processes write `told.json`: the gateway as it notifies and the dashboard or Webapp as you read
+  (`store._shared`). Two also write what's known about an artifact, and its page: the Bot's tools and the app
+  (`artifacts.locked`). So one of two changes at the same moment can be lost. An artifact's data isn't at risk: SQLite
+  has locks of its own there. Not tried on Windows.
 - **`log` in zsh is a builtin.** Read the unified log with `/usr/bin/log show`.
 - **APNs from `wrangler dev` fails:** workerd has no HTTP/2 client. Deployed Workers reach APNs
   through Cloudflare's proxy.
@@ -329,9 +345,9 @@ How the apps are built, and the traps that come with that, are in [mac.md](mac.m
 - **A mute's end is the device's clock and time zone.** "Until tomorrow morning" is 8:00 where you
   set it; another device in another time zone shows the same moment in its own time.
 
-- **A side chat's reply reaches the iPhone as its Bot's.** The plugin pushes for every session of a Bot, so the
-  notification doesn't name the side chat, and opens the Bot's main chat, where the reply isn't. From source. The
-  fix is the plugin's, and waits for its next version, as each one restarts everybody's Hermes.
+- **A side chat's reply notifies no iPhone,** as there are no side chats there to open. The plugin can't tell one from
+  a main chat, so the app says which is which as it opens them (`PUT /chats/{session}?side=true`). With an app or a
+  plugin before Artifacts, its reply still arrives as the Bot's own, and opens the main chat, where it isn't.
 
 ## Siri and Shortcuts
 
@@ -369,8 +385,31 @@ How the apps are built, and the traps that come with that, are in [mac.md](mac.m
   the list isn't kept, so straight after launch, offline, it can show.
 - **A turn started elsewhere that wrote no reply can put the previous prompt in twice**
   (`finishTurnElsewhere` in `Web/src/model/chat/threadSideWork.ts` takes the user row before the last
-  assistant row). A widget's turn often writes no reply, so a hidden row after that reply skips the
-  insert; a typed turn with no reply still has the bug.
+  assistant row). A widget's turn often writes no reply, and Hermes lists no hidden row, so it isn't looked up
+  once the queue has named it. What an artifact's page sent after that reply counts instead. A typed turn with
+  no reply still has the bug.
+
+## Artifacts
+
+- **A page set on it can still send data out, with WebRTC from a frame it makes itself** (`srcdoc`). No browser
+  keeps a rule for WebRTC yet: Chrome ignores `webrtc 'block'`, and both engines sent packets.
+  `Web/shared/artifactFrame.ts` takes WebRTC from the page, which stops a library that just uses it, but a frame made inside
+  has its own. Accepted: the Bot that wrote the page has the same data, and the web.
+  Everything else tried stays in, in both engines (31 December 2026): going to another address 8 ways, frames in frames,
+  forms, pictures, scripts, `fetch`, beacons, sockets, workers, prefetch and `ping`. Before changing the frame, or
+  `FrameView`'s `sites`, try them again. Asking for a site's address (`dns-prefetch`) wasn't tried.
+- **Words in the data can still press the page's own button,** if the page shows rows as HTML: a planted `<label for>`
+  spread over the page does, at your next tap (31 December 2026, both engines; of 20 kinds of markup the only one left). It
+  sends what the page's script sends for that button, and you see it in the chat. Bots are told to use `textContent`.
+- **An app from before artifacts shows the plain text of what it can't draw,** once a newer one brought them to the gateway:
+  the `::artifact{id="…"}` line a room or a routine has, the message that wakes a Bot about your changes, and what a page
+  sent, as a message of yours with its tag. It passes with the update; Hermes's own apps go on showing that last one so.
+- **A backup can catch an artifact's data halfway through a write,** as Hermes copies the files as they are
+  (`export_profile`), a Bot's own chats included. Not seen: it takes a write in the same few milliseconds.
+- **What a page sent can turn up in search as yours,** when the gateway finds it in a chat this app hasn't loaded whole and
+  its snippet holds nothing but the page's words (`isPagePromptPiece`). Opening it then finds nothing.
+- **Each window keeps its own tabs in one place on this Mac,** so with two windows on the same chat the last one to change
+  them wins. A tile's picture taken in another window shows after a relaunch.
 
 ## Bot computer
 

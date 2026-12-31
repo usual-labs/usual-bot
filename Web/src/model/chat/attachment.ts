@@ -2,7 +2,7 @@
  * A file to send with a message: an image the Bot looks at, or any other file it can open with its
  * tools. The browser hands one over as a `File` or `Blob`; `bytes` are read when it's sent.
  */
-import { parseWidgetDirective } from '@/model/chat/widgetDirective'
+import { drawnLineWords } from '@/model/chat/drawnLine'
 import { withoutSpeechPaths } from '@/model/chat/spokenAudio'
 
 export type AttachmentKind = 'image' | 'file'
@@ -115,14 +115,14 @@ export function splitAttachments(message: string): { text: string; attachments: 
   return { text: captionOnly ? '' : text, attachments }
 }
 
-/** A message's words alone, for search and one-line previews: no attachments, quotes, widgets, voice files or Markdown marks, links by their words and a table's cells between dots. */
+/** A message's words alone, for search and one-line previews: no attachments, quotes, widgets, artifacts, voice files or Markdown marks, links by their words and a table's cells between dots. */
 export function plainMessage(text: string): string {
   const lines = splitAttachments(text).text.split(/\r?\n/).filter((line) => line !== '')
   // A reply's quote is another message, which has its own hit.
   while (lines.length > 0 && lines[0].startsWith('> ')) lines.shift()
   const words = lines.flatMap((raw) => {
     let line = withoutSpeechPaths(raw.replace(/^[ \t]+|[ \t]+$/g, ''))
-    if (line === null || line.startsWith('MEDIA:') || parseWidgetDirective(line) !== null) return []
+    if (line === null || line.startsWith('MEDIA:') || drawnLineWords(line) !== null) return []
     for (const mark of ['#', '>', '- ', '* ', '+ ']) {
       while (line.startsWith(mark)) line = line.slice(mark.length)
       line = line.replace(/^[ \t]+|[ \t]+$/g, '')

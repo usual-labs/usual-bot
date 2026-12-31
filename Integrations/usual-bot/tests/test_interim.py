@@ -2,6 +2,7 @@
 
 import importlib.util
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -28,9 +29,12 @@ TYPED = [{"role": "user", "content": "Find me a cake for Friday"}]
 class InterimTests(unittest.TestCase):
     def setUp(self):
         self.pushed: list[tuple[str, str]] = []
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
         for patcher in (
             mock.patch.object(push, "_push_unless_hidden", lambda kind, title, text, chat, interim=False: self.pushed.append((text, interim))),
             mock.patch.object(push, "_profile", return_value="hermes"),
+            mock.patch.object(push.store, "_root", return_value=Path(folder.name)),
         ):
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -47,6 +51,18 @@ class InterimTests(unittest.TestCase):
         self.assertEqual(
             self.pushed, [("On it. Looking for bakeries.", True), ("Here are the best ones.", False)]
         )
+
+    def test_a_side_chat_is_quiet_after_compression_too(self):
+        push.store.note_chat("s", side=True)
+        self.start("t1")
+        push.on_interim(text="Looking.", surface="desktop", turn_id="t1")
+        push.on_reply(assistant_response="Found it.", platform="desktop", conversation_history=TYPED, session_id="s")
+        plugin._before_turn(session_id="s2", parent_session_id="s", platform="desktop", conversation_history=TYPED, user_message="", turn_id="t2")
+        push.on_interim(text="Looking again.", surface="desktop", turn_id="t2")
+        push.on_reply(assistant_response="Found more.", platform="desktop", conversation_history=TYPED, session_id="s2")
+        self.assertEqual(self.pushed, [])
+        push.on_reply(assistant_response="In the main chat.", platform="desktop", conversation_history=TYPED, session_id="main")
+        self.assertEqual(self.pushed, [("In the main chat.", False)])
 
     def test_a_turn_that_wasnt_seen_starting_is_quiet(self):
         # A side question's fork runs without `pre_llm_call` and shares the chat's surface.

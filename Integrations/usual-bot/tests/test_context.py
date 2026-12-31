@@ -32,9 +32,12 @@ class PluginCase(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        patcher = mock.patch.object(store, "_root", return_value=Path(folder.name))
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        for patcher in (
+            mock.patch.object(store, "_root", return_value=Path(folder.name)),
+            mock.patch.object(plugin.push, "_profile", return_value="scout"),
+        ):
+            patcher.start()
+            self.addCleanup(patcher.stop)
 
     def turn(self, session="s1", history=None, platform="tui", parent="", message="hi"):
         history = history if history is not None else [{"role": "user", "content": message}]
@@ -142,6 +145,55 @@ class ContextTests(PluginCase):
         self.assertIn("first send one short line", context.VOICE)
         self.assertIn("whatever voice", context.VOICE)
         self.assertNotIn("unless your own instructions", context.VOICE)
+
+
+class OlderAppTests(PluginCase):
+    """The plugin is every device's, and one of them can have a newer app than the others: a beta on the Mac updates
+    it under an older iPhone. The app says what it can show as it says which chat you're reading."""
+
+    def setUp(self):
+        super().setUp()
+        store.note_chat("s1")
+
+    def said(self, history=None):
+        return self.turn(history=history)["context"]
+
+    def test_only_an_app_that_shows_artifacts_has_its_bots_told_about_them(self):
+        store.set_open("mac", "scout", True, ["artifacts"])
+        self.assertEqual(self.said(), context.TEXT + "\n\n" + context.ARTIFACTS)
+        store.set_open("mac", "scout", True)
+        self.assertEqual(self.said(), context.TEXT)
+
+    def test_the_one_you_have_the_chat_open_in_counts_before_the_one_you_used_last(self):
+        store.set_open("iphone", "scout", True)
+        store.set_open("mac", "ada", True, ["artifacts"])
+        self.assertFalse(store.shows("artifacts", "scout"))
+        # You're at the Mac, and the iPhone lies there with the chat on its screen.
+        store.set_open("iphone", "scout", False)
+        self.assertTrue(store.shows("artifacts", "scout"))
+
+    def test_with_it_open_nowhere_its_the_app_you_used_last(self):
+        self.assertFalse(store.shows("artifacts", "scout"))
+        store.set_open("iphone", None, True)
+        store.set_open("mac", "scout", True, ["artifacts"])
+        store.set_open("mac", None, False)
+        self.assertTrue(store.shows("artifacts", "scout"))
+        store.set_open("iphone", "ada", True)
+        self.assertFalse(store.shows("artifacts", "scout"))
+
+    def test_told_once_when_an_app_that_shows_them_comes_later(self):
+        store.set_open("mac", "scout", True, ["artifacts"])
+        history = [{"role": "user", "content": "hi", "api_content": "hi\n\n" + context.TEXT}, {"role": "user", "content": "and now?"}]
+        self.assertEqual(self.said(history), context.ARTIFACTS + "\n\n" + context.VOICE)
+        history.insert(1, {"role": "user", "content": "x", "api_content": "x\n\n" + context.ARTIFACTS})
+        self.assertEqual(self.said(history), context.VOICE)
+        # The chat context says it replaces what was said before it, so this goes with it.
+        self.assertEqual(self.said(history[1:]), context.TEXT + "\n\n" + context.ARTIFACTS)
+
+    def test_the_text_is_what_every_app_takes_out_of_a_message(self):
+        # A message with a picture keeps it in its words, and an older app knows only this tag.
+        self.assertTrue(context.ARTIFACTS.startswith("<usual-bot-context ") and context.ARTIFACTS.endswith("</usual-bot-context>"))
+        self.assertNotIn("artifact", context.TEXT)
 
 
 class BotTurnTests(PluginCase):

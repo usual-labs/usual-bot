@@ -3,11 +3,12 @@ import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import { describeError } from '@/gateway/errors'
 import { field, int, nonBlank, rows, str, uuid } from '@/gateway/json'
 import { gatewayHTTP } from '@/gateway/http'
+import { readPagePrompt } from '@/model/artifacts/pagePrompt'
 import { bannerText } from '@/model/chat/notificationBanner'
 import { splitAttachments } from '@/model/chat/attachment'
 import { parseProcesses, sameProcesses } from '@/model/chat/backgroundProcess'
 import type { ChatThread } from '@/model/chat/ChatThread'
-import { hiddenKind, news } from '@/model/chat/gatewayTurn'
+import { news } from '@/model/chat/gatewayTurn'
 import { widgetPrefix } from '@/model/chat/queuedMessage'
 import { shortened } from '@/model/chat/prompts'
 import { plainProcessFailure } from '@/model/chat/resultReports'
@@ -205,8 +206,9 @@ export class ThreadSideWork {
    * Another device's message reaches this one only as a turn starting, without its words. The
    * gateway's queue lists them as soon as the turn starts, but not their images: so the words show
    * now, and the stored row replaces them once the turn ends (`finishTurnElsewhere`). Turns Hermes
-   * starts itself (routines, goals, other Bots' messages, under IDs `["producer",…]` and `bot:…`)
-   * and widget prompts (`widget-…`) wait for the stored row, which says what they were.
+   * starts itself (routines, goals, other Bots' messages, under IDs `["producer",…]` and `bot:…`) wait
+   * for the stored row, which says what they were. A widget's prompt (`widget-…`) shows nowhere, but what
+   * an artifact's page sent does (`pagePrompt.ts`).
    */
   showTurnElsewhere(this: ChatThread, info: unknown) {
     const start = this.elsewhereTurnStart
@@ -215,8 +217,13 @@ export class ThreadSideWork {
     const row = pending.find((candidate) => field(candidate, 'status') === 'started' && field(candidate, 'steering') !== true)
     const id = str(field(row, 'input_id'))
     const text = nonBlank(str(field(row, 'text')))
-    if (id === undefined || ['[', 'bot:', widgetPrefix].some((prefix) => id.startsWith(prefix))) return
+    if (id === undefined || ['[', 'bot:'].some((prefix) => id.startsWith(prefix))) return
     if (this.sentDirectly.has(id) || this.queue.some((item) => item.id === id)) return
+    if (id.startsWith(widgetPrefix) && !readPagePrompt(text ?? '')) {
+      // Hermes lists no hidden row, so looking this one up would find your message before it.
+      this.elsewhereTurnStart = null
+      return
+    }
     if (text === undefined || this.state.hiddenPrompts.includes(text)) return
     const itemId = this.state.insertPrompt({ role: 'user', text, displayKind: str(field(row, 'display_kind')), displayText: str(field(row, 'display_text')), reactions: [] }, start)
     if (itemId !== null) this.elsewherePrompt = { itemId, text }
@@ -245,10 +252,14 @@ export class ThreadSideWork {
       const history = parseHistory(list)
       // Before the reply: you may already have sent the next message from here.
       const reply = history.map((message) => message.role).lastIndexOf('assistant')
+      // A page's turn that only changed its data may have no reply of its own: the one found is the turn before's.
+      const unanswered = history.slice(Math.max(reply, 0)).findLast((message) => message.role === 'user' && readPagePrompt(message.text ?? '') !== null)
+      if (unanswered) {
+        if (!shown) this.state.insertPrompt(unanswered, index)
+        return this.update()
+      }
       const promptIndex = reply < 0 ? -1 : history.slice(0, reply).map((message) => message.role).lastIndexOf('user')
       if (promptIndex < 0) return
-      // A widget's turn that only rewrote its file has no reply of its own: the one found is the turn before's.
-      if (history.slice(reply).some((message) => message.role === 'user' && message.displayKind === hiddenKind)) return
       const prompt = history[promptIndex]
       if (shown) {
         // The same message, or the one shown stays: what you wrote, files and images aside.

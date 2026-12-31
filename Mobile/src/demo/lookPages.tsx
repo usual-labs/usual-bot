@@ -1,7 +1,9 @@
 /** The pages further in, for `look.ts`: each alone, as a sheet. */
+import { profileOf } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { profileFeatures } from '@/model/profile/ProfileFeatures'
 import { gatewayVaults } from '@/model/vault/vaults'
+import { openArtifact } from '../artifacts/ArtifactScreen'
 import { openNewBot } from '../bots/NewBot'
 import { askHermesPage } from '../help/AskHermes'
 import { bringOverPage } from '../help/BringOver'
@@ -42,4 +44,6 @@ export function lookAtPage(gateway: GatewayModel, id: string, at: string) {
   if (at === 'allowed') return openAllowed(gateway, id)
   if (at === 'model' && thread) return openModels(gateway, id, thread)
   if (at === 'context' && thread) return show('Context', () => <ContextPage thread={thread} />)
+  // `at=artifact/signups`.
+  if (at.startsWith('artifact/')) return openArtifact(gateway, contact, contact.kind === 'agent' ? profileOf(contact) : 'scribe', at.slice('artifact/'.length))
 }

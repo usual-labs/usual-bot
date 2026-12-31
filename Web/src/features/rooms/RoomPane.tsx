@@ -25,7 +25,7 @@ import type { WindowRows } from '@/model/chat/transcriptWindow'
 import { newLineItem, type ReadableItem } from '@/model/chat/readState'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { type Contact, makeContact, profileOf } from '@/model/contact'
-import type { ShownFile } from '@/model/pane/tabs'
+import { type ShownFile, widgetIn } from '@/model/pane/tabs'
 import { opensFiles, roomFileAt } from '@/model/rooms/roomFiles'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useGateway, useRoom } from '@/model/react'
@@ -37,6 +37,7 @@ import { ApprovalCard } from '@/features/thread/cards/ApprovalCard'
 import { PauseCard, RetryCard } from '@/features/thread/cards/RoomCards'
 import { ChatContactContext, NoticeLine, WorkingRow } from '@/features/thread/FoldedLines'
 import { WidgetContext, type WidgetChat } from '@/features/thread/InlineWidget'
+import { ArtifactsIn } from '@/features/artifacts/ArtifactCard'
 import { ItemView, type MemberAuthor, UserBubbleContent } from '@/features/thread/ItemView'
 import { MediaContext, type MediaSource } from '@/features/thread/mediaSource'
 import { usePictureViewer } from '@/features/pictures/PictureViewer'
@@ -74,7 +75,11 @@ export function RoomPane({ gatewayId, roomId, header }: { gatewayId: string; roo
           )
         }
         if (room.phase === 'failed') return <LoadFailed text={room.failure ?? `${contact.name} didn’t load.`} onRetry={() => void room.sync()} />
-        return <RoomConversation gateway={gateway} contact={contact} room={room} openFile={openFile} />
+        return (
+          <ArtifactsIn gateway={gateway} contact={contact} room={room}>
+            <RoomConversation gateway={gateway} contact={contact} room={room} openFile={openFile} />
+          </ArtifactsIn>
+        )
       }}
     </ConversationFrame>
   )
@@ -162,7 +167,7 @@ function RoomConversation({ gateway, contact, room, openFile }: { gateway: Gatew
     [gateway.id, gateway.isDemo, room, pictures.open, pictures.openPile, isOnline]
   )
   // A room's widgets can't send: there's no one Bot's chat for a message to go to.
-  const widgets = useMemo<WidgetChat>(() => ({ send: null, turnsEnded: 0, succession: widgetSuccession(items) }), [items])
+  const widgets = useMemo<WidgetChat>(() => ({ send: null, turnsEnded: 0, succession: widgetSuccession(items), openInTab: (file, profile) => navigation.openTab(widgetIn(contact, profile, file)) }), [items, navigation, contact])
   const asked = useAsked(items)
 
   const live = (

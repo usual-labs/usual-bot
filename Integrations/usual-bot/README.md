@@ -9,6 +9,8 @@ A Hermes plugin with what Usual Bot needs from your gateway:
   Usual Bot answers it even when it's closed.
 - **A Bot's browser.** Lets you watch a Bot's browser live, while it runs headless on your gateway.
 - **A shell.** Opens a shell on your gateway's computer in a Bot's terminal drawer on the Mac.
+- **Artifacts.** Lets a Bot make pages with data of their own, such as a board or a dashboard, which
+  open in Usual Bot and its routines keep up to date.
 - **Storage.** Says how much room each Bot and Hermes itself take on your gateway's disk.
 - **Where the Bot is.** Tells a Bot, in the chats Usual Bot opened, that it's talking through
   Usual Bot and what shows there.
@@ -79,8 +81,9 @@ What it sends:
 Helpers, routines and other platforms stay quiet, and so does the reply to a prompt Hermes sends
 itself (a goal's next step), a Bot's reply to another Bot's message (it goes back to that Bot,
 whose own report to you notifies you; an approval or question in it still does), and a Bot you've
-hidden, in Usual Bot or the Hermes app, except in rooms. The reply to a widget's button notifies
-like any other. A chat you're reading on any device, a Mac included, is quiet on all of them. Everything
+hidden, in Usual Bot or the Hermes app, except in rooms. The reply to a button in a widget or an artifact notifies
+like any other. A side chat's reply notifies no iPhone, as it opens only on the Mac. A chat you're reading on
+any device, a Mac included, is quiet on all of them. Everything
 else goes first to the iPhone you're using, or the one you used last, and 20 seconds later to every other
 one, unless you've read that chat by then. While you use the Mac app they all wait
 those 20 seconds, as the Mac tells you itself. Opening a
@@ -208,6 +211,54 @@ Routes, behind the dashboard's sign-in:
   `{"type":"exit","code"}` from the plugin, or `{"type":"resize","cols","rows"}` from the app. Close
   codes: 4401 not signed in, 4404 no such Bot, 4409 the Bot is sandboxed.
 
+## Artifacts
+
+An artifact is an HTML page and a SQLite database, in the folder of the Bot that made it:
+`<profile>/usual-artifacts/<id>/`. There's no server: Usual Bot fetches the page, shows it in a sandbox, and
+passes its reads and writes to the plugin. The Bot's tools and its routines use the same database, and
+Usual Bot hears of a change within a second, whoever made it.
+
+A Bot gets three tools and a guide to read first (the skill `usual-bot:artifacts`):
+
+- `make_artifact` makes one, or changes its page and tables;
+- `artifact_data` reads and changes its data with SQL;
+- `open_in_side_pane` opens an artifact, a file, or the Bot's browser or computer beside the chat. Usual Bot
+  answers whether you see it, and the Bot is told.
+
+What a page, or SQL a Bot wrote, can't do:
+
+- **Reach outside its own file.** SQLite itself refuses `ATTACH`, `VACUUM`, extensions and any `PRAGMA` but
+  the ones that describe the tables ([`artifact_data.py`](artifact_data.py)).
+- **Run on, or fill the disk.** A page's query stops after 5 seconds or 5,000 rows, a Bot's after 20 seconds.
+  A database holds 100 MB, a page 2 MB, and a Bot has at most 200 artifacts.
+- **Load from the internet,** but for scripts, styles and fonts from four public library sites and Google Fonts.
+  A page that needs another site names it and why, and you allow or refuse it. An address on your own
+  network can't be asked for.
+- **Change another Bot's.** Each Bot sees only its own.
+- **Act on the text in it.** A routine can fill an artifact with words from emails or the web, so only a page's
+  scripts act, never its HTML: attributes such as `onclick="…"` don't run, and a page that has one is refused. A page
+  can write to its Bot only right after you press something in it. The Bot is told that the page wrote it, and the
+  chat shows it as a line.
+
+**What it's told about your changes.** Nothing, unless you turn on **Wake a Bot after you change its artifact**
+(Settings › Labs) and then the switch in that artifact's menu. Five minutes after your last change, the Bot
+gets one message with all of them, and each time costs a turn. It goes through the door Hermes gives a
+routine's output (`bots.live_delivery`), which isn't a public Hermes API: without it the switch isn't offered.
+
+Deleting an artifact in Usual Bot deletes its folder, and so does deleting the Bot. There are no earlier versions.
+
+Routes, behind the dashboard's sign-in, each with `?bot=<profile>`:
+
+- `GET /artifacts` lists them, with the tabs the Bot opened that no app has shown yet and whether this
+  Hermes can wake a Bot; `GET /artifacts/<id>` is one with its page.
+- `POST /artifacts/<id>/data` runs `{"statements": [[sql, params], …], "write"}`, all or none. A change also has an
+  `id`: sent again with it, because the answer got lost, it's answered again and not made twice. `age` is how many
+  seconds ago it was first sent. If Hermes started since, nobody can tell whether it was made, and the answer is 409.
+- `PATCH /artifacts/<id>` takes `{"pinned"}`, `{"wake"}` or `{"site": {"host", "allowed"}}`, and
+  `DELETE /artifacts/<id>` deletes it.
+- `POST /artifacts/opened` says what became of a tab a Bot opened: `open`, `quiet` or `phone`.
+- `WS /artifacts/feed` sends each artifact's revisions, at once and whenever one moves.
+
 ## Where the Bot is
 
 Usual Bot's chats reach Hermes the way its terminal UI's do, so a Bot is told it's in a terminal,
@@ -215,7 +266,7 @@ where files it sends print as text. In a chat Usual Bot opened, the plugin adds 
 message: that the Bot is talking through Usual Bot, which isn't Hermes's official app; how to write
 in a messenger (a few short sentences with the answer first, a short line before long work, no
 report sections, unless the Bot's own instructions set another voice); and what shows there
-(Markdown, files with `MEDIA:` lines, and widgets). Every later message you send gets one line
+(Markdown, files with `MEDIA:` lines and widgets). Every later message you send gets one line
 repeating the voice, and that the short line before long work holds whatever voice the Bot's own
 instructions set. The text is in [`context.py`](context.py). It says nothing about you or your
 device.
@@ -227,6 +278,11 @@ line too.
 Hermes keeps the note with that message, so the plugin adds it once per chat, and again only when
 the chat no longer has it, as after compressing the chat. Routines' results and other Bots'
 messages posted in the chat get it too, because they're turns in it. Rooms don't get the note.
+
+Artifacts are a note of their own, added the same way, but only while the Usual Bot you have the chat
+open in can show them, or the one you used last when it's open nowhere. This plugin serves all your
+devices, and one of them can have an older app than the one that brought it here. Each app says what
+it can show as it says which chat you're reading.
 
 A turn another Bot started also gets a short note, every time: the message is from that Bot, not
 you, and the final reply goes back to it, so the Bot writes it to that Bot and keeps it short. For a

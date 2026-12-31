@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { makeDemoGateway } from '@/demo'
 import { demoSearchResults } from '@/demo/search'
 import { GatewayHTTPFailure } from '@/gateway/http'
+import { pagePrompt } from '@/model/artifacts/pagePrompt'
 import { type Contact, makeContact } from '@/model/contact'
 import { GatewayModel } from '@/model/gateway/GatewayModel'
 import type { HistoryMessage } from '@/model/chat/transcriptItem'
@@ -225,6 +226,16 @@ describe('the gateway’s snippets', () => {
     const search = MessageSearch.parse('deploy')!
     for (const role of ['tool', 'system', null]) expect(gatewayHit(result('>>>deploy<<<', role), 'ops', search)).toBeNull()
     expect(gatewayHit(result('>>>deploy<<<'), 'ops', search)?.author).toEqual({ kind: 'agent' })
+  })
+
+  it('leaves out what an artifact’s page sent, which isn’t yours', () => {
+    const search = MessageSearch.parse('next')!
+    const sent = pagePrompt({ id: 'board', name: 'Launch board' }, `What >>>next<<<, ${'and then '.repeat(20)}?`)
+    const words = sent.indexOf('What')
+    // Hermes cuts it anywhere, so also in what comes before the words.
+    const cuts = [sent, `...${sent.slice(40)}`, `...${sent.slice(sent.indexOf('data, not'), words + 60)}...`, `...${sent.slice(words - 9, words + 60)}...`]
+    for (const snippet of cuts) expect(gatewayHit(result(snippet, 'user'), 'atlas', search)).toBeNull()
+    for (const yours of ['The >>>next<<< one', '...set <a href="x">the >>>next<<< one</a>']) expect(gatewayHit(result(yours, 'user'), 'atlas', search)?.author).toEqual({ kind: 'you' })
   })
 
   it('reads Hermes’s page', () => {

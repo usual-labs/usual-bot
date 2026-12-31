@@ -118,13 +118,14 @@ function CallButton({ gateway, contact }: { gateway: GatewayModel; contact: Cont
   return actions.filter(({ id }) => id === 'call').map((action) => <LiveButton key={action.id} action={action} size={hasNameLine ? 44 : 36} look="round" className={floatingButton} />)
 }
 
-/** Shows or hides the side pane. While it's hidden, a dot says the Bot is using its browser or computer. */
+/** Shows or hides the side pane. While it's hidden, a green dot says the Bot is using its browser or computer, and a blue one that it opened a tab there. */
 function PaneButton({ gateway, contact }: { gateway: GatewayModel; contact: Contact }) {
   const panes = useModel(panesOf(gateway))
   const working = useWorkingTabs(contact)
   const { hasNameLine } = useLabs()
-  const { isOpen } = panes.of(contact.id)
+  const { isOpen, unseen } = panes.of(contact.id)
   const inUse = !isOpen && (working.browser || working.computer)
+  const hasNew = !isOpen && unseen !== undefined
   const label = isOpen ? 'Hide Side Pane' : 'Show Side Pane'
   return (
     <IconButton
@@ -134,8 +135,13 @@ function PaneButton({ gateway, contact }: { gateway: GatewayModel; contact: Cont
       size={hasNameLine ? 44 : 36}
       className={cn(floatingButton, isOpen && 'bg-[color-mix(in_srgb,var(--ink)_9%,var(--floating))]')}
       aria-expanded={isOpen}
-      aria-description={inUse ? `${contact.name} is using its ${working.browser ? 'browser' : 'computer'}` : undefined}
-      badge={inUse ? <span aria-hidden="true" className="absolute right-0.5 bottom-0.5 size-[9px] rounded-full bg-online" /> : undefined}
+      aria-description={[inUse && `${contact.name} is using its ${working.browser ? 'browser' : 'computer'}`, hasNew && `${contact.name} opened something in it`].filter(Boolean).join('. ') || undefined}
+      badge={
+        <>
+          {inUse && <span aria-hidden="true" className="absolute right-0.5 bottom-0.5 size-[9px] rounded-full bg-online" />}
+          {hasNew && <span aria-hidden="true" className="absolute top-0.5 right-0.5 size-[9px] rounded-full bg-new-line" />}
+        </>
+      }
       onClick={() => panes.setOpen(contact.id, !isOpen)}
     />
   )

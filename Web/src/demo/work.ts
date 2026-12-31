@@ -36,8 +36,8 @@ const bots: DemoBot[] = [
   {
     id: 'atlas',
     name: 'Atlas',
-    preview: 'Turbopuffer fits best: cheapest at our size, and…',
-    minutesAgo: 14,
+    preview: 'Up 34% on the week before, mostly from yesterday’s post.',
+    minutesAgo: 9,
     about: 'Researches tools, papers and competitors, and writes short recommendations.',
     section: product,
     isPinned: true

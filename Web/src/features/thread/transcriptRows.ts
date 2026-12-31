@@ -1,5 +1,8 @@
 /** What a conversation shows, in order, without the views. */
+import type { ArtifactIcon } from '@/model/artifacts/artifact'
+import { artifactWords } from '@/model/artifacts/words'
 import type { BotExchange } from '@/model/chat/botTalk'
+import type { MadeArtifact } from '@/model/chat/madeArtifacts'
 import { replyWords } from '@/model/chat/nameLine'
 import { parseHelperReport, parseProcessReport } from '@/model/chat/resultReports'
 import { deliveredSpeech, speechTranscripts } from '@/model/chat/spokenAudio'
@@ -72,10 +75,56 @@ export function unansweredFailures(items: readonly TranscriptItem[], running: bo
 
 const noneKept: ReadonlySet<number> = new Set()
 
-/** Whether the chat leaves this out: tool activity, unless it's `kept` (`unansweredFailures`). */
+/** Whether this gets no row of its own: tool activity, unless it's `kept` (`unansweredFailures`), and an artifact's card, which is part of the row before it (`cardsByRow`). */
 export function isHidden(item: TranscriptItem, kept: ReadonlySet<number> = noneKept): boolean {
-  return isToolActivity(item) && !kept.has(item.id)
+  return item.content.kind === 'artifact' || (isToolActivity(item) && !kept.has(item.id))
 }
+
+/** Which items start a row; an exchange with another Bot has one, at its first. */
+export const startsRow = (items: readonly TranscriptItem[], exchanges: readonly BotExchange[], kept: ReadonlySet<number>) => (index: number): boolean => {
+  const inside = exchanges.find(({ start, end }) => start <= index && index < end)
+  return inside ? inside.start === index : !isHidden(items[index], kept)
+}
+
+/** An artifact's card. `id` is `null` for one that's still being written and has no name yet. */
+export interface ShownCard {
+  id: string | null
+  name: string
+  icon: ArtifactIcon
+  isBusy: boolean
+}
+
+/**
+ * The cards of the artifacts each turn made, by the ID of the row they're part of: the message before them, or the
+ * exchange with another Bot they came in. `live`: the ones the running turn is making, which go under what it said
+ * already. With nothing said yet they're under `null`, for the row of what's live.
+ */
+export function cardsByRow(items: readonly TranscriptItem[], exchanges: readonly BotExchange[], kept: ReadonlySet<number>, live: readonly ShownCard[] = [], turnStart = items.length): ReadonlyMap<number | null, readonly ShownCard[]> {
+  if (live.length === 0 && !items.some(({ content }) => content.kind === 'artifact')) return noCards
+  const cards = new Map<number | null, readonly ShownCard[]>()
+  let row: number | null = null
+  let isReply = false
+  items.forEach((item, index) => {
+    const { content } = item
+    const exchange = exchanges.find(({ start, end }) => start <= index && index < end)
+    if (content.kind === 'artifact') {
+      const at = exchange ? items[exchange.start].id : row
+      if (at !== null) cards.set(at, [...(cards.get(at) ?? []), { id: content.id, name: content.name, icon: content.icon, isBusy: false }])
+    } else if (!isHidden(item, kept)) {
+      row = item.id
+      isReply = content.kind === 'assistant' && !exchange && index >= turnStart
+    }
+  })
+  if (live.length > 0) cards.set(isReply ? row : null, live)
+  return cards
+}
+
+const noCards: ReadonlyMap<number | null, readonly ShownCard[]> = new Map()
+
+const unnamed: readonly ShownCard[] = [{ id: null, name: artifactWords.newOne, icon: 'page', isBusy: true }]
+
+/** What the running turn is making, as cards. `isWriting`: one that has no name yet has taken a moment. */
+export const liveCards = (made: readonly MadeArtifact[], isWriting: boolean): readonly ShownCard[] => (made.length === 0 && isWriting ? unnamed : made)
 
 /**
  * The items from `start` in order with the cards at `split`, each of `exchanges` as one row. What's
@@ -109,7 +158,8 @@ export function transcriptRows(items: readonly TranscriptItem[], split: number, 
 export function joins(items: readonly TranscriptItem[], index: number, dates: ReadonlyMap<number, string>, kept: ReadonlySet<number> = noneKept): { above: boolean; below: boolean } {
   const isReply = (item: TranscriptItem | undefined) => item?.content.kind === 'assistant'
   if (!isReply(items[index])) return { above: false, below: false }
-  const shown = (item: TranscriptItem) => !isHidden(item, kept)
+  // A card between them parts them too.
+  const shown = (item: TranscriptItem) => item.content.kind === 'artifact' || !isHidden(item, kept)
   const above = items.slice(0, index).findLast(shown)
   const below = items.slice(index + 1).find(shown)
   return {
@@ -132,7 +182,7 @@ export function startedByWork(items: readonly TranscriptItem[], index: number): 
 }
 
 /** What a turn adds itself. */
-const turnKinds: ReadonlySet<TranscriptItem['content']['kind']> = new Set(['assistant', 'activity', 'progress', 'approvals', 'botAsk', 'notice', 'viewNotice'])
+const turnKinds: ReadonlySet<TranscriptItem['content']['kind']> = new Set(['assistant', 'activity', 'progress', 'approvals', 'botAsk', 'notice', 'viewNotice', 'artifact'])
 
 /** Where the waiting cards sit: after the items there were when they appeared, so a message you send while one waits, and the answer, come after it like any other message. */
 export function cardsIndex(items: readonly TranscriptItem[], anchor: number | null): number {

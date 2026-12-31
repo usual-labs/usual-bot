@@ -20,6 +20,7 @@ import { crashReports } from './outside/crashReports'
 import { phoneAccess } from './phone/access'
 import { api, build, session, socketURL } from './phone/api'
 import { GatewaySocket } from './phone/GatewaySocket'
+import { openPhoneSocket } from './phone/openSocket'
 import { push } from './push/push'
 import { followSignIns } from './start/afterSignIn'
 
@@ -32,6 +33,7 @@ async function startApp(): Promise<AppModel> {
       new GatewayModel({
         summary,
         cache: offlineCache,
+        openSocket: openPhoneSocket,
         makeLink: (id, gateway) =>
           new GatewayLink(id, gateway, { url: socketURL('/api/ws'), socketFactory: () => new GatewaySocket(session(id)) as unknown as WebSocket })
       })

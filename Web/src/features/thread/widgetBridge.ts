@@ -3,7 +3,8 @@
  * is shared/widgetFrame.ts.
  */
 import type { WidgetFrameMessage } from '@shared/widgetFrame'
-import { evaluateWidgetIntent, undelivered, type WidgetAck } from '@/model/chat/widgetIntent'
+import { PageLink, type PageLinkHost } from '@/model/chat/pageLink'
+import type { WidgetAck } from '@/model/chat/widgetIntent'
 
 /** The frame's height stays within these; past the top, the page scrolls inside it. */
 export const minHeight = 120
@@ -47,41 +48,24 @@ export function loadStep(phase: WidgetPhase, runs: boolean, isOnline: boolean, i
   return isOnline ? 'load' : 'waitForGateway'
 }
 
-/** Only these open from a widget, in a new tab. */
-export function openableURL(raw: string): string | null {
-  try {
-    const url = new URL(raw)
-    return ['http:', 'https:', 'mailto:'].includes(url.protocol) ? url.href : null
-  } catch {
-    return null
-  }
-}
-
-export interface WidgetHost {
-  /** The chat a widget's prompts go to; `null` in a room, where a widget can't talk back. */
-  send: ((prompt: string) => Promise<WidgetAck>) | null
-  open: (url: string) => void
+export interface WidgetHost extends PageLinkHost {
   /** The frame's size changed. */
   resized: () => void
-  /** `performance.now()`, for tests. */
-  now?: () => number
 }
 
-/** One running page: its measured size, the taps that let it send, and its prompts. */
+/** One running page: its measured size, and what it says (`PageLink`). */
 export class WidgetSession {
   /** The page's own height, before clamping, and its width once measured. */
   pageHeight: number | null = null
   pageWidth: number | null = null
-  /** When you last tapped or pressed a key in the page. */
-  private tappedAt: number | null = null
-  /** When the page last had a prompt let through, and the tap it used. */
-  private lastSent: number | null = null
-  private spentTap: number | null = null
+  private readonly link: PageLink
 
   constructor(
     private readonly host: WidgetHost,
     private readonly attribute?: number
-  ) {}
+  ) {
+    this.link = new PageLink(host)
+  }
 
   /** The frame's height now. */
   get height(): number {
@@ -93,63 +77,28 @@ export class WidgetSession {
     return (this.pageHeight ?? 0) > maxHeight
   }
 
-  private get now(): number {
-    return this.host.now?.() ?? performance.now()
-  }
-
   /** A message from the frame's private port; `reply` answers a `send`. */
   receive(message: WidgetFrameMessage, reply: (id: number, ack: WidgetAck) => void) {
-    switch (message?.type) {
-      case 'size': {
-        const height = Number(message.height)
-        const width = Number(message.width)
-        if (!Number.isFinite(height) || height <= 0) return
-        let changed = false
-        if (Math.abs(Math.round(height) - (this.pageHeight ?? firstHeight(this.attribute))) > tolerance) {
-          this.pageHeight = Math.round(height)
-          changed = true
-        }
-        // Taken once: following it would shrink a page whose parts are a share of its width, a little more each time.
-        if (this.pageWidth === null && Number.isFinite(width) && width > 0) {
-          this.pageWidth = Math.round(width)
-          changed = true
-        }
-        if (changed) this.host.resized()
-        return
-      }
-      case 'tap':
-        this.tappedAt = this.now
-        return
-      case 'open': {
-        const url = openableURL(String(message.url))
-        if (url) this.host.open(url)
-        return
-      }
-      case 'send': {
-        const id = Number(message.id)
-        if (!this.host.send) {
-          reply(id, undelivered('room', 'This widget can’t send messages here.'))
-          return
-        }
-        const outcome = evaluateWidgetIntent(message.body, this.now, this.tappedAt, this.spentTap, this.lastSent)
-        if ('refused' in outcome) {
-          reply(id, outcome.refused)
-          return
-        }
-        this.lastSent = this.now
-        this.spentTap = this.tappedAt
-        void this.host.send(outcome.prompt).then(
-          (ack) => reply(id, ack),
-          () => reply(id, { ok: false, error: 'undelivered' })
-        )
-        return
-      }
+    if (message?.type !== 'size') return this.link.receive(message, reply)
+    const height = Number(message.height)
+    const width = Number(message.width)
+    if (!Number.isFinite(height) || height <= 0) return
+    let changed = false
+    if (Math.abs(Math.round(height) - (this.pageHeight ?? firstHeight(this.attribute))) > tolerance) {
+      this.pageHeight = Math.round(height)
+      changed = true
     }
+    // Taken once: following it would shrink a page whose parts are a share of its width, a little more each time.
+    if (this.pageWidth === null && Number.isFinite(width) && width > 0) {
+      this.pageWidth = Math.round(width)
+      changed = true
+    }
+    if (changed) this.host.resized()
   }
 
   /** A new page: a tap on the old one doesn't let it send. */
   reset() {
-    this.tappedAt = null
+    this.link.reset()
     this.pageWidth = null
   }
 }

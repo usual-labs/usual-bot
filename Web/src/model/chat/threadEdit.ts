@@ -7,7 +7,7 @@ import type { ChatThread } from '@/model/chat/ChatThread'
 import { goalStep } from '@/model/chat/gatewayTurn'
 import { commandIn, leftOutNotice } from '@/model/chat/slashCommand'
 import { ThreadState } from '@/model/chat/threadState'
-import { type ContentKind, parseHistory, type TranscriptItem } from '@/model/chat/transcriptItem'
+import { type ContentKind, isPrompt, parseHistory, type TranscriptItem } from '@/model/chat/transcriptItem'
 
 /** What replacing an item takes out of the chat with it. */
 export interface RewindCost {
@@ -27,8 +27,10 @@ export function needsConfirmation(cost: RewindCost): boolean {
 }
 
 const fromHermesKinds: ContentKind[] = ['result', 'routine', 'botMessage', 'botAnswer']
+/** What a reply can answer that isn't a message of yours, so there's none to ask again. */
+export const otherPromptKinds: ContentKind[] = [...fromHermesKinds, 'pagePrompt']
 /** Something said, rather than a step, a notice or a list. */
-const messageKinds: ContentKind[] = ['user', 'assistant', 'member', 'background', 'output', 'result', 'routine', 'botMessage', 'botAnswer']
+const messageKinds: ContentKind[] = ['user', 'assistant', 'member', 'background', 'output', 'result', 'routine', 'botMessage', 'botAnswer', 'pagePrompt']
 
 /** What Edit puts back in the message box: the text and any file references. Images went with the old message and would have to be attached again. */
 export function editableText(item: TranscriptItem): string {
@@ -101,8 +103,8 @@ export class ThreadEdit {
 
   /**
    * The Bot's newest reply, when it answers your last message: the one Try Again is offered on. A
-   * reply to something Hermes delivered itself (a routine's result, another Bot's message) has no
-   * message of yours to ask again.
+   * reply to something Hermes delivered itself (a routine's result, another Bot's message), or to what
+   * an artifact's page sent, has no message of yours to ask again.
    */
   get retryReply(): TranscriptItem | null {
     const thread = this as unknown as ChatThread
@@ -111,7 +113,7 @@ export class ThreadEdit {
     const index = last === null ? -1 : items.findIndex((item) => item.id === last.id)
     if (index < 0) return null
     const after = items.slice(index + 1)
-    if (after.some((item) => ['result', 'routine', 'botMessage', 'botAnswer'].includes(item.content.kind))) return null
+    if (after.some((item) => otherPromptKinds.includes(item.content.kind))) return null
     // Nor has a reply to one of a goal's own turns.
     if (after.some((item) => item.content.kind === 'notice' && item.content.text === goalStep)) return null
     return after.filter((item) => item.content.kind === 'assistant').pop() ?? null
@@ -137,7 +139,7 @@ export class ThreadEdit {
     const cost: RewindCost = { messages: 0, fromHermes: 0, steps: 0, reachesBack: false }
     for (const later of this.state.items.slice(index + 1)) {
       const content = later.content
-      if (content.kind === 'user') {
+      if (isPrompt(later)) {
         cost.messages += 1
         cost.reachesBack = true
       } else if (fromHermesKinds.includes(content.kind)) {

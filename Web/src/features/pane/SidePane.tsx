@@ -7,11 +7,14 @@
  */
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import type { MenuEntry } from '@/components/menu'
+import { pin } from '@/features/artifacts/artifactActions'
+import { pinEntry } from '@/features/artifacts/artifactMenu'
 import { PaneStrip, type PaneStripProps, tabIds } from '@/features/pane/PaneStrip'
 import { paneWidth } from '@/features/pane/paneWidth'
 import { TabContent } from '@/features/pane/TabContent'
 import { tabIcon, tabTitle } from '@/features/pane/tabWords'
 import { useInUse } from '@/features/pane/useInUse'
+import { useTabNames } from '@/features/pane/useTabNames'
 import { useWorkingTabs } from '@/features/pane/useWorkingTabs'
 import { useMenuWords } from '@/features/shell/menuBar'
 import { tabPath, useShellNavigation } from '@/features/shell/navigation'
@@ -21,7 +24,8 @@ import { startSideChat } from '@/features/sideChats/startSideChat'
 import { useScreenButtons } from '@/features/screen/ScreenView'
 import { useTerminalButton } from '@/features/terminal/terminalButton'
 import { cn } from '@/lib/utils'
-import type { Contact } from '@/model/contact'
+import { artifactsOf } from '@/model/artifacts/Artifacts'
+import { type Contact, profileOf } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useModel } from '@/model/observable'
 import { panesOf } from '@/model/pane/panes'
@@ -37,6 +41,11 @@ export function SidePane({ gateway, contact, width }: { gateway: GatewayModel; c
   const [adding, setAdding] = useState(false)
   const { inUse, mine } = useInUse(frame, pane.isOpen)
   const closed = useRef({ byMenu: false, at: -Infinity })
+  // For a tab its Bot opens meanwhile (`openedTabs.ts`).
+  useEffect(() => {
+    panes.isInUse = inUse
+    return () => void (panes.isInUse = false)
+  }, [panes, inUse])
 
   const hide = () => {
     const had = frame.current?.contains(document.activeElement)
@@ -89,7 +98,6 @@ export function SidePane({ gateway, contact, width }: { gateway: GatewayModel; c
         pane={pane}
         choose={(tab) => panes.open(contact.id, tab)}
         close={close}
-        closeOthers={(key) => panes.closeOthers(contact.id, key)}
         move={(key, place) => panes.move(contact.id, key, place)}
         openInWindow={(key) => {
           const tab = panes.take(contact.id, key)
@@ -108,15 +116,23 @@ export function SidePane({ gateway, contact, width }: { gateway: GatewayModel; c
 }
 
 /** The tabs, with what follows the chat word by word: the rest of the pane needn't be drawn again for it. */
-function Strip({ gateway, ...props }: Omit<PaneStripProps, 'working' | 'additions' | 'sideChats'> & { gateway: GatewayModel }) {
-  const working = useWorkingTabs(props.contact)
-  const additions = useAdditions(gateway, props.contact)
-  const sideChats = useModel(gateway.sideChats)
-  return <PaneStrip {...props} working={working} additions={additions} sideChats={sideChats} />
+function Strip({ gateway, ...props }: Omit<PaneStripProps, 'working' | 'additions' | 'names' | 'isPinned' | 'extras' | 'closeOthers'> & { gateway: GatewayModel }) {
+  const { contact, pane } = props
+  const working = useWorkingTabs(contact)
+  const additions = useAdditions(gateway, contact)
+  const names = useTabNames(gateway, contact, pane.tabs)
+  // A room member's isn't pinned here: Pin is for its Bot's own Space.
+  const own = (tab: PaneTab) => (tab.kind === 'artifact' && tab.profile === undefined ? names.artifact(tab) : null)
+  const isPinned = (tab: PaneTab) => own(tab)?.isPinned === true
+  const extras = (tab: PaneTab): MenuEntry[] => {
+    const artifact = own(tab)
+    return artifact ? [pinEntry(artifact, () => pin(gateway, contact, artifactsOf(gateway).of(profileOf(contact)), artifact))] : []
+  }
+  return <PaneStrip {...props} working={working} additions={additions} names={names} isPinned={isPinned} extras={extras} closeOthers={(key) => panesOf(gateway).closeOthers(contact.id, key, isPinned)} />
 }
 
 /** What stays behind the tab in view once you've looked at it: going back finds it where you left it, with nothing to read again. */
-const keeps: readonly PaneTab['kind'][] = ['space', 'file', 'roomFile']
+const keeps: readonly PaneTab['kind'][] = ['space', 'file', 'roomFile', 'artifact', 'widget']
 
 /** The tab in view. */
 const Contents = memo(function Contents({ gateway, contact, pane }: { gateway: GatewayModel; contact: Contact; pane: Pane }) {

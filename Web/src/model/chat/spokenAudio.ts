@@ -1,6 +1,6 @@
 /** Voice replies: audio a speech tool made, and the text it was asked to say. */
 import { field, nonBlank, rows, str } from '@/gateway/json'
-import type { ToolStep, TranscriptItem } from '@/model/chat/transcriptItem'
+import { isPrompt, type ToolStep, type TranscriptItem } from '@/model/chat/transcriptItem'
 
 /**
  * Hermes's own, and Fish Audio's plugin (`fishaudio/fish-audio-hermes`), which speaks with its own
@@ -32,8 +32,8 @@ export function speechTranscripts(items: readonly TranscriptItem[], index: numbe
   if (audioPaths.length === 0 || index < 0 || index >= items.length) return {}
   const calls: ToolStep[] = []
   for (let at = index - 1; at >= 0; at--) {
+    if (isPrompt(items[at])) break
     const content = items[at].content
-    if (content.kind === 'user') break
     if (content.kind === 'activity') calls.unshift(...content.steps.filter((step) => speechToolNames.has(step.name) && step.spokenText !== undefined))
   }
   const transcripts: Record<string, string> = {}
@@ -137,7 +137,7 @@ function mediaPath(line: string): string {
 function isLastReplyOfTurn(items: readonly TranscriptItem[], index: number): boolean {
   if (index < 0 || index >= items.length) return false
   for (const item of items.slice(index + 1)) {
-    if (item.content.kind === 'user') return true
+    if (isPrompt(item)) return true
     if (item.content.kind === 'assistant') return false
   }
   return true
@@ -147,8 +147,8 @@ function isLastReplyOfTurn(items: readonly TranscriptItem[], index: number): boo
 function turnFiles(items: readonly TranscriptItem[], index: number): string[] {
   const files: string[] = []
   for (let at = Math.min(index, items.length) - 1; at >= 0; at--) {
+    if (isPrompt(items[at])) return files
     const content = items[at].content
-    if (content.kind === 'user') return files
     if (content.kind === 'activity') files.unshift(...content.steps.filter((step) => speechToolNames.has(step.name)).flatMap((step) => step.audioFiles ?? []))
   }
   return files

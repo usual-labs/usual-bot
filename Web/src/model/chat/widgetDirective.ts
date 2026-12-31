@@ -22,11 +22,17 @@ export function isWidgetPage(directive: WidgetDirective): boolean {
   return ['html', 'htm', 'xhtml'].includes(extension)
 }
 
+/** What a widget is called on its tab, from its file: `work/disk-space.html` is "Disk space". */
+export function widgetName(file: string): string {
+  const words = (file.split(/[\\/]/).filter(Boolean).pop() ?? '').replace(/\.[^.]*$/, '').replace(/[-_\s]+/g, ' ').trim()
+  return words === '' ? 'Widget' : words[0].toUpperCase() + words.slice(1)
+}
+
 /** The directive on `line`, which holds nothing else; `null` for any other line. */
 export function parseWidgetDirective(line: string): WidgetDirective | null {
   const trimmed = line.trim()
   if (!trimmed.startsWith(widgetOpening) || !trimmed.endsWith('}')) return null
-  const values = attributes(trimmed.slice(widgetOpening.length, -1))
+  const values = directiveAttributes(trimmed.slice(widgetOpening.length, -1))
   const file = values.file
   if (!file) return null
   const height = values.height === undefined ? undefined : Number.parseInt(values.height, 10)
@@ -37,7 +43,7 @@ export function parseWidgetDirective(line: string): WidgetDirective | null {
  * `key="value"`, `key='value'` or `key=value`, separated by spaces, as remark-directive reads them.
  * `#id` and `.class` shorthands mean nothing here and are skipped.
  */
-function attributes(text: string): Record<string, string> {
+export function directiveAttributes(text: string): Record<string, string> {
   const result: Record<string, string> = {}
   let rest = text
   for (;;) {

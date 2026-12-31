@@ -196,28 +196,29 @@ def _presence() -> dict[str, dict]:
     return {key: value for key, value in _read("presence.json").items() if isinstance(value, dict)}
 
 
-def set_open(device_id: str, chat: str | None, active: bool | None = None) -> None:
+def set_open(device_id: str, chat: str | None, active: bool | None = None, shows: Iterable[str] = ()) -> None:
     """The chat a device has in front of you, or `None` once it has none. `active` says you're
     using that device; an app from before it said so is in use whenever it has a chat open. A chat
     on a device you aren't using (a Mac you walked away from) isn't being read: it holds no push
-    and doesn't count as read."""
+    and doesn't count as read. `shows`: what its app can show that an older one can't (`shows`)."""
     now = time.time()
     with _lock:
         presence = _presence()
         if chat is None:
             presence.pop(device_id, None)
         else:
-            presence[device_id] = {"chat": chat, "at": now} | ({} if active is None else {"active": active})
+            presence[device_id] = {"chat": chat, "at": now} | ({} if active is None else {"active": active}) | ({"shows": [*shows]} if shows else {})
         _write("presence.json", presence)
         in_use = active or (active is None and chat is not None)
         if not (in_use or chat):
             return
         seen = _read("seen.json")
         used = seen.get("devices", {}) | ({device_id: now} if in_use else {})
+        showing = {key: what for key, what in seen.get("shows", {}).items() if key != device_id} | ({device_id: [*shows]} if shows else {})
         read = seen.get("chats", {})
         if chat and active is not False:
             read = {key: at for key, at in read.items() if key != chat} | {chat: now}
-        _write("seen.json", {"devices": used, "chats": dict(list(read.items())[-TOLD_LIMIT:])})
+        _write("seen.json", {"devices": used, "chats": dict(list(read.items())[-TOLD_LIMIT:]), "shows": showing})
 
 
 def _used(device_ids: list[str]) -> dict[str, float]:
@@ -250,16 +251,32 @@ def read_since(chat: str, since: float) -> bool:
     return isinstance(at, (int, float)) and at >= since
 
 
-def is_open(chat: str) -> bool:
-    """Whether you're reading this chat on any device: then none of them hears about it. Not on a
-    device that said you aren't using it; one that doesn't say (an older app) counts."""
+def _reading(chat: str) -> list[dict]:
+    """What the devices you're reading this chat on said. Not a device that said you aren't using it;
+    one that doesn't say (an older app) counts."""
     now = time.time()
-    return any(
-        entry.get("chat") == chat
+    return [
+        entry
+        for entry in _presence().values()
+        if entry.get("chat") == chat
         and entry.get("active") is not False
         and now - entry.get("at", 0) < PRESENCE_LIFETIME
-        for entry in _presence().values()
-    )
+    ]
+
+
+def is_open(chat: str) -> bool:
+    """Whether you're reading this chat on any device: then none of them hears about it."""
+    return bool(_reading(chat))
+
+
+def shows(what: str, chat: str) -> bool:
+    """Whether the app you're reading this chat in can show `what`, or with it open nowhere, the app you
+    used last. The plugin is every device's, and one of them can have a newer app than the others."""
+    if reading := _reading(chat):
+        return any(what in entry.get("shows", []) for entry in reading)
+    seen = _read("seen.json")
+    used = _used(list(seen.get("devices", {})))
+    return bool(used) and what in seen.get("shows", {}).get(max(used, key=used.get), [])
 
 
 @contextmanager
@@ -348,19 +365,21 @@ def _drop_cleared(device_ids: list[str], chats: list[str]) -> None:
         _write("cleared.json", cleared)
 
 
-def _fresh_chats(now: float) -> dict[str, float]:
+def _fresh_chats(now: float, name: str = "chats.json") -> dict[str, float]:
     return {
         key: used
-        for key, used in _read("chats.json").items()
+        for key, used in _read(name).items()
         if isinstance(used, (int, float)) and now - used < CHAT_LIFETIME
     }
 
 
-def note_chat(session_id: str) -> None:
-    """The app opened this chat: its turns get the chat context."""
+def note_chat(session_id: str, side: bool = False) -> None:
+    """The app opened this chat: its turns get the chat context. ``side``: it's a side chat."""
     now = time.time()
     with _shared("chats"):
         _write("chats.json", _fresh_chats(now) | {session_id: now})
+        if side:
+            _write("sides.json", _fresh_chats(now, "sides.json") | {session_id: now})
 
 
 def is_app_chat(session_id: str, parent_session_id: str = "") -> bool:
@@ -374,6 +393,9 @@ def is_app_chat(session_id: str, parent_session_id: str = "") -> bool:
     if used is None and not (parent_session_id and parent_session_id in chats):
         return False
     if used is None or now - used > _CHAT_REFRESH:
-        with _shared("chats"):
-            _write("chats.json", _fresh_chats(now) | {session_id: now})
+        note_chat(session_id, side=is_side_chat(session_id) or is_side_chat(parent_session_id))
     return True
+
+
+def is_side_chat(session_id: str) -> bool:
+    return bool(session_id) and str(session_id) in _read("sides.json")

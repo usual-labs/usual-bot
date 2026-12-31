@@ -1,8 +1,11 @@
 name: usual-bot
 version: "0.23.0"
-description: "What Usual Bot needs from your gateway: push to your devices and browsers, waking your iPhone for phone tools, a Bot's browser to watch, a shell for its terminal, telling Bots in the app's chats where they are, and a masked field for the secrets they need"
+description: "What Usual Bot needs from your gateway: push to your devices and browsers, waking your iPhone for phone tools, a Bot's browser to watch, a shell for its terminal, telling Bots in the app's chats where they are, a masked field for the secrets they need, and artifacts: pages a Bot writes, with data of their own"
 provides_tools:
   - request_secret
+  - make_artifact
+  - artifact_data
+  - open_in_side_pane
 author: "Usual Labs"
 provides_hooks:
   - post_llm_call

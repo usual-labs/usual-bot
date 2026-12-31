@@ -311,7 +311,7 @@ read at Hermes `2bd378ed1b`. Both apps draw it with the same page (`Web/shared/w
   running stays as it is when the connection drops.
 - **Sandbox.** Each widget is a frame with an opaque origin, no base address (relative assets don't
   load, as in Hermes) and no camera, microphone or downloads. A link (http, https or mailto) opens
-  in the browser; a frame that navigates away is made again. Size, theme and `send` go over a
+  in the browser, right after a tap and once for each, as a script can ask for one too; a frame that navigates away is made again. Size, theme and `send` go over a
   private channel set up before the page's own scripts run, so the page can't fake a size or a tap.
 - **Network is allowed.** Hermes's own preview policy keeps "any http(s) library, image, fetch,
   worker or embed" and isolates by the opaque sandbox, not a source list; agents load chart
@@ -331,7 +331,7 @@ read at Hermes `2bd378ed1b`. Both apps draw it with the same page (`Web/shared/w
 - **Talking back.** `window.hermes.send(prompt)`, and `data-hermes-send="…"` on any clickable
   element, send the prompt as a turn with `display_kind: "hidden"`, as the desktop app does: the
   agent runs and the row is stored, but no chat shows it. `Web/src/model/chat/widgetIntent.ts` checks
-  each call.
+  each call. An [artifact](#artifacts)'s page passes the same checks, but sends a message the chat shows.
   - **The desktop app's gate and answers.** Trimmed; over 500 characters refused, never cut; one a
     second per widget. `send()` resolves with `{ok}` or `{ok:false, error}` using only the desktop
     app's four errors (`invalid`, `too_long`, `throttled`, `undelivered`), so widgets written for it
@@ -1799,8 +1799,8 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
 ## The gateway plugin
 
 - **One plugin, `usual-bot`, in every profile** (`Integrations/usual-bot`): push, the browser and terminal
-  views, waking the iPhone, and telling Bots about the app. Its one agent tool is `request_secret` (below):
-  Hermes shows a plugin's tools in every app, not just ours, so any other tool needs the same case made. The
+  views, artifacts, waking the iPhone, and telling Bots about the app. Its agent tools are `request_secret` (below) and
+  the three for [artifacts](#artifacts): Hermes shows a plugin's tools in every app, not just ours, so any other needs its case made. The
   browser part acts only for Bots with `browser.use_real_profile`, so being in every profile changes nothing
   for the rest. Data stays in the folders of the two plugins it replaced (`~/.hermes/usual-push/`,
   `<profile>/usual-browser/flags.json`), so devices and written flags survived the move.
@@ -2018,8 +2018,14 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
   as the page: a PDF is a page of its own and keeps keys from ours.
 - **Rooms have a smaller one:** Space, Room Details and files. A Browser, Computer or shell belongs to one Bot.
 - **Space, not Library,** is the name for one chat's files, pictures and links: the Library is every chat's.
-- **A dot says the Bot is using it now,** on its tab and, with the pane away, on the pane's button. The pane never
-  opens by itself.
+- **A dot says the Bot is using it now,** on its tab and, with the pane away, on the pane's button.
+- **A Bot can open a tab** (`Web/src/model/pane/openedTabs.ts`), with `open: true` as it makes or changes an artifact, or
+  with `open_in_side_pane`. The call alone says so: the app and the plugin both read it, and a default that each worked out
+  for itself let a Bot say "it's open" when it wasn't. It comes into view only while that chat is on screen, the turn
+  answers something you just asked, the window has room beside the chat and you aren't working in the pane. Otherwise it's
+  added behind, with a blue dot: nothing may open itself over what you're doing. The keyboard stays where it was. The app
+  tells the plugin which of the two it did, and the tool waits up to 3 s for that. With no app there, the tab is kept for a
+  week and added on the next look.
 
 ## Side chats (Mac)
 
@@ -2039,7 +2045,67 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
 - **Two message boxes on one page:** keys, Find and dropped files go to the chat you're working in
   (`data-chat-area`).
 - **Not in rooms, and not on iPhone yet.** One that needs you shows under Waiting on You there and says to answer
-  on the Mac. The rules are in `Web/src/model/sideChats` already.
+  on the Mac, and its replies don't notify it: the app says which chats are side chats (`PUT /chats/<id>?side=true`). The
+  rules are in `Web/src/model/sideChats` already.
+
+## Artifacts
+
+A page a Bot writes, with a database of its own, that opens as a tab on the Mac and full screen on the iPhone. The
+[plugin's README](../../Integrations/usual-bot/README.md#artifacts) has the tools, the limits and the routes; what Bots are
+told is the skill in `Integrations/usual-bot/skills/artifacts`.
+
+- **A page and a SQLite file, no server.** The spec's word was "mini applications a Bot hosts". A process for each would have to be
+  started, kept alive, given a port and reached from an iPhone, on a machine that isn't ours. Here the app shows the
+  page, and its reads and writes go through the plugin. A routine at 8:00 writes the same file with no app open.
+- **The page sends SQL, not calls to an API the Bot would have to design.** The Bot writes both sides, and a database needs no
+  second program. So SQLite's own authorizer decides what a statement may do, never a look at its text.
+- **Never open and close `data.db` beside SQLite** in the plugin, not even to read a few bytes. Its locks belong to the
+  process, and closing any descriptor of the file drops them all: the feed read the change counter that way each second,
+  so another write could get in halfway through one, and in a test that broke the database. `_counter` in
+  `artifact_data.py` keeps one descriptor open for each file.
+- **A change is made once, or the page hears that nobody can tell.** One whose answer got lost goes again under the same ID,
+  and the plugin answers it without making it twice. It has those IDs in memory only, so after a restart it says the change
+  may be saved already, and the page looks again. Told "not saved" of one that was, you'd make it twice.
+- **In the Bot's Hermes folder, not where its commands run:** that folder can be a sandbox or shared by several Bots. So a Bot
+  makes one with tools rather than files, and hears from the result whether you see it and which hosts are blocked.
+  Hermes lists a plugin's tools in every app but defers them (`tool_search`), so they cost a chat nothing until used.
+- **What you change doesn't wake the Bot.** Each wake-up is a paid turn, and ticking a list is ten changes. The Labs switch
+  offers it per artifact, five minutes after the last change and as one message, through `bots.live_delivery`, which isn't a
+  public Hermes API: without it `can_wake` is false and there's no switch.
+- **Its frame is stricter than a widget's** (`Web/shared/artifactFrame.ts`). A widget holds only what its Bot wrote into it;
+  this holds what you typed since. So it loads code from the listed libraries and nothing else, and each other site is your
+  choice, kept on the gateway. The policy also has to stop the page from *going* somewhere, as an address can carry data:
+  the server's `frame-src` does it on the Mac, and on the iPhone, where the frame is the web view's own, `FrameView`'s `sites`
+  and a policy on the page around it.
+- **Only a page's scripts act, never its HTML.** A routine fills an artifact with words from emails and the web, and a page
+  that shows a row as HTML would let them write to the Bot at your next tap. So no `onclick="…"` runs (`script-src-attr`),
+  a widget's `data-hermes-send` isn't read, and the plugin refuses a page with either and tells the Bot what to write instead.
+- **What a page sends is a line in the chat** (`Web/src/model/artifacts/pagePrompt.ts`), where a widget's shows nowhere: its words
+  can come from the data, so you see what your Bot was asked, and the Bot is told the page wrote them. It's an ordinary message
+  whose own words say so, not a hidden one: Hermes never lists those again, so the line was gone once the chat was
+  reopened. The cost is that an app from before this shows it as yours, with its tag. The words show as plain text: a
+  picture in Markdown would load from anywhere.
+- **The plugin is every device's, and their apps can differ:** a Mac on a beta brings it to an iPhone that isn't. So each app
+  says what it shows, with the chat you're reading (`shownHere` in `presence.ts`), and a Bot is told about artifacts only where
+  you'd see one. Each artifact also says which `window.artifact` its page needs (`needs`), and an app with an older one says
+  to update instead of running it. When pages can use something new, raise `artifactVersion` in `Web/shared/artifactFrame.ts`
+  and have the plugin write that number for the pages that use it. Those already there keep theirs.
+- **Offline it's the last copy, and can't be changed.** Changes kept for later would meet a routine's on the gateway, and
+  nobody could say which is right. A page asks the same questions each time it opens, so the answers are kept by question.
+  Its libraries aren't: a frame without an origin of its own doesn't share the browser's cache. The guide tells Bots to need none.
+- **Broken means it failed and shows nothing.** An error with something on screen is a line in the bar, or a page that
+  works but for one button would hide itself. No earlier versions are kept (the user's choice): the Bot is sent the error and mends it.
+- **Its card comes from the tool's call in the chat,** as the history has a call's arguments and never its result. A room gets no
+  tool events, so there the Bot writes `::artifact{id="…"}`. A routine's change is one grey line, not another card.
+- **A Bot can't delete one, and is told when you did,** by name, or its routine would go on writing to it.
+- **The Mac's Space shows a picture of each,** taken once its page has settled and after its data changes, one for light and one
+  for dark. It stays on this Mac with the offline copies and goes with them.
+- **On iPhone there's no list yet:** it opens from its card. A card opens it full screen, as half a sheet would share its swipe with
+  the page's own scrolling.
+- **⌥Space, notifications and sidebar previews name it** and don't run it.
+- **Backups:** Hermes exports a Bot's whole folder, but of the main Bot's, which is all of Hermes's, only the names in
+  `_DEFAULT_EXPORT_INCLUDE_ROOT`. The plugin adds its own there as its routes load, so the app's Back Up has them and
+  `hermes profile export default` in a terminal doesn't.
 
 ## Setting up a Bot's computer or browser
 

@@ -7,7 +7,9 @@ import { appearedAnnouncement, type WaitingCards } from '@/features/thread/annou
 import { useRowStatus } from '@/features/status/useChatStatus'
 import { receivedCount } from '@/features/thread/NewMessagesPill'
 import { useChatEnd } from '@/features/thread/useChatEnd'
-import { cardsIndex, widgetSuccession } from '@/features/thread/transcriptRows'
+import { usePassed } from '@/components/usePassed'
+import { useArtifactList } from '@/features/artifacts/useArtifactsOf'
+import { cardsIndex, liveCards, widgetSuccession } from '@/features/thread/transcriptRows'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import type { FindEarlier } from '@/model/chat/threadEarlier'
 import { type Contact, profileOf } from '@/model/contact'
@@ -54,7 +56,7 @@ export interface ChatProps {
 export function BotChat({ gateway, contact, thread, item, link, taken, asked }: ChatProps & { thread: ChatThread }) {
   useModel(goingOut)
   const { id, name } = contact
-  const { all: items, items: recent, failure, replyTimes, isRunning } = thread.state
+  const { all: items, items: recent, failure, replyTimes, isRunning, madeArtifacts, live, turnStartIndex } = thread.state
   const load = thread.transcriptLoad
   const isReady = thread.phase === 'ready' || items.length > 0
 
@@ -86,7 +88,13 @@ export function BotChat({ gateway, contact, thread, item, link, taken, asked }: 
 
   const newLine = newLineOf(thread, thread.readableItems())
   const isForABot = isRunning && thread.turnIsForABot
-  const said = useMemo(() => chatSaid({ items, load, newLine, cardsAt, failure, times: replyTimes, isRunning, isForABot }), [items, load, newLine, cardsAt, failure, replyTimes, isRunning, isForABot])
+  const artifacts = useArtifactList(gateway, contact)
+  const making = liveCards(madeArtifacts, usePassed(live.artifacts.writingSince, 1500))
+  const turnStart = items.length - recent.length + turnStartIndex
+  const said = useMemo(
+    () => chatSaid({ items, load, newLine, cardsAt, failure, times: replyTimes, isRunning, isForABot, making, turnStart, artifacts }),
+    [items, load, newLine, cardsAt, failure, replyTimes, isRunning, isForABot, making, turnStart, artifacts]
+  )
   const { statusPlace, clearBox } = useLabs()
   const status = useRowStatus(gateway, thread)
   const end = useChatEnd(id, thread)

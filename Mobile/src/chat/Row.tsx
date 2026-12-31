@@ -10,6 +10,7 @@ import { canChangeUnsent } from '@/model/chat/threadOutbox'
 import type { BotMachine } from '@/model/screen/setUpAsk'
 import { useLabs } from '@/model/settings/labs'
 import { Tally } from '@/model/watch/watch'
+import { ArtifactCards, NamedCards, RunLines } from '../artifacts/ArtifactCard'
 import { PlainButton } from '../Controls'
 import { Files } from '../files/source'
 import { BotAvatar } from '../kit/Avatar'
@@ -43,13 +44,17 @@ export const Row = memo(
         return (
           <Dated row={row} joins={row.joinsAbove}>
             <Item row={row} />
+            {row.item.content.kind !== 'assistant' && <ArtifactCards cards={row.cards} date={row.item.date} />}
             {row.time && <Took time={row.time} afterWork={row.afterWork} />}
+            <RunLines lines={row.runs} />
           </Dated>
         )
       case 'exchange':
         return (
           <Dated row={row}>
             <TalkRow row={row} />
+            <ArtifactCards cards={row.cards} date={row.items[0]?.date ?? null} />
+            <RunLines lines={row.runs} />
           </Dated>
         )
       case 'new':
@@ -57,6 +62,12 @@ export const Row = memo(
           <Dated row={row}>
             <NewLine />
           </Dated>
+        )
+      case 'making':
+        return (
+          <View style={styles.row}>
+            <ArtifactCards cards={row.cards} date={null} />
+          </View>
         )
       case 'unsent':
         return <Unsent {...row} />
@@ -144,6 +155,8 @@ function Item({ row }: { row: ItemRow }) {
           <BotSide>
             <Reply text={content.text} item={item.id} said={item.date} spoken={row.spoken} joinsAbove={row.joinsAbove} joinsBelow={row.joinsBelow} />
             <XPosts text={content.text} />
+            <NamedCards text={content.text} date={item.date} />
+            <ArtifactCards cards={row.cards} date={item.date} />
           </BotSide>
         </Said>
       )
@@ -157,6 +170,7 @@ function Item({ row }: { row: ItemRow }) {
           <Titled title={<Heading symbol="arrow.triangle.branch" text={`Background task: ${content.task}`} />}>
             <Reply text={content.result} item={item.id} />
           </Titled>
+          <NamedCards text={content.result} date={item.date} />
         </Said>
       )
     case 'output':
@@ -243,6 +257,7 @@ function Member({ row, text, id }: { row: ItemRow; text: string; id: string }) {
             )}
             {row.files.length > 0 && <RoomFiles files={row.files} />}
             <XPosts text={text} />
+            <NamedCards text={text} date={item.date} author={id} />
           </BotSide>
         </View>
       </Said>

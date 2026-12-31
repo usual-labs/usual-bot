@@ -47,11 +47,11 @@ describe('PresenceReporter', () => {
     const { sent, reporter } = setUp()
     reporter.start()
     await wait(0)
-    expect(sent).toEqual([{ body: { device: 'device-1', chat: 'forge', active: true, names: { forge: 'Forge' } }, keepalive: false }])
+    expect(sent).toEqual([{ body: { device: 'device-1', chat: 'forge', active: true, shows: ['artifacts'], names: { forge: 'Forge' } }, keepalive: false }])
     await wait(5_000)
     await wait(5_000)
     expect(sent).toHaveLength(3)
-    expect(sent[2].body).toEqual({ device: 'device-1', chat: 'forge', active: true })
+    expect(sent[2].body).toEqual({ device: 'device-1', chat: 'forge', active: true, shows: ['artifacts'] })
     reporter.stop()
   })
 
@@ -61,7 +61,7 @@ describe('PresenceReporter', () => {
     await wait(0)
     inputs.focused = false
     await wait(5_000)
-    expect(sent.at(-1)?.body).toEqual({ device: 'device-1', chat: null, active: false })
+    expect(sent.at(-1)?.body).toEqual({ device: 'device-1', chat: null, active: false, shows: ['artifacts'] })
     const count = sent.length
     await wait(20_000)
     expect(sent).toHaveLength(count)
@@ -102,14 +102,14 @@ describe('PresenceReporter', () => {
     await wait(0)
     stopped.reporter.stop()
     await wait(0)
-    expect(stopped.sent.at(-1)).toEqual({ body: { device: 'device-1', chat: null, active: false }, keepalive: false })
+    expect(stopped.sent.at(-1)).toEqual({ body: { device: 'device-1', chat: null, active: false, shows: ['artifacts'] }, keepalive: false })
 
     const leaving = setUp()
     leaving.reporter.start()
     await wait(0)
     leaving.reporter.leave()
     await wait(0)
-    expect(leaving.sent.at(-1)).toEqual({ body: { device: 'device-1', chat: null, active: false }, keepalive: true })
+    expect(leaving.sent.at(-1)).toEqual({ body: { device: 'device-1', chat: null, active: false, shows: ['artifacts'] }, keepalive: true })
     leaving.reporter.stop()
   })
 

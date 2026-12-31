@@ -1,9 +1,10 @@
 /**
- * Work Hermes finished on its own, and what this chat's Bot said to other Bots and heard back. Nobody wrote
- * these to you, so they're lines, not bubbles, with no message actions.
+ * Work Hermes finished on its own, what this chat's Bot said to other Bots and heard back, and what an
+ * artifact's page sent it. Nobody wrote these to you, so they're lines, not bubbles, with no message actions.
  */
-import { CircleCheck, CircleX, CircleAlert, Clock, MessageSquare, Reply, Send, SendHorizontal, SquareTerminal } from 'lucide-react'
+import { CircleCheck, CircleX, CircleAlert, Clock, MessageSquare, MousePointerClick, Reply, Send, SendHorizontal, SquareTerminal } from 'lucide-react'
 import { createContext, useContext } from 'react'
+import { promptWords } from '@/model/artifacts/words'
 import { type BotAnswer, type BotAsk, botDisplayName, botNamed } from '@/model/chat/botTalk'
 import { parseProcessReport, plainProcessFailure } from '@/model/chat/resultReports'
 import type { Contact } from '@/model/contact'
@@ -99,6 +100,15 @@ function OneBotAnswer({ answer }: { answer: BotAnswer }) {
         </FoldedRow>
       )
   }
+}
+
+/** What an artifact's page sent the Bot when you pressed something in it. Its words stay plain: a page wrote them, so no link or picture in them shows. */
+export function PagePromptLine({ name, text }: { name: string; text: string }) {
+  return (
+    <FoldedRow icon={MousePointerClick} label={promptWords.line(name, text)} openLabel={promptWords.from(name)}>
+      <p className="text-[13px] wrap-anywhere whitespace-pre-wrap text-ink select-text">{text}</p>
+    </FoldedRow>
+  )
 }
 
 /** Another Bot's message on its own, outside the fold an exchange usually gets. */

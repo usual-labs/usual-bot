@@ -31,7 +31,7 @@ class Router:
     def _route(self, *_args, **_kwargs):
         return lambda function: function
 
-    get = put = post = delete = websocket = _route
+    get = put = post = patch = delete = websocket = _route
 
     def include_router(self, *_args, **_kwargs):
         pass
@@ -110,9 +110,9 @@ class LiveReloadTests(unittest.TestCase):
         push = self.plugin / "push.py"
         push.write_text(push.read_text().replace("def present(", "def _not_yet_present("))
         api = self.plugin / "dashboard" / "plugin_api.py"
-        api.write_text(
-            api.read_text().replace("plugin.push.present(new.device, new.chat, new.active)", "store.set_open(new.device, new.chat)")
-        )
+        call = "plugin.push.present(new.device, new.chat, new.active, tuple(new.shows[:20]))"
+        self.assertIn(call, api.read_text())
+        api.write_text(api.read_text().replace(call, "store.set_open(new.device, new.chat)"))
         init = self.plugin / "__init__.py"
         init.write_text(init.read_text().replace('VERSION = "', 'VERSION = "0.0.1-older-'))
 

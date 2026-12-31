@@ -1,6 +1,7 @@
 import { Hono, type Context } from 'hono'
 import type { ContentfulStatusCode } from 'hono/utils/http-status'
 import type { AddGatewayRequest, AppInfo, BrowserSignInFinish, PasswordSignInRequest, SharedSettings } from '../shared/api.js'
+import { artifactFrameHTML, artifactFramePath, artifactFramePolicy } from '../shared/artifactFrame.js'
 import { renderedFrameHTML, renderedFramePath, renderedFramePolicy } from '../shared/renderedFrame.js'
 import { widgetFrameHTML, widgetFramePath, widgetFramePolicy } from '../shared/widgetFrame.js'
 import { type AddCloudMachine, addCloudMachine } from './cloud.js'
@@ -78,6 +79,12 @@ export function createApp(store: StateStore) {
   app.get(widgetFramePath, (c) => {
     c.header('Content-Security-Policy', widgetFramePolicy)
     return c.html(widgetFrameHTML)
+  })
+
+  // The document an artifact runs in, with the sites you let it load from (shared/artifactFrame.ts).
+  app.get(artifactFramePath, (c) => {
+    c.header('Content-Security-Policy', artifactFramePolicy((c.req.query('sites') ?? '').split(',')))
+    return c.html(artifactFrameHTML)
   })
 
   // The document a reply's diagram is drawn in, sandboxed by the page (shared/renderedFrame.ts).

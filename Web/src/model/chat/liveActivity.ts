@@ -5,6 +5,7 @@
  */
 import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import { bool, field, int, nonBlank, num, rows, str } from '@/gateway/json'
+import { MadeArtifacts } from '@/model/chat/madeArtifacts'
 
 export type TodoStatus = 'pending' | 'active' | 'done' | 'cancelled'
 
@@ -70,6 +71,8 @@ export function isFallback(payload: unknown): boolean {
 export class LiveActivity {
   todos: Todo[] = []
   helpers: Helper[] = []
+  /** The pages it made or changed this turn. */
+  readonly artifacts = new MadeArtifacts()
   /** Newest to-do snapshot seen; it outlives the turn, as an older one could still arrive. */
   private todoRevision = 0
 
@@ -92,6 +95,8 @@ export class LiveActivity {
       case 'subagent.complete':
         this.updateHelper(event.type, payload)
         break
+      default:
+        this.artifacts.apply(event)
     }
   }
 
@@ -100,6 +105,7 @@ export class LiveActivity {
     const helpers = finished ? this.helpers.filter((helper) => helper.status === 'running') : []
     this.todos = []
     this.helpers = helpers
+    this.artifacts.endTurn()
   }
 
   dropFinishedHelpers() {

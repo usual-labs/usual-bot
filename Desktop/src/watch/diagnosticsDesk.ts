@@ -7,6 +7,7 @@ import type { DesktopAbout, DesktopDiagnostics } from '../../../Web/shared/deskt
 import { ownWindowSizes } from '../chatWindows.js'
 import type { PageIPC } from '../fromPage.js'
 import type { SettingsFile } from '../settings.js'
+import { snapshotPart } from '../snapshot.js'
 import type { Windows } from '../windows.js'
 import { CrashReports } from './crashReports.js'
 import { type LogFile, logFiles } from './logFile.js'
@@ -129,11 +130,13 @@ export function startDiagnostics({ ipc, log, settings, windows }: { ipc: PageIPC
   app.on('will-quit', () => shared.forEach((folder) => rmSync(folder, { recursive: true, force: true })))
   ipc.on('desktop:crash-offered', () => crashes.markOffered())
 
-  ipc.handle<Uint8Array | null>('desktop:snapshot', null, async (_value, sender) => {
+  ipc.handle<Uint8Array | null>('desktop:snapshot', null, async (raw, sender) => {
     const window = BrowserWindow.fromWebContents(sender)
     if (!window?.isVisible() || window.isMinimized()) return null
-    const picture = await sender.capturePage()
-    return picture.isEmpty() ? null : picture.toPNG()
+    const part = snapshotPart(raw, sender.getZoomFactor())
+    const picture = await sender.capturePage(part?.area)
+    if (picture.isEmpty()) return null
+    return (part ? picture.resize({ width: part.wide }) : picture).toPNG()
   })
   ipc.handle('desktop:about', about, () => about)
 }

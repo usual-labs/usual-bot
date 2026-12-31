@@ -4,10 +4,11 @@
  * screen you're at.
  */
 import { local } from '@/lib/storage'
+import { profileOf } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { GatewayStore } from '@/model/gateway/store'
 import { Observable } from '@/model/observable'
-import { chosenTab, emptyPane, newTerminal, type Pane, paneFrom, type PaneTab, steppedTab, tabKey, withoutTab, withTab, withTabAt } from '@/model/pane/tabs'
+import { artifactTab, chosenTab, emptyPane, newTerminal, type Pane, paneFrom, type PaneTab, steppedTab, tabKey, withoutSeen, withoutTab, withQuietTab, withTab, withTabAt } from '@/model/pane/tabs'
 
 export const panesKey = (gatewayId: string) => `panes.${gatewayId}`
 
@@ -28,6 +29,8 @@ export class Panes extends Observable {
   private panes = new Map<string, Pane>()
   private gatewayId: string | null = null
   private readonly closers = new Set<(contactId: string, tab: PaneTab) => void>()
+  /** You're working in the pane, not the chat (`useInUse`): what's in view there stays. */
+  isInUse = false
   /** The tab you last asked for, until it shows: it takes the keyboard, as one that's back with its chat doesn't. */
   private asked: string | null = null
 
@@ -67,6 +70,17 @@ export class Panes extends Observable {
     this.set(contactId, { ...pane, isOpen: true })
   }
 
+  /** The same for a tab its Bot opened: the keyboard stays where it is. */
+  show(contactId: string, tab: PaneTab) {
+    this.open(contactId, tab)
+    this.asked = null
+  }
+
+  /** A tab its Bot opened that isn't to come into view: it waits behind, with a dot. */
+  addQuietly(contactId: string, tab: PaneTab) {
+    this.set(contactId, withQuietTab(this.of(contactId), tab))
+  }
+
   /** Whether you just asked for this tab. Once. */
   takeAsked(contactId: string, key: string): boolean {
     if (this.asked !== askedKey(contactId, key)) return false
@@ -74,9 +88,11 @@ export class Panes extends Observable {
     return true
   }
 
-  /** Shows the pane as you left it, or puts it away with its tabs kept. */
+  /** Shows the pane as you left it, or at what its Bot opened since; or puts it away with its tabs kept. */
   setOpen(contactId: string, isOpen: boolean) {
-    this.set(contactId, { ...this.of(contactId), isOpen })
+    const pane = this.of(contactId)
+    const waits = isOpen && !pane.isOpen ? pane.unseen?.at(-1) : undefined
+    this.set(contactId, { ...pane, isOpen, ...(waits !== undefined && { chosen: waits }) })
   }
 
   /** Terminal's key: the last shell you had open here, or a first one; and away again when one is in view. */
@@ -96,9 +112,9 @@ export class Panes extends Observable {
     for (const contactId of [...this.panes.keys()]) this.take(contactId, key)
   }
 
-  /** Closes the others, Space aside, with this one in view. */
-  closeOthers(contactId: string, key: string) {
-    for (const tab of this.of(contactId).tabs) if (tabKey(tab) !== key) this.close(contactId, tabKey(tab))
+  /** Closes the others with this one in view: not Space, nor those that `stay`. */
+  closeOthers(contactId: string, key: string, stays: (tab: PaneTab) => boolean = () => false) {
+    for (const tab of this.of(contactId).tabs) if (tabKey(tab) !== key && !stays(tab)) this.close(contactId, tabKey(tab))
   }
 
   /** Takes a tab out to show it in a window of its own. What runs in it goes on. */
@@ -126,7 +142,7 @@ export class Panes extends Observable {
 
   private set(contactId: string, pane: Pane) {
     if (pane === this.panes.get(contactId)) return
-    this.panes.set(contactId, pane)
+    this.panes.set(contactId, withoutSeen(pane))
     this.update()
   }
 
@@ -166,6 +182,14 @@ export function panesOf(model: GatewayModel): Panes {
   model.events.on('sideChatGone', (id) => panes.closeEverywhere(tabKey({ kind: 'sideChat', id })))
   panes.onClose((_, tab) => tab.kind === 'sideChat' && model.sideChats.putAway(tab.id))
   return panes
+}
+
+/** A deleted artifact's tab goes from its Bot's pane and from the rooms' that have it. */
+export function closeArtifact(model: GatewayModel, profile: string, id: string) {
+  const panes = panesOf(model)
+  panes.closeEverywhere(tabKey(artifactTab(id, profile)))
+  // Its Bot's own pane doesn't say whose it is, and another Bot's may have one of its own by the same ID.
+  for (const bot of [...model.contacts, ...model.hiddenBots]) if (bot.kind === 'agent' && profileOf(bot) === profile) panes.take(bot.id, tabKey(artifactTab(id)))
 }
 
 GatewayStore.onWipe((gatewayId) => devicePaneStore.save(gatewayId, null))

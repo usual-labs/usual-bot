@@ -32,7 +32,7 @@ _WORK, _REST = 0.02, 0.01  # seconds measured, then left to the gateway, which r
 # What a Bot's home has, by the first part of each entry's name before a dot ("state.db-wal" is "state").
 KINDS = {
     "chats": {"state", "sessions", "memories", "hindsight"},
-    "files": {"workspace", "home", "attachments", "hosted-room-attachments", "images", "assets", "vault", "sandboxes", "plans", "composer-pastes", "scripts"},
+    "files": {"workspace", "home", "attachments", "hosted-room-attachments", "images", "assets", "vault", "sandboxes", "plans", "composer-pastes", "scripts", "usual-artifacts"},
     "skills": {"skills"},
     "temporary": {"cache", "logs", "image_cache", "audio_cache", "models_dev_cache", "provider_models_cache"},
 }

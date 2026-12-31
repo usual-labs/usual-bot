@@ -5,6 +5,7 @@
  * Plain data only, so the offline copy can keep them as they are. Dates are ms since 1970.
  */
 import { field, int, num, rows, str } from '@/gateway/json'
+import type { ArtifactIcon } from '@/model/artifacts/artifact'
 import type { AnsweredApproval } from '@/model/chat/answeredApproval'
 import type { BotAnswer, BotAsk } from '@/model/chat/botTalk'
 import { stripInjectedContext } from '@/model/chat/injectedContext'
@@ -40,6 +41,10 @@ export type Content =
   | { kind: 'botAsk'; ask: BotAsk }
   /** What came back from them, which starts a turn here. */
   | { kind: 'botAnswer'; answers: BotAnswer[] }
+  /** What an artifact's page sent the Bot when you pressed something in it, which started a turn (`pagePrompt.ts`): the page's words, not yours. `name`: what it was called then. */
+  | { kind: 'pagePrompt'; name: string; text: string }
+  /** An artifact the turn made or changed, as its card under the reply (`madeArtifacts.ts`). Named as the turn named it: the card shows what it's called now. */
+  | { kind: 'artifact'; id: string; name: string; icon: ArtifactIcon }
   /** A finished turn's to-do list and the helpers it used, kept where they were shown while it ran. */
   | { kind: 'progress'; todos: Todo[]; helpers: Helper[] }
   /** A card a plugin posted (`pluginCard.ts`): nobody's message, and no turn of the Bot's. `plugin` is its id, empty when Hermes didn't say. */
@@ -69,6 +74,11 @@ export function isReply(item: TranscriptItem): boolean {
   return item.content.kind === 'assistant'
 }
 
+/** Whether `item` is something from your side that the Bot answers: your message, or what an artifact's page sent when you pressed something in it. */
+export function isPrompt(item: TranscriptItem): boolean {
+  return item.content.kind === 'user' || item.content.kind === 'pagePrompt'
+}
+
 /** The words of an item that has them, for search, copy and read state. */
 export function itemText(content: Content): string | undefined {
   switch (content.kind) {
@@ -88,6 +98,7 @@ export function itemText(content: Content): string | undefined {
     case 'botMessage':
       return content.text
     case 'pluginCard':
+    case 'pagePrompt':
       return content.text
     default:
       return undefined
@@ -186,9 +197,10 @@ export function parseHistoryMessage(row: unknown): HistoryMessage | null {
   const metadata = field(row, 'display_metadata')
   const message: HistoryMessage = { role, reactions: reactionList(field(metadata, 'reactions')) }
   if (text !== undefined) message.text = role === 'user' ? stripInjectedContext(text) : text
-  const name = str(field(row, 'name'))
+  const through = role === 'tool' ? callInside(row) : null
+  const name = through?.name ?? str(field(row, 'name'))
   if (name !== undefined) message.name = name
-  const context = str(field(row, 'context'))
+  const context = through ? through.context : str(field(row, 'context'))
   if (context !== undefined) message.context = context
   const toolCallId = str(field(row, 'tool_call_id'))
   if (toolCallId !== undefined) message.toolCallId = toolCallId
@@ -200,10 +212,28 @@ export function parseHistoryMessage(row: unknown): HistoryMessage | null {
   if (displayKind !== undefined) message.displayKind = displayKind
   const displayText = str(field(metadata, 'display_text'))
   if (displayText !== undefined) message.displayText = displayText
-  const args = field(row, 'args')
+  const args = through ? through.args : field(row, 'args')
   if (args !== undefined && args !== null) message.args = args
   if (field(metadata, 'interrupted') === true) message.interrupted = true
   return message
+}
+
+/**
+ * The call inside a `tool_call`, which is how a Bot uses a tool Hermes keeps behind its tool search: every
+ * plugin's, and some of Hermes's own. Live events name the tool itself; a stored row has the wrapper, with one
+ * call in it. `null` for any other row, and for a wrapper Hermes couldn't take apart, which then shows as it is.
+ */
+function callInside(row: unknown): { name: string; args: unknown; context?: string } | null {
+  if (str(field(row, 'name')) !== 'tool_call') return null
+  const args = field(row, 'args')
+  const calls = field(args, 'calls')
+  if (calls !== undefined && rows(calls).length !== 1) return null
+  const call = calls === undefined ? args : rows(calls)[0]
+  const name = str(field(call, 'name'))
+  if (!name) return null
+  const label = rows(field(row, 'labels')).find((each) => str(field(each, 'name')) === name)
+  const context = str(field(label, 'preview'))
+  return { name, args: field(call, 'arguments'), ...(context === undefined ? {} : { context }) }
 }
 
 export function parseHistory(value: unknown): HistoryMessage[] {

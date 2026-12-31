@@ -144,7 +144,7 @@ const isImage = (path: string) => fileKind(path) === 'image'
 
 /** A reply that's only two or more pictures: a pile, with no words. */
 export function isOnlyPictures(text: string): boolean {
-  const blocks = messageBlocks(text)
+  const blocks = messageBlocks(text).filter(({ kind }) => kind !== 'artifact')
   return blocks.length > 1 && blocks.every((block) => block.kind === 'media' && isImage(block.path))
 }
 
@@ -158,7 +158,8 @@ type Drawn = { key: string } & ({ markdown: string; shading: Shading | null } | 
 
 /**
  * A reply as its blocks: Markdown, then each file and widget where the reply put it, and the
- * images and documents its words name under them, each once.
+ * images and documents its words name under them, each once. An artifact's card isn't among them: it goes
+ * under the message (`ItemView`).
  */
 export const MessageBody = memo(function MessageBody({ text, place, spokenTexts, detects = false, said = null }: { text: string; place: WidgetPlace | null; spokenTexts?: Record<string, string>; detects?: boolean; said?: number | null }) {
   const blocks = messageBlocks(text)
@@ -178,7 +179,7 @@ export const MessageBody = memo(function MessageBody({ text, place, spokenTexts,
         drawn.push({ key: `n${index}${path}`, path })
       }
     } else if (block.kind === 'media') drawn.push({ key: `f${index}${block.path}`, path: block.path, voice: block.voice })
-    else drawn.push({ key: `w${index}${block.directive.file}`, widget: block.directive })
+    else if (block.kind === 'widget') drawn.push({ key: `w${index}${block.directive.file}`, widget: block.directive })
   })
   const parts = gatherPictures(drawn, (part) => 'path' in part && isImage(part.path)).map((run, index) => {
     // By its place and its first picture, so one more only changes the count.

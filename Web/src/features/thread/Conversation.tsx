@@ -4,6 +4,9 @@
  */
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { announce } from '@/components/announce'
+import { usePassed } from '@/components/usePassed'
+import { CardsBelow } from '@/features/artifacts/ArtifactCard'
+import { RunLines, useRunLines } from '@/features/artifacts/RunLines'
 import { composerState, useComposerState } from '@/features/composer/composerState'
 import { selectedRange } from '@/features/composer/selectionReply'
 import { quoted, quoteOfMessage, quoteOfSelection } from '@/features/composer/quotes'
@@ -25,7 +28,7 @@ import { LiveScreenCard } from '@/features/screen/LiveScreenCard'
 import { useLiveScreen } from '@/features/screen/useLiveScreen'
 import { useApp } from '@/model/react'
 import { mediaHub } from '@/model/screen/mediaHub'
-import type { ShownFile } from '@/model/pane/tabs'
+import { type ShownFile, widgetIn } from '@/model/pane/tabs'
 import { useLabs } from '@/model/settings/labs'
 import { appearedAnnouncement, type WaitingCards } from '@/features/thread/announcements'
 import { ApprovalCard } from '@/features/thread/cards/ApprovalCard'
@@ -58,7 +61,7 @@ import { startSideChat } from '@/features/sideChats/startSideChat'
 import { isOwnWindow } from '@/lib/ownWindow'
 import { isSideChatId } from '@/model/sideChats/sideChat'
 import { useExportShortcut } from '@/features/thread/ExportChatSheet'
-import { cardsIndex, isHidden, joins, type Row, shownItem, spokenTexts, startedByWork, transcriptRows, unansweredFailures, widgetSuccession } from '@/features/thread/transcriptRows'
+import { cardsByRow, cardsIndex, isHidden, joins, liveCards, type Row, shownItem, spokenTexts, startedByWork, startsRow, transcriptRows, unansweredFailures, widgetSuccession } from '@/features/thread/transcriptRows'
 
 export function Conversation({ gateway, contact, thread, openFile }: { gateway: GatewayModel; contact: Contact; thread: ChatThread; openFile: (file: ShownFile) => void }) {
   const route = useShellRoute()
@@ -138,10 +141,13 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
   const keptFailures = useMemo(() => unansweredFailures(items, running), [items, running])
   const datedItems = useMemo(() => items.filter((item) => !isHidden(item, keptFailures)), [items, keptFailures])
   /** What makes a row, for how much of the chat is built: a folded exchange is one, and hidden tool lines none. */
-  const counts = useMemo<WindowRows>(
-    () => ({ exchanges, shown: (index) => { const inside = exchanges.find((exchange) => exchange.start <= index && index < exchange.end); return inside ? inside.start === index : !isHidden(items[index], keptFailures) } }),
-    [exchanges, items, keptFailures]
-  )
+  const counts = useMemo<WindowRows>(() => ({ exchanges, shown: startsRow(items, exchanges, keptFailures) }), [exchanges, items, keptFailures])
+  const { madeArtifacts, live, turnStartIndex } = thread.state
+  const making = liveCards(madeArtifacts, usePassed(live.artifacts.writingSince, 1500))
+  const turnStart = items.length - thread.state.items.length + turnStartIndex
+  const artifactCards = useMemo(() => cardsByRow(items, exchanges, keptFailures, making, turnStart), [items, exchanges, keptFailures, making, turnStart])
+  // A side chat is a copy of the main one, which has the routines' news.
+  const updates = useRunLines(gateway, side ? null : bot, items, counts)
   const readable = thread.readableItems()
   const newLineValue = thread.newLine ? newLineItem(thread.newLine, readable) : null
   const newLine = newLineValue === null ? null : Number(newLineValue)
@@ -150,7 +156,10 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
   const pictures = usePictureViewer(items, agentName, contact.id)
   const media = useMediaContext(gateway, contact, thread, openFile, pictures)
   const turnsEnded = thread.turnsEnded
-  const widgets = useMemo<WidgetChat>(() => ({ send: (prompt) => thread.sendFromWidget(prompt), turnsEnded, succession: widgetSuccession(items) }), [thread, turnsEnded, items])
+  // A side chat is in a tab itself, and one of its own would write to the main chat.
+  const isSide = side !== null
+  const openInTab = useMemo(() => (isSide ? undefined : (file: string, profile: string | null) => navigation.openTab(widgetIn(contact, profile, file))), [isSide, navigation, contact])
+  const widgets = useMemo<WidgetChat>(() => ({ send: (prompt) => thread.sendFromWidget(prompt), turnsEnded, succession: widgetSuccession(items), openInTab }), [thread, turnsEnded, items, openInTab])
   const directory = useMemo<BotDirectory>(() => ({ contacts: gateway.contacts.filter((bot) => bot.kind === 'agent'), open: (id) => navigation.openContact(id) }), [gateway.contacts, navigation])
   const asks = thread.waitingAsks
   const asksKey = [...asks].join('\n')
@@ -212,9 +221,11 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
   const editing = composer.editing
   const renderRow = (row: Row, dates: ReadonlyMap<number, string>): ReactNode => {
     switch (row.kind) {
-      case 'live':
+      case 'live': {
         // The row at the end, or wherever Settings › Labs has it, says Working or Typing.
-        return null
+        const made = artifactCards.get(null)
+        return made ? <CardsBelow cards={made} /> : null
+      }
       case 'cards':
         // Marked, for the status capsule's Show.
         return hasCards ? <div className="contents" data-waiting-cards="">{cards}</div> : cards
@@ -241,6 +252,8 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
           <>
             {date && <DateLabel text={date} />}
             <BotExchangeLine exchange={exchange} items={items} agentName={agentName} scope={contact.id} running={runsForABot && exchange.end === items.length} reveals={inside(jumpedTo)} />
+            {first && artifactCards.has(first.id) && <CardsBelow cards={artifactCards.get(first.id)!} date={first.date} />}
+            <RunLines lines={updates.get(exchange.start)} />
           </>
         )
       }
@@ -260,7 +273,7 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
               <TurnFailureCard thread={thread} failure={failure} contact={bot} />
             ) : (
               <div className={cn('transition-opacity duration-150', editing !== null && item.id > editing && 'opacity-40')}>
-                <ItemView item={shown} scope={contact.id} agentName={agentName} joinsAbove={joined.above} joinsBelow={joined.below} spokenTexts={spokenTexts(shown, items, row.index)} writing={running && isLast} />
+                <ItemView item={shown} scope={contact.id} agentName={agentName} joinsAbove={joined.above} joinsBelow={joined.below} spokenTexts={spokenTexts(shown, items, row.index)} writing={running && isLast} cards={artifactCards.get(item.id)} />
                 {time && isWorthALine(time) && (
                   // As far under the message's bar as the bar is under its words.
                   <div className="wide:mt-2">
@@ -269,6 +282,7 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
                 )}
               </div>
             )}
+            <RunLines lines={updates.get(row.index)} />
           </>
         )
       }

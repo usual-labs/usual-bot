@@ -131,6 +131,15 @@ export interface DesktopTitleBar {
   top: number
 }
 
+/** Part of the window to picture, in the page's pixels, and how many pixels wide to make it. */
+export interface DesktopSnapshotPart {
+  x: number
+  y: number
+  width: number
+  height: number
+  wide: number
+}
+
 /** `window.usualBotDesktop`, from Desktop/src/preload.ts. */
 export interface DesktopBridge {
   readonly version: 1
@@ -201,8 +210,8 @@ export interface DesktopBridge {
     offered(): void
     onChange(handler: (state: DesktopDiagnostics) => void): () => void
   }
-  /** This window as a PNG, for a problem report. `null` while there's nothing to picture. */
-  snapshot?(): Promise<Uint8Array | null>
+  /** This window as a PNG, for a problem report, or part of it, for an artifact's tile. `null` while there's nothing to picture. */
+  snapshot?(part?: DesktopSnapshotPart): Promise<Uint8Array | null>
   about?(): Promise<DesktopAbout>
   /** What the Mac adds around the chats (`desktopMac.ts`). */
   readonly mac?: DesktopMac

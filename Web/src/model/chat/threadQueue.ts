@@ -7,9 +7,9 @@
  */
 import { describeError, errorWords } from '@/gateway/errors'
 import { field, rows, str, uuid } from '@/gateway/json'
+import { readPagePrompt } from '@/model/artifacts/pagePrompt'
 import type { Attachment, AttachmentRef } from '@/model/chat/attachment'
 import type { ChatThread } from '@/model/chat/ChatThread'
-import { hiddenKind } from '@/model/chat/gatewayTurn'
 import { type LostTurn, parseLostTurn } from '@/model/chat/lostTurn'
 import {
   canEditQueued,
@@ -124,9 +124,7 @@ export class ThreadQueue {
       const sessionId = this.sessionId
       const link = this.context.link()
       if (sessionId === null || !link) throw new Error(errorWords.disconnected)
-      const params: Record<string, unknown> = { ...queuedSubmitParams(item), session_id: sessionId, submission_id: item.id }
-      if (item.isFromWidget) params.display_kind = hiddenKind
-      const receipt = await link.request('prompt.submit', params)
+      const receipt = await link.request('prompt.submit', { ...queuedSubmitParams(item), session_id: sessionId, submission_id: item.id })
       if (!this.queue.some((queued) => queued.id === item.id)) return null
       const status = str(field(receipt, 'status'))
       if (status === 'started') this.began(item.id)
@@ -266,11 +264,14 @@ export class ThreadQueue {
   }
 
   showStarted(this: ChatThread, item: QueuedMessage) {
+    const page = item.isFromWidget ? readPagePrompt(item.text) : null
     if (item.isFromWidget) {
-      // Nothing to show: the widget changing is the answer.
       this.widgetTurnRunning = true
-      if (!this.state.isRunning) this.state.beginTurn()
-      return
+      if (!page) {
+        // Nothing to show: the widget changing is the answer.
+        if (!this.state.isRunning) this.state.beginTurn()
+        return
+      }
     }
     const text = queuedShown(item)
     if (this.elsewhereTurnStart !== null) {
@@ -278,6 +279,8 @@ export class ThreadQueue {
       const start = this.elsewhereTurnStart
       this.elsewhereTurnStart = null
       this.state.insertPrompt({ role: 'user', text, reactions: [] }, start)
+    } else if (page) {
+      this.state.promptLocally({ kind: 'pagePrompt', ...page })
     } else if (this.state.isRunning) {
       this.state.steerLocally(text)
     } else {

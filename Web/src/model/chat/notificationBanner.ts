@@ -4,7 +4,7 @@
  * limit.
  */
 import { inlineWords, plainMarkdown } from '@/model/chat/agentAlert'
-import { parseWidgetDirective } from '@/model/chat/widgetDirective'
+import { drawnLineWords } from '@/model/chat/drawnLine'
 
 const limit = 140
 /** What reads as one character, as Swift counts them: a letter with its marks, or joined emoji. `Intl.Segmenter` isn't on iPhone's engine. */
@@ -13,7 +13,7 @@ const abbreviations = new Set(['e.g', 'i.e', 'vs', 'etc'])
 
 /** Lines with nothing to read: attachments, pictures, tables and rules. */
 function isSkipped(line: string): boolean {
-  if (parseWidgetDirective(line) !== null) return true
+  if (drawnLineWords(line) !== null) return true
   if (/^(MEDIA:|@image:|@file:)/.test(line)) return true
   if (line.startsWith('![') && line.includes('](')) return true
   if (line.startsWith('|') || line.endsWith('|')) return true

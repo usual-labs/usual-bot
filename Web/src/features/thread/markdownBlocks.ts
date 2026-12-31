@@ -3,6 +3,7 @@
  * delivery), `::preview` widgets, and lines that are only a file's path. The Markdown between them
  * goes to Streamdown whole on the Mac, and to the iPhone's own renderer.
  */
+import { parseArtifactDirective } from '@/model/artifacts/artifactDirective'
 import { parseWidgetDirective, isWidgetPage, type WidgetDirective } from '@/model/chat/widgetDirective'
 
 export type MessageBlock =
@@ -11,6 +12,8 @@ export type MessageBlock =
   | { kind: 'media'; path: string; voice: boolean }
   /** An HTML page the Bot wrote, run in the message (`::preview{file="…"}`). */
   | { kind: 'widget'; directive: WidgetDirective }
+  /** An artifact's card (`::artifact{id="…"}`). It goes under the message, wherever the line was. */
+  | { kind: 'artifact'; id: string }
 
 export const voiceMarker = '[[audio_as_voice]]'
 
@@ -53,6 +56,12 @@ export function messageBlocks(markdown: string): MessageBlock[] {
   return blocks
 }
 
+/** A message that only shows artifacts' cards, so there's nothing for a bubble to hold. */
+export function isOnlyCards(markdown: string): boolean {
+  const blocks = messageBlocks(markdown)
+  return blocks.length > 0 && blocks.every(({ kind }) => kind === 'artifact')
+}
+
 export function parseBlocks(raw: string): MessageBlock[] {
   const markdown = raw.replace(/\r\n?/g, '\n')
   const blocks: MessageBlock[] = []
@@ -70,6 +79,7 @@ export function parseBlocks(raw: string): MessageBlock[] {
     const trimmed = line.trim()
     if (trimmed.startsWith('```') || trimmed.startsWith('~~~')) inFence = !inFence
     const widget = inFence ? null : parseWidgetDirective(trimmed)
+    const artifact = inFence ? null : parseArtifactDirective(trimmed)
     const media = !inFence && trimmed.startsWith('MEDIA:') ? mediaPath(trimmed.slice('MEDIA:'.length)) : null
     const bare = inFence ? null : mediaPath(trimmed)
     if (!inFence && isDeliveryMarker(trimmed)) continue
@@ -77,6 +87,9 @@ export function parseBlocks(raw: string): MessageBlock[] {
       flush()
       // A file that isn't a page shows as the file, as in Hermes's desktop app.
       blocks.push(isWidgetPage(widget) ? { kind: 'widget', directive: widget } : { kind: 'media', path: widget.file, voice: false })
+    } else if (artifact !== null) {
+      flush()
+      blocks.push({ kind: 'artifact', id: artifact })
     } else if (media) {
       flush()
       blocks.push({ kind: 'media', path: media, voice })

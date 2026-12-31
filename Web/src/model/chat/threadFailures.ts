@@ -6,7 +6,7 @@ import { describeError } from '@/gateway/errors'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import type { LostTurn } from '@/model/chat/lostTurn'
 import { goalStep } from '@/model/chat/gatewayTurn'
-import { editableText } from '@/model/chat/threadEdit'
+import { editableText, otherPromptKinds } from '@/model/chat/threadEdit'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { failureAction, hermesPage, type TurnFailure } from '@/model/chat/turnFailure'
 
@@ -16,7 +16,8 @@ export const carryOnText = 'continue'
 export class ThreadFailures {
   /**
    * Your message the failed turn answered, when it was one: Try Again sends it again. A turn Hermes
-   * started itself (a routine's result, another Bot's message, a goal's next step) has none.
+   * started itself (a routine's result, another Bot's message, a goal's next step), or an artifact's
+   * page, has none.
    */
   get failedMessage(): TranscriptItem | null {
     const thread = this as unknown as ChatThread
@@ -28,8 +29,8 @@ export class ThreadFailures {
     if (index < 0) return null
     const after = items.slice(index + 1)
     if (!after.some((item) => item.id === failure.noticeId)) return null
-    const startedByHermes = after.some(({ content }) => ['result', 'routine', 'botMessage', 'botAnswer'].includes(content.kind) || (content.kind === 'notice' && content.text === goalStep))
-    return startedByHermes ? null : last
+    const answersOther = after.some(({ content }) => otherPromptKinds.includes(content.kind) || (content.kind === 'notice' && content.text === goalStep))
+    return answersOther ? null : last
   }
 
   /** Why the failure's button can't run right now, in words; `null` when it can. */

@@ -133,7 +133,7 @@ const bridge: DesktopBridge = {
     offered: () => ipcRenderer.send('desktop:crash-offered'),
     onChange: (handler) => listen('desktop:diagnostics-changed', handler)
   },
-  snapshot: () => ipcRenderer.invoke('desktop:snapshot'),
+  snapshot: (part) => ipcRenderer.invoke('desktop:snapshot', part),
   about: () => ipcRenderer.invoke('desktop:about'),
   mac
 }

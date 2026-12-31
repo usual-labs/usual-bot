@@ -4,6 +4,7 @@
  * room's log. Chats this app holds only part of are named in `partial`, so the Library can say their
  * older items aren't here. Each chat is read again only from where it grew.
  */
+import { parseArtifactDirective } from '@/model/artifacts/artifactDirective'
 import { refName, splitAttachments } from '@/model/chat/attachment'
 import { isSpeechFile } from '@/model/chat/spokenAudio'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
@@ -127,7 +128,7 @@ export function scanMessage(text: string, sent: boolean): Found[] {
     // A page the Bot runs in the message is a widget, not a file to keep.
     else if (widget) {
       if (!isWidgetPage(widget)) found.push(file(widget.file))
-    } else prose.push(line)
+    } else if (sent || parseArtifactDirective(trimmed) === null) prose.push(line)
   }
   found.push(...scanLinks(prose.join('\n')))
   const seen = new Set<string>()

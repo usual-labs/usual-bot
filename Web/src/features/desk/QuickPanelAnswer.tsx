@@ -6,15 +6,18 @@ import '@/features/thread/thread.css'
 import { TriangleAlert } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { announce } from '@/components/announce'
+import { namedInWords } from '@/features/artifacts/ArtifactCard'
 import { ShellProvider, type ShellUI } from '@/features/shell/ShellContext'
 import { CommandOutput, NoticeLine } from '@/features/thread/FoldedLines'
 import { AgentBubble, UserBubbleContent } from '@/features/thread/ItemView'
 import { MediaContext, type MediaSource } from '@/features/thread/mediaSource'
+import { isOnlyCards } from '@/features/thread/markdownBlocks'
 import { MessageBody } from '@/features/thread/MessageText'
 import { ApprovalCard } from '@/features/thread/cards/ApprovalCard'
 import { CardActions, CardButton, CardNote, CardSurface, CardTitle } from '@/features/thread/cards/Card'
 import { QuestionCard } from '@/features/thread/cards/QuestionCard'
 import type { PanelAnswer, PanelBot, ToMain } from '@/features/desk/desk'
+import { cardWords } from '@/model/artifacts/words'
 import { noticeWords } from '@/model/chat/noticeWords'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 
@@ -106,6 +109,22 @@ function OpenChat({ open }: { open: () => void }) {
   )
 }
 
+/** A Bot's words. An artifact they show is only named: it opens in the chat. */
+function Words({ text }: { text: string }) {
+  return (
+    <>
+      {!isOnlyCards(text) && (
+        <AgentBubble>
+          <MessageBody text={text} place={null} />
+        </AgentBubble>
+      )}
+      {namedInWords(text).map((name) => (
+        <NoticeLine key={name} text={name} />
+      ))}
+    </>
+  )
+}
+
 function Item({ item, authors }: { item: TranscriptItem; authors: Record<string, string> }) {
   const { content } = item
   switch (content.kind) {
@@ -116,26 +135,18 @@ function Item({ item, authors }: { item: TranscriptItem; authors: Record<string,
         </div>
       )
     case 'assistant':
-      return (
-        <AgentBubble>
-          <MessageBody text={content.text} place={null} />
-        </AgentBubble>
-      )
+      return <Words text={content.text} />
     case 'member':
       return (
         <div className="flex flex-col gap-1">
           <span className="text-[13px] font-medium text-secondary-ink">{authors[content.id] ?? content.id}</span>
-          <AgentBubble>
-            <MessageBody text={content.text} place={null} />
-          </AgentBubble>
+          <Words text={content.text} />
         </div>
       )
     case 'background':
-      return (
-        <AgentBubble>
-          <MessageBody text={content.result} place={null} />
-        </AgentBubble>
-      )
+      return <Words text={content.result} />
+    case 'artifact':
+      return <NoticeLine text={cardWords.named(content.name)} />
     case 'notice':
       return <NoticeLine text={noticeWords(content).line} />
     case 'viewNotice':

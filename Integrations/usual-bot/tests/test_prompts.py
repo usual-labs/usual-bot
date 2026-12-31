@@ -224,9 +224,12 @@ class InternalTurnTests(unittest.TestCase):
 
     def setUp(self):
         self.pushed = []
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
         for patcher in (
             mock.patch.object(push, "_push_unless_hidden", lambda kind, title, text, chat, interim=False: self.pushed.append(text)),
             mock.patch.object(push, "_profile", return_value="hermes"),
+            mock.patch.object(push.store, "_root", return_value=Path(folder.name)),
         ):
             patcher.start()
             self.addCleanup(patcher.stop)

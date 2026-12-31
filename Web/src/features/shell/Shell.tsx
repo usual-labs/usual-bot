@@ -45,6 +45,7 @@ import { PhoneList } from '@/features/sidebar/PhoneList'
 import { Sidebar } from '@/features/sidebar/Sidebar'
 import { useSidebarSize, useWindowWidth } from '@/features/sidebar/useSidebarSize'
 import { paneWidth, shownPaneWidth } from '@/features/pane/paneWidth'
+import { useOpenedTabs } from '@/features/pane/useOpenedTabs'
 import { unreadFilterShows, useUnreadOnly } from '@/model/sidebar/unread'
 import { appLock } from '@/lib/appLock'
 import type { AppModel } from '@/model/AppModel'
@@ -88,6 +89,7 @@ function ShellFor({ app, gateway }: { app: AppModel; gateway: GatewayModel }) {
   const beside = shownPaneWidth(useModel(paneWidth).wanted, useWindowWidth())
   const isCovered = hasPane && beside === null
 
+  useOpenedTabs(gateway, isPhone, beside !== null)
   useRouteSync({ app, gateway, route, isPhone, isCovered })
   useAskedTab(gateway, route, isPhone)
   // A message to go to is under a pane that covers the chat.

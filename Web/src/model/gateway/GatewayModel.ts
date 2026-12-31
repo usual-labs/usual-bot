@@ -43,6 +43,7 @@ import { roomContactId, type RoomSummary } from '@/model/rooms/room'
 import { BotMetaWrite } from '@/model/roster/botMetaWrite'
 import { BotPictures } from '@/model/roster/botPictures'
 import { RosterHolds } from '@/model/roster/rosterHolds'
+import { openBrowserSocket, type SocketFactory } from '@/model/screen/socket'
 import type { SidebarBlock } from '@/model/sidebar/blocks'
 import { SideChats } from '@/model/sideChats/SideChats'
 import { isSideChatId } from '@/model/sideChats/sideChat'
@@ -58,6 +59,8 @@ export class GatewayModel extends Observable {
   readonly link: Link | null
   /** The gateway's HTTP API through our server; `null` in the demo. */
   readonly http: GatewayHTTP | null
+  /** Opens a socket of the gateway's other than the link, by our server's address for it (`relayPath`). */
+  readonly openSocket: SocketFactory
   readonly events = new Emitter<GatewayModelEvents>()
 
   /** The Bots and rooms the gateway reports, in its own terms. Show `sidebarContacts` instead. */
@@ -136,6 +139,7 @@ export class GatewayModel extends Observable {
     const named = () => ({ name: this.summary.name, address: this.summary.address })
     this.link = this.isDemo ? null : (options.makeLink ?? ((id, gateway) => new GatewayLink(id, gateway)))(this.id, named)
     this.http = this.isDemo ? null : options.http === undefined ? gatewayHTTP(this.id) : options.http
+    this.openSocket = options.openSocket ?? openBrowserSocket
     this.makeThread = options.makeThread ?? ((context, id, cached) => new ChatThread(context, id, cached))
     this.makeRoom = options.makeRoom ?? ((context, summary, cached) => new RoomThread(context, summary, cached))
     this.drafts = new Drafts(this.isDemo ? null : this.id)

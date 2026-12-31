@@ -2,7 +2,9 @@
  * The values the chat keeps beside its transcript. Plain data, so the offline copy keeps them as they are
  * (but `originals`).
  */
+import { pageAuthor } from '@/model/artifacts/pagePrompt'
 import { type Attachment, type AttachmentRef, refLine, submittedImage } from '@/model/chat/attachment'
+import { hiddenKind } from '@/model/chat/gatewayTurn'
 
 /** Where a message written while the chat couldn't reach the gateway stands (`threadOutbox.ts`). */
 export type OutboxState =
@@ -23,7 +25,7 @@ export interface QueuedMessage {
   isHeld: boolean
   /** The gateway's own name for it, once the gateway has it. */
   admissionId?: string
-  /** A widget's prompt: sent hidden, shown as "From a widget", and only removable. Never held: it's dropped instead. */
+  /** A widget's prompt, or what an artifact's page sent: shown as whose it is (`queuedFrom`), and only removable. Never held: it's dropped instead. */
   isFromWidget?: boolean
   /** Files already on the gateway that go with it. */
   files?: AttachmentRef[]
@@ -36,8 +38,9 @@ export interface QueuedMessage {
 }
 
 /**
- * Starts the submission ID of a widget's prompt, so another device running Usual Bot can tell it
- * from a typed message while the turn runs: the gateway's queue doesn't carry its kind.
+ * Starts the submission ID of a widget's prompt, and of what an artifact's page sent, so another device
+ * running Usual Bot can tell it from a typed message while the turn runs: the gateway's queue doesn't carry
+ * its kind.
  */
 export const widgetPrefix = 'widget-'
 
@@ -74,10 +77,16 @@ export function queuedShown(item: QueuedMessage): string {
   return shownWithFiles(item.text, queuedFiles(item))
 }
 
-/** What `prompt.submit` takes: images by path in `attachments`, always given so the message doesn't take images staged for another, and files named in the text. */
+/**
+ * What `prompt.submit` takes: images by path in `attachments`, always given so the message doesn't take images staged
+ * for another, and files named in the text. A widget's prompt is hidden, and an artifact's says which page wrote it.
+ */
 export function queuedSubmitParams(item: QueuedMessage): Record<string, unknown> {
   const files = queuedFiles(item)
-  return { text: messageWithFiles(item.text, files), attachments: files.filter((ref) => ref.kind === 'image').map(submittedImage) }
+  const params = { text: messageWithFiles(item.text, files), attachments: files.filter((ref) => ref.kind === 'image').map(submittedImage) }
+  if (!item.isFromWidget) return params
+  const author = pageAuthor(item.text)
+  return { ...params, ...(author ? { turn_author: author } : { display_kind: hiddenKind }) }
 }
 
 /** What the offline copy keeps: never the original files. */

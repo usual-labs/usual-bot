@@ -102,6 +102,8 @@ export async function openPage(path: string, options: { phone?: boolean; flags?:
       const element = page.button(name)
       await act(async () => {
         element.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }))
+        // Not lifted, it's a long press, which opens a menu 0.7 s later.
+        element.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }))
         element.click()
       })
     },

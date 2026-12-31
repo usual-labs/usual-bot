@@ -50,8 +50,8 @@ export function BackUpSection({ gateway, contact }: { gateway: GatewayModel; con
     ) : (
       (unavailable ??
       (isMainBot(contact)
-        ? 'Settings, memory, skills and routines. Not keys or chats.'
-        : 'Settings, memory, skills, routines and chats. Not keys.'))
+        ? 'Settings, memory, skills, routines and artifacts. Not keys or chats.'
+        : 'Settings, memory, skills, routines, artifacts and chats. Not keys.'))
     )
   return (
     <ProfileSection footer={<span aria-live="polite">{footer}</span>}>

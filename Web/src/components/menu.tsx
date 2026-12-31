@@ -22,7 +22,7 @@ import {
 import { cn } from '@/lib/utils'
 
 export type MenuEntry =
-  | { kind: 'item'; label: string; icon?: LucideIcon; onSelect: () => void; disabled?: boolean; destructive?: boolean; checked?: boolean; detail?: string }
+  | { kind: 'item'; label: string; icon?: LucideIcon; onSelect: () => void; disabled?: boolean; destructive?: boolean; checked?: boolean; detail?: string; /** What a click does, at the end of the line, when the label is only what it's about. */ does?: string }
   | { kind: 'separator' }
   /** A line of words that does nothing, such as why the items above are off. */
   | { kind: 'note'; label: string }
@@ -63,6 +63,7 @@ function Label({ entry }: { entry: Extract<MenuEntry, { kind: 'item' }> }) {
         {entry.detail && <span className="truncate text-[12px] text-secondary-ink">{entry.detail}</span>}
       </span>
       {entry.checked && <span className="ml-auto pl-3 text-secondary-ink">✓</span>}
+      {entry.does && <span className="ml-auto pl-3 text-[12px] text-secondary-ink">{entry.does}</span>}
     </>
   )
 }

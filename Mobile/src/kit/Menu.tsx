@@ -34,7 +34,7 @@ export function menuItems(entries: MenuEntry[], chosen: Chosen = new Map(), unde
       })
     } else {
       chosen.set(id, entry.onSelect)
-      group.push({ id, title: entry.label, detail: entry.detail, symbol: symbolOf(entry.icon), isDisabled: entry.disabled, isDestructive: entry.destructive, isOn: entry.checked })
+      group.push({ id, title: entry.label, detail: entry.detail ?? entry.does, symbol: symbolOf(entry.icon), isDisabled: entry.disabled, isDestructive: entry.destructive, isOn: entry.checked })
     }
   })
   return { items: groups.length === 1 ? groups[0]! : groups.map((items, index) => ({ id: `${under}group${index}`, title: '', isInline: true, items })), chosen }

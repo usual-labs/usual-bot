@@ -8,6 +8,7 @@ import { stepGroups, verb } from '@/features/thread/activitySummary'
 import { answersTitle, answerTitle, askTitle, peekOf } from '@/features/thread/lineWords'
 import { useReplyElapsed } from '@/features/thread/replyElapsed'
 import { isToolActivity, type WorkingWords } from '@/features/thread/transcriptRows'
+import { promptWords } from '@/model/artifacts/words'
 import { type BotAnswer, type BotAsk, botDisplayName, botNamed, type BotExchange, exchangeSummary } from '@/model/chat/botTalk'
 import { pluginName } from '@/model/chat/pluginCard'
 import { type ReplyStep, type ReplyTime, replyTimeLine, spokenReplyTimeLine, stepTime } from '@/model/chat/replyTime'
@@ -33,22 +34,23 @@ export const WaitingAsks = createContext<ReadonlySet<string>>(new Set())
  * One line that opens onto what's behind it, hung off a thin rail. `isOpen` is for a line that's
  * open by itself while what it says goes on; it folds after, unless you opened it.
  */
-export function Fold({ symbol, danger = false, isOpen = false, label, spoken, children }: { symbol?: string; danger?: boolean; isOpen?: boolean; label: ReactNode; spoken?: string; /** None: there's nothing behind it. */ children?: ReactNode }) {
+export function Fold({ symbol, danger = false, isOpen = false, label, openLabel = label, spoken, children }: { symbol?: string; danger?: boolean; isOpen?: boolean; label: ReactNode; /** In its place while it's open, for a label that starts what's behind it. */ openLabel?: ReactNode; spoken?: string; /** None: there's nothing behind it. */ children?: ReactNode }) {
   const theme = useTheme()
   const hold = useHold()
   const [chosen, setChosen] = useState<boolean | null>(null)
   const opens = children !== undefined && children !== null && children !== false
   const open = opens && (chosen ?? isOpen)
+  const shown = open ? openLabel : label
   return (
     <View style={styles.fold}>
       <PlainButton {...hold} onPress={() => setChosen(!open)} disabled={!opens} hitSlop={4} accessibilityRole={opens ? 'button' : 'text'} accessibilityLabel={spoken} accessibilityState={opens ? { expanded: open } : undefined} style={styles.line}>
         {symbol !== undefined && <Symbol name={symbol} size={15} color={danger ? theme.danger : theme.secondary} />}
-        {typeof label === 'string' ? (
+        {typeof shown === 'string' ? (
           <Text style={[styles.label, { color: theme.secondary }]} numberOfLines={open ? undefined : 2}>
-            {label}
+            {shown}
           </Text>
         ) : (
-          label
+          shown
         )}
         {opens && <Symbol name={open ? 'chevron.down' : 'chevron.right'} size={11} color={theme.secondary} />}
       </PlainButton>
@@ -150,6 +152,13 @@ export function Line({ content }: { content: Exclude<Content, { kind: Bubbles }>
           {content.text !== '' && <Report text={content.text} />}
         </Fold>
       )
+    case 'pagePrompt':
+      return (
+        <Fold symbol="hand.tap" label={promptWords.line(content.name, content.text)} openLabel={promptWords.from(content.name)}>
+          {/* Plain, not Markdown: a page wrote it, so no link or picture in it shows. */}
+          <Text style={{ color: theme.ink, fontSize: 15, lineHeight: 21 }}>{content.text}</Text>
+        </Fold>
+      )
     case 'botAsk':
       return <Ask ask={content.ask} title={askTitle(content.ask, name, waiting.has(content.ask.id))} />
     case 'botAnswer': {
@@ -173,6 +182,9 @@ export function Line({ content }: { content: Exclude<Content, { kind: Bubbles }>
           <Text style={{ color: theme.ink, fontSize: 16, lineHeight: 22 }}>{content.text}</Text>
         </View>
       )
+    // Drawn with the message before it.
+    case 'artifact':
+      return null
     default:
       // A new kind of line has to be drawn here before this compiles.
       return content satisfies never

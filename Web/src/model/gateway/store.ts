@@ -5,6 +5,8 @@
  */
 import type { SharedSettings } from '@shared/api'
 import { local } from '@/lib/storage'
+import { artifactsOf } from '@/model/artifacts/Artifacts'
+import { artifactCopies } from '@/model/artifacts/copies'
 import type { CachedRoom, CachedThread } from '@/model/chat/cachedThread'
 import { draftsKey } from '@/model/drafts'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
@@ -65,7 +67,7 @@ export class GatewayStore {
   static async wipe(gatewayId: string, cache: OfflineCache) {
     for (const key of [draftsKey(gatewayId), GatewayStore.foldedKey(gatewayId), GatewayStore.lastChatKey(gatewayId)]) local.set(key, null)
     await Promise.all(GatewayStore.wipeHooks.map((hook) => Promise.resolve().then(() => hook(gatewayId)).catch(() => undefined)))
-    await cache.delete(gatewayId)
+    await Promise.all([cache.delete(gatewayId), artifactCopies.forgetGateway(gatewayId)])
   }
 
   /** Hooks the sections up to this app's folding and our server's settings. */
@@ -114,6 +116,7 @@ export class GatewayStore {
       model.rooms.set(contact.id, model.makeRoomThread(summary, snapshot.rooms?.[contact.id]))
     }
     model.pictures.restore(snapshot.pictures ?? {})
+    artifactsOf(model).restore(snapshot.artifacts)
     this.lastSaved = JSON.stringify(snapshot)
     model.sections.reconcile(model.contacts)
     model.sidebarChanged()
@@ -126,7 +129,7 @@ export class GatewayStore {
     for (const [id, thread] of [...model.threads, ...model.sideChats.threads]) if (thread.phase === 'ready') threads[id] = thread.cacheEntry()
     const rooms: Record<string, CachedRoom> = {}
     for (const [id, room] of model.rooms) rooms[id] = room.cacheEntry()
-    return { version: 1, contacts: model.contacts, hiddenBots: model.hiddenBots, threads, rooms, pictures: model.pictures.all }
+    return { version: 1, contacts: model.contacts, hiddenBots: model.hiddenBots, threads, rooms, pictures: model.pictures.all, artifacts: artifactsOf(model).kept }
   }
 
   saveSoon() {

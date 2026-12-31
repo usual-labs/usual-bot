@@ -3,7 +3,8 @@ import { widgetFrameHTML, widgetFramePolicy, widgetThemeCSS } from '@shared/widg
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import type { WidgetAck } from '@/model/chat/widgetIntent'
 import { isReplaced, widgetSuccession } from '@/features/thread/transcriptRows'
-import { firstHeight, loadStep, openableURL, type WidgetHost, WidgetSession, type WidgetPhase } from '@/features/thread/widgetBridge'
+import { openableURL } from '@/model/chat/pageLink'
+import { firstHeight, loadStep, type WidgetHost, WidgetSession, type WidgetPhase } from '@/features/thread/widgetBridge'
 
 describe('the frame’s size', () => {
   it('starts at the height attribute, within limits', () => {
@@ -125,7 +126,7 @@ describe('messages from the page', () => {
     const { got, reply } = answers()
     widget.receive({ type: 'tap' }, reply)
     widget.receive({ type: 'send', id: 7, body: 'Hi' }, reply)
-    expect(got).toEqual([[7, { ok: false, error: 'undelivered', reason: 'room', message: 'This widget can’t send messages here.' }]])
+    expect(got).toEqual([[7, { ok: false, error: 'undelivered', reason: 'room', message: 'This page can’t send messages here.' }]])
   })
 
   it('says a prompt didn’t go when the chat couldn’t take it', async () => {
@@ -138,11 +139,30 @@ describe('messages from the page', () => {
   })
 
   it('opens only web and mail addresses', () => {
-    const { widget, open } = session()
+    const { widget, open, later } = session()
     const { reply } = answers()
-    for (const url of ['https://hermes.example.com/docs', 'mailto:ops@example.com', 'javascript:alert(1)', 'file:///etc/passwd', '/relative', 'data:text/html,hi']) widget.receive({ type: 'open', url }, reply)
+    for (const url of ['https://hermes.example.com/docs', 'mailto:ops@example.com', 'javascript:alert(1)', 'file:///etc/passwd', '/relative', 'data:text/html,hi']) {
+      later(300)
+      widget.receive({ type: 'tap' }, reply)
+      widget.receive({ type: 'open', url }, reply)
+    }
     expect(open.mock.calls.map(([url]) => url)).toEqual(['https://hermes.example.com/docs', 'mailto:ops@example.com'])
     expect(openableURL('http://100.101.102.103:9119/')).toBe('http://100.101.102.103:9119/')
+  })
+
+  it('opens a link only right after a tap in the page, and one per tap', () => {
+    const { widget, open, later } = session()
+    const { reply } = answers()
+    const link = (n: number) => widget.receive({ type: 'open', url: `https://hermes.example.com/${n}` }, reply)
+    link(1)
+    widget.receive({ type: 'tap' }, reply)
+    link(2)
+    link(3)
+    later(1000)
+    widget.receive({ type: 'tap' }, reply)
+    later(3100)
+    link(4)
+    expect(open.mock.calls).toEqual([['https://hermes.example.com/2']])
   })
 })
 
