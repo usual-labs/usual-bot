@@ -4,6 +4,7 @@ import { act } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api, ApiFailure } from '@/api'
 import { shadeDemo } from '@/demo/shades'
+import type { ChatThread } from '@/model/chat/ChatThread'
 import { replyShades } from '@/model/chat/shades/ReplyShades'
 import { Labs, labs } from '@/model/settings/labs'
 import { scoringKeys } from '@/model/settings/scoringKeys'
@@ -21,6 +22,11 @@ afterEach(() =>
 
 const capsule = () => document.querySelector<HTMLElement>('[data-slot=status-capsule]')
 const row = () => document.querySelector<HTMLElement>('[data-slot=status-row]')
+const change = (thread: ChatThread, how: () => void) =>
+  act(async () => {
+    how()
+    ;(thread as unknown as { changed(): void }).changed()
+  })
 async function wait(page: Page, isSo: () => boolean) {
   for (let tries = 0; tries < 80 && !isSo(); tries++) await page.settle(25)
   expect(isSo()).toBe(true)
@@ -98,14 +104,31 @@ describe('the capsule', () => {
 })
 
 describe('the row', () => {
-  it('ends the chat unless another place is chosen, and keeps its place at rest', async () => {
+  it('ends the chat unless another place is chosen', async () => {
     const page = await openPage('/g/{gateway}/c/ops')
     await wait(page, () => row()?.dataset.status !== undefined)
     expect(capsule()).toBeNull()
     const rows = [...document.querySelectorAll('[data-row]')]
     expect(rows.at(-1)!.contains(row())).toBe(true)
-    await act(async () => page.app.active!.thread('ops').stop())
-    expect(row()).not.toBeNull()
+  })
+
+  it('takes no room at rest, and slides when it comes or goes by itself but not when a message comes with it', async () => {
+    const page = await openPage('/g/{gateway}/c/atlas')
+    const thread = page.app.active!.thread('atlas')
+    await wait(page, () => row() !== null)
+    const slides = () => row()!.className.includes('transition-[height]')
+    expect(row()!.dataset.status).toBeUndefined()
+    expect(row()!.textContent).toBe('')
+    expect(row()!.className).toContain('h-0')
+    await change(thread, () => thread.state.beginTurn())
+    expect(row()!.dataset.status).toBeDefined()
+    expect(slides()).toBe(true)
+    await change(thread, () => {
+      thread.state.addNotice('Done.')
+      thread.state.isRunning = false
+    })
+    expect(row()!.dataset.status).toBeUndefined()
+    expect(slides()).toBe(false)
   })
 
   it('leaves what waits on you to its card', async () => {

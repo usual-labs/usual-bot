@@ -7,7 +7,7 @@ import App from '../App'
 import { startDemo } from '../src/brain'
 import { openChat } from '../src/navigation'
 
-/** How many rows from the end each list opened (the last is what the Bot is doing), and where on screen that one goes, or `end`. */
+/** How many rows from the end each list opened, and where on screen that one goes, or `end`. */
 const mockOpened: Array<{ up: number; viewPosition: number } | 'end'> = []
 jest.mock('@legendapp/list/keyboard', () => {
   const React = require('react')
@@ -53,7 +53,7 @@ it('opens again at the first of them while you’re at the end', async () => {
   const thread = await missedTwo()
   const line = newLineItem(thread.newLine!, thread.readableItems())
   expect(thread.state.items.find(({ id }) => id === line)?.content).toMatchObject({ text: 'The tide turned.' })
-  expect(mockOpened).toEqual([{ up: 4, viewPosition: 0.5 }])
+  expect(mockOpened).toEqual([{ up: 3, viewPosition: 0.5 }])
   expect(screen.getByText('NEW')).toBeTruthy()
 })
 
@@ -63,7 +63,7 @@ it('goes there from further up when you open it again, as from its notification'
   await act(async () => openChat('tutor', 'Tutor'))
   expect(mockOpened).toEqual([])
   await missedTwo()
-  expect(mockOpened).toEqual([{ up: 4, viewPosition: 0.5 }])
+  expect(mockOpened).toEqual([{ up: 3, viewPosition: 0.5 }])
 })
 
 it('stays where you are once you’ve gone up', async () => {

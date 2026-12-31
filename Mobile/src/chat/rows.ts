@@ -9,6 +9,7 @@ import { outboxWords } from '@/features/thread/outboxWords'
 import { cardsIndex, isHidden, isToolActivity, shownItem, spokenTexts, startedByWork, transcriptRows, unansweredFailures, type WorkingWords } from '@/features/thread/transcriptRows'
 import type { ChatEnd } from '@/features/thread/useChatEnd'
 import { allExchanges, type BotExchange } from '@/model/chat/botTalk'
+import type { ChatStatus } from '@/model/chat/chatStatus'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import type { QueuedMessage } from '@/model/chat/queuedMessage'
 import { newLineItem, type ReadableItem } from '@/model/chat/readState'
@@ -69,7 +70,7 @@ export type ChatRow =
   /** Shared from another app, and not with the gateway yet. */
   | { kind: 'going'; key: string; going: Going }
   /** What the Bot is doing, after everything else, unless Settings › Labs has it elsewhere. */
-  | { kind: 'status'; key: 'status' }
+  | { kind: 'status'; key: 'status'; status: ChatStatus }
   /** The Bot's computer or browser, after what's been said, when Settings › Labs shows it. */
   | { kind: 'screen'; key: 'screen'; machine: BotMachine }
   /** What sits over the message box otherwise, when Settings › Labs keeps that clear (`EndNotes`), and what waits to go, after everything else (`QueuedBubbles`). */
@@ -144,17 +145,17 @@ function withLine(isNew: boolean, row: Extract<ChatRow, { kind: 'item' | 'exchan
   return isNew ? [{ kind: 'new', key: `new:${row.key}`, date: row.date }, { ...row, date: undefined }] : [row]
 }
 
-/** A Bot's chat with yours that wait after it. `hasStatus` ends it with what the Bot is doing. The cards are among what's said. */
-export function chatRows(thread: ChatThread, said: readonly ChatRow[], going: readonly Going[] = [], hasStatus = false, screen: BotMachine | null = null, end: Pick<ChatEnd, 'hasNotes' | 'hasQueue'> | null = null): ChatRow[] {
+/** A Bot's chat with yours that wait after it. `status` is what the Bot is doing, at its end; none at rest. The cards are among what's said. */
+export function chatRows(thread: ChatThread, said: readonly ChatRow[], going: readonly Going[] = [], status: ChatStatus | null = null, screen: BotMachine | null = null, end: Pick<ChatEnd, 'hasNotes' | 'hasQueue'> | null = null): ChatRow[] {
   const rows: ChatRow[] = said.filter((row) => row.kind !== 'cards' || thread.needsYou)
   if (screen) rows.push({ kind: 'screen', key: 'screen', machine: screen })
   for (const message of thread.outbox) {
-    const status = thread.outboxStatus(message)
-    rows.push({ kind: 'unsent', key: message.id, message, failed: status?.kind === 'notSent', words: outboxWords(status) })
+    const sending = thread.outboxStatus(message)
+    rows.push({ kind: 'unsent', key: message.id, message, failed: sending?.kind === 'notSent', words: outboxWords(sending) })
   }
   const all = [...rows, ...going.map(goingRow)]
   if (end?.hasNotes) all.push({ kind: 'notes', key: 'notes' })
-  if (hasStatus && all.length > 0) all.push({ kind: 'status', key: 'status' })
+  if (status && all.length > 0) all.push({ kind: 'status', key: 'status', status })
   if (end?.hasQueue) all.push({ kind: 'queue', key: 'queue' })
   return all
 }

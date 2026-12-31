@@ -1,14 +1,15 @@
 /**
  * What a Bot is doing, besides the line under its name: a row at the end of the chat, or the capsule over
- * the message box that Settings › Labs has instead. Neither moves anything as it comes
- * and goes: the capsule floats in the room over the box, and the row keeps its place at rest.
+ * the message box that Settings › Labs has instead. The capsule floats in the room
+ * over the box and moves nothing. The row comes and goes as a message does.
  */
 import { CircleAlert, CircleDashed, Hourglass, Loader2, Target, WifiOff } from 'lucide-react'
+import { useState } from 'react'
 import { ContactAvatar } from '@/components/avatar/AgentAvatar'
 import { useConnectionNoticed } from '@/features/composer/ConnectionNotice'
 import { useShellNavigation } from '@/features/shell/navigation'
 import { runningList } from '@/features/status/runningList'
-import { isInAnExchange, useChatStatus } from '@/features/status/useChatStatus'
+import { useChatStatus, useRowStatus, useStatusTime } from '@/features/status/useChatStatus'
 import { cn } from '@/lib/utils'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import { type ChatStatusAction, type ChatStatusKind, isGoalGoing, statusActionWords } from '@/model/chat/chatStatus'
@@ -121,20 +122,33 @@ export function StatusCapsule({ gateway, chat, thread, showsGoal, toggleGoal }: 
   )
 }
 
-/** After the last message, where the Bot's next one goes. What waits on you is a card there already. */
+/**
+ * Whether the row comes or goes by itself, and so slides. With something else in the same step, as when the reply
+ * takes its place, it's there or gone at once: sliding after that would move the chat twice.
+ */
+function useMovesAlone(isShown: boolean, others: string): boolean {
+  const [was, setWas] = useState({ isShown, others, moves: false })
+  if (was.isShown !== isShown || was.others !== others) setWas({ isShown, others, moves: was.isShown === isShown ? was.moves : was.others === others })
+  return was.moves
+}
+
+/**
+ * After the last message, where the Bot's next one goes. It takes no room at rest. The room over it is its own, not
+ * the gap between rows (`Transcript` takes that back), so all of it opens and closes.
+ */
 export function StatusRow({ gateway, contact, thread }: { gateway: GatewayModel; contact: Contact; thread: ChatThread }) {
-  const now = useChatStatus(gateway, thread)
+  const shown = useStatusTime(useRowStatus(gateway, thread))
   const run = useStatusAction(thread, contact.id)
-  const shown = now && now.status.kind !== 'needsYou' && !isInAnExchange(thread, now.status) ? now : null
+  const moves = useMovesAlone(shown !== null, `${thread.state.items.length}|${thread.needsYou}`)
   const kind = shown?.status.kind
   return (
-    <div data-slot="status-row" data-status={kind} className="flex h-9 items-center gap-2.5">
+    <div data-slot="status-row" data-status={kind} className={cn(shown ? 'h-12 phone:h-13' : 'h-0', moves && 'transition-[height] duration-200 ease-out motion-reduce:transition-none')}>
       {/* Losing the gateway is said aloud. A reply isn't: it's news once it's here. */}
       <span role="status" className="sr-only">
         {kind === 'noNetwork' || kind === 'connecting' ? shown?.status.words : null}
       </span>
       {shown && (
-        <>
+        <div className="flex h-12 items-center gap-2.5 pt-3 phone:h-13 phone:pt-4">
           <ContactAvatar contact={contact} members={[]} size={28} showsStatus={false} />
           <span className={cn('flex h-9 min-w-0 items-center gap-1 rounded-[18px] border px-3.5 text-ink', kind === 'background' || kind === 'noNetwork' || kind === 'connecting' ? 'border-dashed border-secondary-ink/45' : 'border-transparent bg-bubble')}>
             <span role="img" aria-label={shown.spoken} className={words}>
@@ -142,7 +156,7 @@ export function StatusRow({ gateway, contact, thread }: { gateway: GatewayModel;
             </span>
             {shown.status.action === 'showRunning' && <ActionButton action="showRunning" onPress={() => run('showRunning')} />}
           </span>
-        </>
+        </div>
       )}
     </div>
   )

@@ -66,11 +66,13 @@ it('says in the capsule that a Bot needs you', async () => {
   expect(top()).toBe('Chat')
 })
 
-it('ends the chat with the row, empty while a card waits, unless another place is chosen', async () => {
+it('ends the chat with the row while the Bot does something, and not while a card waits, unless another place is chosen', async () => {
   await open('ops')
   await waitFor(() => expect(screen.getByTestId('status-row')).toBeTruthy())
   expect(screen.queryByTestId('status-capsule')).toBeNull()
   await act(async () => openChat('forge', 'Forge'))
   await screen.findAllByHintText('Shows routines and details')
   expect(screen.queryAllByLabelText('Needs you')).toHaveLength(0)
+  expect(top()).toBe('Chat')
+  await waitFor(() => expect(screen.queryByTestId('status-row')).toBeNull())
 })
