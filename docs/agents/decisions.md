@@ -903,7 +903,10 @@ How each app gets at the microphone and the speakers is in [mac.md](mac.md) (Spe
     was never written down on a device, so whoever had it gets the row.
     - The row and the capsule say one state at a time: the link, what waits on you, the reply, making room, the goal, then
       background work. `/bg` tasks aren't in it, as their bar names them.
-    - Neither moves anything: the capsule floats, and the row keeps its height at rest.
+    - The capsule floats and moves nothing. The row comes and goes as a message does (the owner's call, 31 December 2026):
+      kept at rest, its room looked like a mistake at the end of every chat. A reply takes its place in the same step, so
+      the chat moves once. On the Mac it slides when it comes or goes by itself; on iPhone it doesn't, as a room's
+      "X is replying…" doesn't.
     - **With either, the Mac's header is one line** (the owner's call, December 2026): the picture and the name,
       36 px tall, on the middle of the traffic lights. A room's too, so the header is one size. iPhone's
       keeps its 44 px, to be easy to touch, and a room there its line. The capsule also

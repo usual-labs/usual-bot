@@ -2,6 +2,7 @@
 import { memo, type ReactNode, useContext, useMemo, useSyncExternalStore } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { sendingFilesWords } from '@/features/rooms/roomFileWords'
+import type { ChatStatus } from '@/model/chat/chatStatus'
 import { fromRoutine } from '@/model/chat/gatewayTurn'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import type { QueuedMessage } from '@/model/chat/queuedMessage'
@@ -66,7 +67,7 @@ export const Row = memo(
       case 'going':
         return <GoingRow going={row.going} />
       case 'status':
-        return <TheStatus />
+        return <TheStatus status={row.status} />
       case 'screen':
         return <TheScreen machine={row.machine} />
       case 'notes':
@@ -93,9 +94,9 @@ export const Row = memo(
   (before, after) => before.special === after.special && sameRow(before.row, after.row)
 )
 
-function TheStatus() {
+function TheStatus({ status }: { status: ChatStatus }) {
   const { gateway, contact, thread } = usePlace()
-  return thread && <StatusRow gateway={gateway} contact={contact} thread={thread} />
+  return thread && <StatusRow gateway={gateway} contact={contact} thread={thread} status={status} />
 }
 
 function TheScreen({ machine }: { machine: BotMachine }) {

@@ -4,6 +4,7 @@ import { announce } from '@/components/announce'
 import { composerShown } from '@/features/composer/composerState'
 import type { MessageRef } from '@/model/links/messageRef'
 import { appearedAnnouncement, type WaitingCards } from '@/features/thread/announcements'
+import { useRowStatus } from '@/features/status/useChatStatus'
 import { receivedCount } from '@/features/thread/NewMessagesPill'
 import { useChatEnd } from '@/features/thread/useChatEnd'
 import { cardsIndex, widgetSuccession } from '@/features/thread/transcriptRows'
@@ -87,9 +88,10 @@ export function BotChat({ gateway, contact, thread, item, link, taken, asked }: 
   const isForABot = isRunning && thread.turnIsForABot
   const said = useMemo(() => chatSaid({ items, load, newLine, cardsAt, failure, times: replyTimes, isRunning, isForABot }), [items, load, newLine, cardsAt, failure, replyTimes, isRunning, isForABot])
   const { statusPlace, clearBox } = useLabs()
+  const status = useRowStatus(gateway, thread)
   const end = useChatEnd(id, thread)
   const liveScreen = useLiveScreen(phoneHub(useApp()), gateway, contact, thread)
-  const rows = isOpen ? chatRows(thread, said, goingOut.of(id), statusPlace === 'row', liveScreen, end) : nothing
+  const rows = isOpen ? chatRows(thread, said, goingOut.of(id), statusPlace === 'row' ? status : null, liveScreen, end) : nothing
   const hasCards = Object.values(waiting).some((count) => count > 0)
   const asksAt = !clearBox ? null : hasCards ? 'cards' : end.asks ? 'notes' : thread.computerAsk && liveScreen === 'computer' ? 'screen' : null
   const [showsGoal, setShowsGoal] = useState(false)

@@ -1,14 +1,14 @@
 /**
  * What a Bot is doing, in the two places Settings › Labs tries besides the line under its name: a
- * capsule over the message box, and a row at the end of the chat. Neither moves anything as it comes
- * and goes: the capsule floats over the chat's last bit of room, and the row keeps its place at rest.
+ * capsule over the message box, and a row at the end of the chat. The capsule floats
+ * over the chat's last bit of room and moves nothing. The row comes and goes as a message does.
  */
 import { type ReactNode, useEffect } from 'react'
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native'
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withTiming } from 'react-native-reanimated'
-import { isInAnExchange, useChatStatus } from '@/features/status/useChatStatus'
+import { useChatStatus, useStatusTime } from '@/features/status/useChatStatus'
 import type { ChatThread } from '@/model/chat/ChatThread'
-import { type ChatStatusAction, type ChatStatusKind, isGoalGoing, statusActionWords } from '@/model/chat/chatStatus'
+import { type ChatStatus, type ChatStatusAction, type ChatStatusKind, isGoalGoing, statusActionWords } from '@/model/chat/chatStatus'
 import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useLabs } from '@/model/settings/labs'
@@ -150,13 +150,11 @@ export function StatusCapsule({ gateway, contact, thread, showsGoal, toggleGoal,
   )
 }
 
-/** After the last message, where the Bot's next one goes. What waits on you is a card there already. */
-export function StatusRow({ gateway, contact, thread }: { gateway: GatewayModel; contact: Contact; thread: ChatThread }) {
+/** After the last message, where the Bot's next one goes. */
+export function StatusRow({ gateway, contact, thread, status }: { gateway: GatewayModel; contact: Contact; thread: ChatThread; status: ChatStatus }) {
   const theme = useTheme()
   const { clearBox } = useLabs()
-  const now = useChatStatus(gateway, thread)
-  if (!now || now.status.kind === 'needsYou' || isInAnExchange(thread, now.status)) return <View style={styles.slot} />
-  const { status, detail, spoken } = now
+  const { detail, spoken } = useStatusTime(status)
   const { kind } = status
   const isOutline = kind === 'background' || kind === 'noNetwork' || kind === 'connecting'
   return (
