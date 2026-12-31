@@ -151,6 +151,9 @@ React Native and Expo, in `Mobile/`, over the brain in `Web/src/model`. How to w
 - **A sheet is in another navigator**, so what a chat provides (`Files`, `usePlace`) has to be provided again inside it.
 - **React Native loses a page's place when iOS takes the app's picture for the switcher**, and only on pages whose insets
   iOS sets. `PagePlaces.swift` puts it back on return.
+- **iOS's text size grows words and not icons, gaps or heights.** An icon a fixed way from an edge is level with its words only
+  at the default size: the message box's were 2 points off at Extra Small. Place it from the line's height now
+  (`fontScale`; `LeadSymbol` beside several lines). `contentSize` of a text field has its padding in it.
 - **A wide table keeps every sideways swipe**, also at its start: the gesture library can't ask a native
   scroll view where it is. The words around it swipe.
 

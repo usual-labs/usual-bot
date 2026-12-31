@@ -401,7 +401,7 @@ export function Box(props: BoxProps) {
               <Symbol name="arrow.up.left.and.arrow.down.right" size={14} color={theme.secondary} />
             </PlainButton>
           )}
-          <View style={[styles.buttons, styles.leading, level]} pointerEvents="box-none">
+          <View testID="message-box-start" style={[styles.buttons, styles.leading, level]} pointerEvents="box-none">
             {isRecording ? (
               <RoundButton
                 symbol="xmark"
@@ -433,7 +433,7 @@ export function Box(props: BoxProps) {
               <TakeFill dictation={dictation} />
             </View>
           )}
-          <View style={[styles.buttons, styles.trailing, level, isMicAlone && styles.micAlone]} pointerEvents="box-none">
+          <View testID="message-box-end" style={[styles.buttons, styles.trailing, level, isMicAlone && styles.micAlone]} pointerEvents="box-none">
             {isRecording ? (
               <RoundButton symbol="stop.fill" size={13} label="Stop recording" fill={theme.danger} disabled={recorder.phase !== 'recording'} onPress={() => void recorder.finish()} />
             ) : (
