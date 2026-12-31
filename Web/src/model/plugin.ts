@@ -47,10 +47,10 @@ export async function noteChat(http: GatewayHTTP, sessionId: string): Promise<vo
 
 /**
  * What the app does about an older plugin by itself (`keepPlugin.ts`): waits for Hermes to have
- * nothing running, replaces it and restarts Hermes, and says when it's done. `failed` once a try
+ * nothing running (`isBusy` while something is), replaces it and restarts Hermes, and says when it's done. `failed` once a try
  * didn't work, which leaves the Update button.
  */
-export type Keeping = { kind: 'waiting' } | { kind: 'updating' } | { kind: 'done' } | { kind: 'failed'; message: string }
+export type Keeping = { kind: 'waiting'; isBusy: boolean } | { kind: 'updating' } | { kind: 'done' } | { kind: 'failed'; message: string }
 
 export type PluginPhase = 'loading' | 'ready' | 'notInstalled' | 'failed'
 

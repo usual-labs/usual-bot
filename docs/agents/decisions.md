@@ -2548,6 +2548,10 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
   together: `v<version>` on the commit, with the build number in its message, and, when the plugin changed,
   `plugin-v<version>`. The builds read them from the commit's tag, so two laptops make the same numbers. A
   build of a commit without one says 0.0.0 and names no plugin commit.
+- **The plugin goes in within seconds when someone tapped Update** (31 December 2026), rather than after minutes of
+  quiet: they're looking at the update screen (`updateWait.ts`), so nobody is about to write. Two looks must still find nothing
+  running, and one more before the restart. Going to the chats puts it back to its usual pace. The version before writes down which
+  plugin the gateway had, so the new one knows from its first frame whether to show that screen.
 - **Releases are made on a developer's own Mac, never by GitHub** (29 December 2026). Its Macs often don't start, and a
   button there needed the signing keys, a key past the tags' ruleset and a second setup to keep working. Many pull
   requests go in one release, as often as the developers like; there's no nightly.

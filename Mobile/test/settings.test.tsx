@@ -198,7 +198,7 @@ it('says how the plugin stands next to this app, and what it does about it by it
   expect(await screen.findByText('Up to date')).toBeTruthy()
   await act(async () => plugin.showDemo(true))
   expect(screen.getByText('Update available')).toBeTruthy()
-  await keep({ kind: 'waiting' })
+  await keep({ kind: 'waiting', isBusy: true })
   for (const words of ['Update waiting', 'Updates by itself when no Bot is working.']) expect(screen.getByText(words)).toBeTruthy()
   // You can still have it now.
   expect(screen.getByLabelText('Update the Usual Bot plugin')).toBeTruthy()

@@ -447,7 +447,7 @@ export class GatewayCheckup extends Observable {
     if (state === 'restart') this.model.plugin.installed(false)
     // As when a newer app keeps the plugin up to date and a Bot is working.
     if (state === 'waiting') this.model.plugin.showDemo(true)
-    this.model.plugin.keep(state === 'waiting' ? { kind: 'waiting' } : null)
+    this.model.plugin.keep(state === 'waiting' ? { kind: 'waiting', isBusy: true } : null)
     this.changed()
   }
 

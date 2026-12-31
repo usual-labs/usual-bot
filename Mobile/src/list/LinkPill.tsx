@@ -6,9 +6,11 @@ import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect'
 import { useEffect, useState } from 'react'
 import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native'
 import { linkNote, linkNoteDelayMs, linkNoteText } from '@/gateway/linkStatus'
+import { gatewayCheckup } from '@/model/checkup/GatewayCheckup'
 import { keptPluginWords } from '@/model/checkup/keepPlugin'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useModel } from '@/model/observable'
+import { Her } from '../Her'
 import { Symbol } from '../Symbol'
 import { useTheme } from '../theme'
 
@@ -16,6 +18,7 @@ export function LinkPill({ gateway, onPress }: { gateway: GatewayModel; onPress:
   const theme = useTheme()
   const note = linkNote(useModel(gateway).linkState)
   const keeping = useModel(gateway.plugin).keeping?.kind
+  const { isRestarting } = useModel(gatewayCheckup(gateway))
   const [waited, setWaited] = useState(false)
   const isDown = note !== null
   useEffect(() => {
@@ -31,7 +34,7 @@ export function LinkPill({ gateway, onPress }: { gateway: GatewayModel; onPress:
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={words} accessibilityHint="Shows your gateway’s connection in Settings" accessibilityLiveRegion="polite">
       <GlassView isInteractive style={[styles.pill, !isLiquidGlassAvailable() && { backgroundColor: theme.floating }]}>
-        {keeping === 'done' ? <Symbol name="checkmark" size={16} color={theme.ink} /> : updating === null && note === 'noNetwork' ? <Symbol name="wifi.slash" size={16} color={theme.needsYouInk} /> : <ActivityIndicator size="small" color={theme.secondary} />}
+        {keeping === 'done' ? <Symbol name="checkmark" size={16} color={theme.ink} /> : updating === null && note === 'noNetwork' ? <Symbol name="wifi.slash" size={16} color={theme.needsYouInk} /> : keeping === 'updating' ? <Her scene={isRestarting ? 'asleep' : 'puzzle'} from="waiting" size={28} /> : <ActivityIndicator size="small" color={theme.secondary} />}
         <Text style={{ color: theme.ink, fontSize: 15, fontWeight: '500' }} numberOfLines={1} maxFontSizeMultiplier={1.24}>
           {words}
         </Text>

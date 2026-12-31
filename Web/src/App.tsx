@@ -13,10 +13,12 @@ import { AppLockCover } from '@/features/lock/AppLockCover'
 import { routeGatewayId, parseRoute } from '@/features/shell/routes'
 import { KeychainWait, SavedSignInsLocked } from '@/features/shell/SavedSignIns'
 import { MacGoBack } from '@/features/sidebar/MacUpdateCard'
+import { MacUpdateScreen } from '@/features/updating/UpdateScreen'
 import { ChatWindow } from '@/features/shell/ChatWindow'
 import { Shell } from '@/features/shell/Shell'
 import { AppModel } from '@/model/AppModel'
 import { keepPlugin } from '@/model/checkup/keepPlugin'
+import { updateWait } from '@/model/checkup/updateWait'
 import { firstRun } from '@/model/firstRun'
 import { useModel } from '@/model/observable'
 import { gatewaySetups } from '@/model/setup/gatewaySetup'
@@ -38,6 +40,7 @@ export function App() {
   useEffect(() => {
     let made: AppModel | null = null
     let stopKeeping = () => {}
+    let stopWaiting = () => {}
     let stopHosting = () => {}
     let cancelled = false
     api.app().then(
@@ -52,6 +55,7 @@ export function App() {
         // A window of its own leaves these to the main one.
         if (!isOwnWindow()) {
           stopKeeping = keepPlugin(made)
+          stopWaiting = updateWait.begin(made)
           stopHosting = hostShells(made)
         }
         if (made.isDemo) shadeDemo()
@@ -70,6 +74,7 @@ export function App() {
     )
     return () => {
       cancelled = true
+      stopWaiting()
       stopKeeping()
       stopHosting()
       made?.stop()
@@ -86,6 +91,7 @@ export function App() {
         <AppProvider app={app}>
           <Screen app={app} />
           <PageStartHosts />
+          {!isOwnWindow() && <MacUpdateScreen app={app} />}
         </AppProvider>
       ) : (
         <div className="grid h-full place-items-center text-secondary-ink">{problem ? <p className="max-w-sm text-center">{problem}</p> : null}</div>

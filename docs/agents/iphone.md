@@ -86,6 +86,13 @@ React Native and Expo, in `Mobile/`, over the brain in `Web/src/model`. How to w
   someone found it broken. What comes back was signed when the stopped one was published, so the page that
   stops it needs no key ([Services/updates](../../Services/updates/README.md)).
 
+- **The face on the update screen is a web page** (`Her.tsx`), because React Native draws no SVG without a package that
+  needs a new install. As the app starts again iOS shows only a still picture, so `changeOver` gives it the pose she has
+  by then (`updateTimes.caughtMs`), in the middle of the screen, where the update screen draws her too. The app
+  that starts again keeps that pose over its list (`HerMeanwhile`) until the screen is up, or the list flashes first. Expo loads
+  the still a frame late, so she's gone for 1/30 s; only a native change would fix that. The pictures in
+  `Web/artwork/updating` are that drawing at 0 s of `waiting` and 2.9 s of `parcel`: change the drawing, and make them again.
+
 ### The log
 
 - **Everything that could explain a problem is noted** (`Web/src/model/watch`, `modules/phone-log`): names of events, times,

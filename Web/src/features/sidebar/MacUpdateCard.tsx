@@ -12,12 +12,15 @@ import {
   AlertDialogTitle
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
+import { Her } from '@/features/updating/Her'
 import { macUpdate } from '@/lib/macUpdate'
 import { cn } from '@/lib/utils'
 import { useModel } from '@/model/observable'
+import { useApp } from '@/model/react'
 
-/** Above the sidebar's foot. The rail has room for a button. */
+/** Above the sidebar's foot: where it waits once you said Not Now to the full window (`MacUpdateScreen`). The rail has room for a button. */
 export function MacUpdateCard({ isRail }: { isRail: boolean }) {
+  const app = useApp()
   const { coming, ready, isPutOff } = useModel(macUpdate)
   if (coming !== null) {
     const words = `Downloading Usual Bot ${coming}…`
@@ -28,21 +31,17 @@ export function MacUpdateCard({ isRail }: { isRail: boolean }) {
       </p>
     )
   }
-  if (!ready || ready.isBack || isPutOff) return null
-  if (isRail) return <IconButton size={32} label={`Restart to Use Usual Bot ${ready.version}`} icon={CircleArrowDown} onClick={macUpdate.restart} />
+  if (!ready || ready.isBack || !isPutOff) return null
+  const use = () => macUpdate.use(app)
+  if (isRail) return <IconButton size={32} label={`Update to Usual Bot ${ready.version}`} icon={CircleArrowDown} onClick={use} />
   const title = `Usual Bot ${ready.version} is ready`
   return (
-    <section aria-label={title} className="flex flex-col gap-1.5 rounded-xl bg-selection px-3 py-2.5">
-      <h2 className="text-[13px] font-semibold text-ink">{title}</h2>
-      {ready.words && <p className="line-clamp-3 text-[12px] text-secondary-ink">{ready.words}</p>}
-      <div className="flex justify-end gap-1.5">
-        <Button type="button" variant="outline" size="xs" onClick={() => macUpdate.putOff()}>
-          Later
-        </Button>
-        <Button type="button" size="xs" onClick={macUpdate.restart}>
-          Restart
-        </Button>
-      </div>
+    <section aria-label={title} className="flex items-center gap-2.5 rounded-xl bg-selection px-3 py-2.5">
+      <Her scene="waiting" size={40} />
+      <h2 className="min-w-0 flex-1 text-[13px] leading-[17px] font-semibold text-ink">{title}</h2>
+      <Button type="button" size="xs" onClick={use}>
+        Update
+      </Button>
     </section>
   )
 }
