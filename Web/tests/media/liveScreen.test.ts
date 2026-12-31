@@ -117,6 +117,24 @@ describe('a browser Hermes opened for the chat', () => {
     expect([browser.frame, browser.page]).toEqual([null, null])
   })
 
+  it('never shows a blank tab: the page before stays, and with none there’s no card after the reply', () => {
+    vi.useFakeTimers()
+    const { still, browser: real } = machines()
+    const { browser, say } = glimpse()
+    const after = () => liveScreenOf({ ask: null, used: null, still, browser: real, glimpse: browser, isWatched: true })
+    browser.connect()
+    say({ type: 'tab', url: 'about:blank', title: 'about:blank' })
+    browser.receive(new Uint8Array([0xff, 1]))
+    expect([browser.frame, browser.page, after()]).toEqual([null, null, null])
+    say({ type: 'tab', url: 'https://example.com', title: 'Example' })
+    browser.receive(new Uint8Array([0xff, 2]))
+    browser.receive(new Uint8Array([0xff, 3]))
+    say({ type: 'tab', url: 'about:blank', title: 'about:blank' })
+    browser.receive(new Uint8Array([0xff, 4]))
+    browser.disconnect()
+    expect([browser.frame, browser.page?.title, after()]).toEqual(['data:3', 'Example', 'browser'])
+  })
+
   it('is asked for by its chat', async () => {
     const asked: string[] = []
     const http = (async (path: string) => {
