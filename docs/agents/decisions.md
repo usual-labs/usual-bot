@@ -2102,7 +2102,8 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
     shows the computer, though the page isn't there: nothing the app gets says which browser was used.
   - The browser's last page stays after the reply, marked Last page, until your next message or Hide. Hermes
     closes its own Chromium as the reply ends, often within 10 s, and the only setting against it opens a real
-    window (`browser.headed`). The computer has no such picture: it's still there to open.
+    window (`browser.headed`). The computer has no such picture: it's still there to open. A blank tab is never
+    the picture: the page before it stays, and a reply that opened no page leaves no card.
   - One still every 2 s, not the live stream. The browser's feed comes as fast as the page changes, at Data
     Saver, and is drawn every 2 s: slowing the feed itself needs the plugin. It has its own connection
     (`MediaHub.glimpse`), as the full view closes the shared one when you leave it.

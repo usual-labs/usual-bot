@@ -61,6 +61,11 @@ export function isFeedText(message: Uint8Array): boolean {
   return message[0] === 0x7b
 }
 
+/** A tab with nothing in it: what a browser opens with, and often goes back to when the Bot is done. */
+function isBlank(url: string | null): boolean {
+  return url !== null && /^(about:blank|chrome:\/\/(newtab|new-tab-page))\b/.test(url)
+}
+
 export interface BotBrowserOptions {
   gatewayId: string
   http: () => GatewayHTTP | null
@@ -73,7 +78,7 @@ export interface BotBrowserOptions {
   everyMs?: number
   /** The chat whose browser to show, when the Bot has none with your real profile: Hermes opens one per chat. */
   chat?: () => string | null
-  /** The last picture stays when the browser closes or this stops watching, until `forget`. */
+  /** The last picture stays when the browser closes, goes to a blank tab or this stops watching, until `forget`. A blank tab is never the picture. */
   keepsLast?: boolean
   isDemo?: boolean
   /** The demo: a Bot whose browser isn't set up yet. */
@@ -108,6 +113,8 @@ export class BotBrowser extends Observable {
   private seen = true
   private missedFrame: Uint8Array | null = null
   private lastDrawn = 0
+  /** The tab on show is blank, and its pictures are passed over (`keepsLast`). */
+  private skipsBlank = false
   private drawsNext: ReturnType<typeof setTimeout> | null = null
   /** Where the plugin answers: `usual-bot`'s routes, or `usual-browser`'s on a gateway with the plugins from before they merged. */
   private path: string = UsualPlugin.path
@@ -246,6 +253,7 @@ export class BotBrowser extends Observable {
     const socket = this.socket
     this.socket = null
     this.missedFrame = null
+    this.skipsBlank = false
     this.lastDrawn = 0
     if (this.drawsNext) clearTimeout(this.drawsNext)
     this.drawsNext = null
@@ -267,6 +275,8 @@ export class BotBrowser extends Observable {
     if (isFeedText(message)) {
       this.staleTickets = 0
       this.read(message)
+    } else if (this.skipsBlank) {
+      return
     } else if (!this.seen) {
       this.missedFrame = message.slice()
       if (this.connection.kind !== 'live') {
@@ -315,7 +325,10 @@ export class BotBrowser extends Observable {
     } else if (json.type === 'tab') {
       const url = typeof json.url === 'string' ? json.url : null
       const title = typeof json.title === 'string' ? json.title : null
-      if (url !== null || title !== null) this.page = { url, title }
+      this.skipsBlank = this.options.keepsLast === true && isBlank(url)
+      // What waits its turn is of the page before.
+      if (this.skipsBlank) this.drawLast()
+      else if (url !== null || title !== null) this.page = { url, title }
       else if (!this.options.keepsLast) this.page = null
       this.changed()
     }
