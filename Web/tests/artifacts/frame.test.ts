@@ -74,7 +74,7 @@ function run(page: (window: Record<string, never>) => void) {
   const window: Record<string, unknown> = { EventTarget, MessagePort, MessageEvent, Document, Element, Reflect, Object, Array, String, Math, JSON, Error, WeakSet, Promise, Date, setTimeout: (act: () => void) => act(), clearTimeout: () => {}, document: new Document(), parent: 'app', RTCPeerConnection: class {}, webkitRTCPeerConnection: class {} }
   window.window = window
   Object.setPrototypeOf(window, EventTarget.prototype)
-  const script = /<script>([\s\S]*)<\/script>/.exec(artifactFrameHTML)![1]
+  const script = artifactFrameHTML.slice(artifactFrameHTML.indexOf('<script>') + '<script>'.length, artifactFrameHTML.lastIndexOf('</script>'))
   runInNewContext(script, window)
   const port = new MessagePort()
   for (const listener of listeners.message) listener({ source: 'app', data: { type: 'usualbot:init', html: '<page>', css: '', canSend: true, maxLength: 500 }, ports: [port] })
