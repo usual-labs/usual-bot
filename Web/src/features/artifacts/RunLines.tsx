@@ -28,7 +28,7 @@ export function RunLines({ lines }: { lines: readonly RunLine[] | undefined }) {
           type="button"
           title={new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
           onClick={() => navigation.openTab(artifactTab(id))}
-          className="-mx-1.5 flex min-w-0 items-center gap-1.5 rounded-[8px] px-1.5 py-0.5 text-left text-[13px] text-secondary-ink outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className="-mx-1.5 flex min-w-0 items-center gap-1.5 rounded-[8px] px-1.5 py-0.5 text-left text-[13px] select-none text-secondary-ink outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
           <Icon aria-hidden="true" className="size-3.5 shrink-0" />
           <span className="min-w-0 truncate">
