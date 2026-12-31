@@ -9,6 +9,7 @@ import { LoaderCircle } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Composer } from '@/features/composer/Composer'
+import { composerFrameRoom } from '@/features/composer/ComposerBars'
 import { FileViewer } from '@/features/files/FileViewer'
 import { useShellNavigation } from '@/features/shell/navigation'
 import { useShell } from '@/features/shell/ShellContext'
@@ -18,6 +19,7 @@ import { useShortcut } from '@/features/shell/useShortcuts'
 import { ChatFindingBars } from '@/features/thread/ChatFindBars'
 import { ChatFinder, ChatFinderContext } from '@/features/thread/chatFinder'
 import { Conversation } from '@/features/thread/Conversation'
+import { cn } from '@/lib/utils'
 import { roomIdOf } from '@/model/rooms/room'
 import '@/features/thread/ChatCardBars'
 import '@/features/thread/SideCards'
@@ -63,7 +65,7 @@ export function ConversationFrame({ gatewayId, contactId, header, children }: { 
   }
 
   return (
-    <div data-edges className="relative flex h-full min-h-0 flex-col">
+    <div data-edges className={cn('relative flex h-full min-h-0 flex-col', composerFrameRoom(shell.isPhone))}>
       {header}
       <div className="relative min-h-0 flex-1">
         <ChatFinderContext.Provider value={finder}>
