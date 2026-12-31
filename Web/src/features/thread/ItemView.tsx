@@ -229,7 +229,7 @@ export function UserBubbleContent({ text, itemId = null, detects = false, said =
   return (
     <div data-found-bubble={itemId !== null || undefined} className="flex max-w-(--bubble-max) min-w-0 flex-col items-end gap-1.5 rounded-[18px]">
       {playable.map((ref) => (
-        <div key={ref.path} className="w-full max-w-[440px] rounded-[18px] bg-selection p-2.5">
+        <div key={ref.path} className="flex w-full max-w-[420px] flex-col items-end">
           <MediaView path={ref.path} transcript={isVoiceNote(ref.path) ? (spoken.transcript ?? undefined) : undefined} voice={isVoiceNote(ref.path)} />
         </div>
       ))}
