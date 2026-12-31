@@ -6,7 +6,7 @@
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect'
 import * as Haptics from 'expo-haptics'
 import { type ComponentRef, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
-import { Alert, Keyboard, Linking, StyleSheet, Text, TextInput, type TextInputContentSizeChangeEvent, View } from 'react-native'
+import { Alert, Keyboard, Linking, StyleSheet, Text, TextInput, type TextInputContentSizeChangeEvent, useWindowDimensions, View } from 'react-native'
 import { announce } from '@/components/announce'
 import { cornerButtons } from '@/features/composer/ComposerButtons'
 import { pastesGoAsText, puttingBack, withPastes } from '@/features/composer/longPaste'
@@ -53,6 +53,8 @@ import { useVoiceNotes } from './voiceNotes'
 /** How long a letter took from the key to the box, the worst of each few seconds. */
 const typing = new Tally('box.typed', 5_000)
 const lineHeight = 22
+/** One line's box, at least: a button with the same space around it as at the box's end. */
+const leastHeight = buttonSize + 14
 
 export interface BoxFiles {
   /** Between turns, or into the queue behind a reply. */
@@ -342,7 +344,14 @@ export function Box(props: BoxProps) {
   const videoProblem = videos.problem(chat)
   const problem = state.kind === 'failed' || state.kind === 'denied' ? state.message : null
   const isLong = lines >= longDraftLines && !isDictating && !isRecording
-  const sized = ({ nativeEvent }: TextInputContentSizeChangeEvent) => setLines(Math.round(nativeEvent.contentSize.height / lineHeight))
+  // The words follow iOS's text size and the buttons don't, so both are placed from the height one line has now.
+  const line = lineHeight * useWindowDimensions().fontScale
+  const space = Math.max(13, (leastHeight - line) / 2)
+  const sized = ({ nativeEvent }: TextInputContentSizeChangeEvent) => setLines(Math.round((nativeEvent.contentSize.height - 2 * space) / line))
+  const padded = { paddingTop: space, paddingBottom: space }
+  const level = !opened && { bottom: (line + 2 * space - buttonSize) / 2 }
+  // The mic is narrower than the plus: this far over, both look as far from their end of the box.
+  const isMicAlone = kind === 'none' && !isOnCall && !isDictating && !isRecording
   const trailing = isRecording ? 1 : (isOnCall ? 0 : 1) + (kind === 'none' ? 0 : kind === 'queueAndSend' ? 2 : 1)
 
   return (
@@ -376,7 +385,7 @@ export function Box(props: BoxProps) {
             testID="message-box"
             // The buttons sit over its margins: moving them wouldn't keep the keyboard if the field were made again.
             // For the same reason it's there, unseen, while you hold to talk.
-            style={[styles.input, { color: theme.ink }, isDictating ? styles.unseen : opened ? styles.wide : { marginLeft: buttonSize + 12, marginRight: trailing * (buttonSize + 6) + 8 }, isLong && styles.under]}
+            style={[styles.input, padded, { color: theme.ink }, isDictating ? styles.unseen : opened ? styles.wide : { marginLeft: buttonSize + 12, marginRight: trailing * (buttonSize + 6) + 8 }, isLong && styles.under]}
             accessibilityElementsHidden={isDictating}
             value={text}
             onChangeText={write}
@@ -392,7 +401,7 @@ export function Box(props: BoxProps) {
               <Symbol name="arrow.up.left.and.arrow.down.right" size={14} color={theme.secondary} />
             </PlainButton>
           )}
-          <View style={[styles.buttons, styles.leading]} pointerEvents="box-none">
+          <View testID="message-box-start" style={[styles.buttons, styles.leading, level]} pointerEvents="box-none">
             {isRecording ? (
               <RoundButton
                 symbol="xmark"
@@ -424,7 +433,7 @@ export function Box(props: BoxProps) {
               <TakeFill dictation={dictation} />
             </View>
           )}
-          <View style={[styles.buttons, styles.trailing]} pointerEvents="box-none">
+          <View testID="message-box-end" style={[styles.buttons, styles.trailing, level, isMicAlone && styles.micAlone]} pointerEvents="box-none">
             {isRecording ? (
               <RoundButton symbol="stop.fill" size={13} label="Stop recording" fill={theme.danger} disabled={recorder.phase !== 'recording'} onPress={() => void recorder.finish()} />
             ) : (
@@ -488,13 +497,14 @@ const styles = StyleSheet.create({
   unseen: { position: 'absolute', left: 16, right: 16, top: 0, height: lineHeight + 26, opacity: 0 },
   line: { fontSize: 13, lineHeight: 18, paddingHorizontal: 16, paddingTop: 10 },
   editing: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingTop: 12 },
-  input: { fontSize: 18, lineHeight, maxHeight: 8 * lineHeight + 26, paddingTop: 13, paddingBottom: 13 },
+  input: { fontSize: 18, lineHeight, maxHeight: 8 * lineHeight + 26 },
   wide: { marginLeft: 16, marginRight: 16, marginBottom: buttonSize + 8 },
   under: { paddingRight: 26 },
   expand: { position: 'absolute', right: 0, top: 0, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   buttons: { position: 'absolute', bottom: 7, flexDirection: 'row', alignItems: 'center', gap: 6 },
   leading: { left: 7 },
   trailing: { right: 7 },
+  micAlone: { right: 5 },
   plus: { width: buttonSize, height: buttonSize, alignItems: 'center', justifyContent: 'center' },
-  recording: { position: 'absolute', bottom: 7, left: buttonSize + 18, right: buttonSize + 18, height: buttonSize, flexDirection: 'row' }
+  recording: { position: 'absolute', bottom: 7, left: buttonSize + 18, right: buttonSize + 18, height: buttonSize, flexDirection: 'row', alignItems: 'center' }
 })

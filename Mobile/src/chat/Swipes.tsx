@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics'
 import { createContext, type ReactNode, useContext, useState } from 'react'
-import { StyleSheet, Text, View } from 'react-native'
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler'
 import Animated, { makeMutable, type SharedValue, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
@@ -9,8 +9,9 @@ import { useTheme } from '../theme'
 
 /** How far the row goes before it resists, and lifting past it replies. The numbers are the SwiftUI app's (`SwipeToReplyLook`). */
 const reach = 56
-/** The room a time takes at the side. */
-const timeWidth = 70
+/** The room a time takes at the side, which grows with its words up to a point: out of room, they'd show at the screen's edge. */
+const timeRoom = 70
+const mostLarge = 1.5
 /** A pull to the left let go at this speed, and this far along, is a flick. */
 const flick = { speed: 700, reach: 24 }
 
@@ -37,6 +38,7 @@ export function Swipes({ onReply, time, children }: { onReply: (() => void) | nu
   const details = useContext(Details)
   const hasDetails = details !== null
   const open = details ?? (() => {})
+  const timeWidth = timeRoom * Math.min(Math.max(useWindowDimensions().fontScale, 1), mostLarge)
   const pull = useSharedValue(0)
   const isArmed = useSharedValue(false)
   const isCalm = useReducedMotion()
@@ -91,7 +93,7 @@ export function Swipes({ onReply, time, children }: { onReply: (() => void) | nu
         {hasArrow && <Arrow pull={pull} isArmed={isArmed} />}
         <Animated.View style={slid}>
           {children}
-          {time !== null && <Time text={time} />}
+          {time !== null && <Time text={time} width={timeWidth} />}
         </Animated.View>
       </View>
     </GestureDetector>
@@ -99,11 +101,13 @@ export function Swipes({ onReply, time, children }: { onReply: (() => void) | nu
 }
 
 /** Past the screen's edge until the chat is pulled. VoiceOver has it in the message's own words. */
-function Time({ text }: { text: string }) {
+function Time({ text, width }: { text: string; width: number }) {
   const theme = useTheme()
   return (
-    <View style={styles.time} pointerEvents="none" accessibilityElementsHidden>
-      <Text style={{ color: theme.secondary, fontSize: 12, fontVariant: ['tabular-nums'] }}>{text}</Text>
+    <View style={[styles.time, { right: -width, width: width - 8 }]} pointerEvents="none" accessibilityElementsHidden>
+      <Text numberOfLines={1} maxFontSizeMultiplier={mostLarge} style={{ color: theme.secondary, fontSize: 12, fontVariant: ['tabular-nums'] }}>
+        {text}
+      </Text>
     </View>
   )
 }
@@ -124,5 +128,5 @@ function Arrow({ pull, isArmed }: { pull: SharedValue<number>; isArmed: SharedVa
 
 const styles = StyleSheet.create({
   arrow: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 32, alignItems: 'center', justifyContent: 'center' },
-  time: { position: 'absolute', right: -timeWidth, top: 0, bottom: 0, width: timeWidth - 8, alignItems: 'flex-end', justifyContent: 'center' }
+  time: { position: 'absolute', top: 0, bottom: 0, alignItems: 'flex-end', justifyContent: 'center' }
 })

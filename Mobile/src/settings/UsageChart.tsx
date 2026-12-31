@@ -51,7 +51,7 @@ const styles = StyleSheet.create({
   days: { flexDirection: 'row', height: height + StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth },
   day: { flex: 1, justifyContent: 'flex-end', alignItems: 'center' },
   bar: { width: '80%', maxWidth: 24, borderTopLeftRadius: 4, borderTopRightRadius: 4, opacity: 0.7 },
-  labels: { flexDirection: 'row', height: 16 },
+  labels: { flexDirection: 'row', minHeight: 16 },
   // Wider than its day: a month's name runs over the days after it.
   slot: { flex: 1, alignItems: 'center', overflow: 'visible' },
   under: { width: 48, textAlign: 'center' }

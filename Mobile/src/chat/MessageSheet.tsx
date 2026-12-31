@@ -170,7 +170,8 @@ const styles = StyleSheet.create({
   emojis: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 10 },
   // Six across on every iPhone, so eleven and the plus fill two rows, and a short last row keeps its columns.
   column: { width: '16.66%', alignItems: 'center' },
-  emoji: { width: '90%', maxWidth: 48, aspectRatio: 1, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  // Both, or the height keeps the width it had before its limit.
+  emoji: { width: '90%', maxWidth: 48, maxHeight: 48, aspectRatio: 1, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
   face: { fontSize: 26 },
   group: { borderRadius: 22, borderCurve: 'continuous', overflow: 'hidden' },
   choice: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16 },

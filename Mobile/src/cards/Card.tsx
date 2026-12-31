@@ -2,7 +2,7 @@
 import type { ReactNode } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { PlainButton } from '../Controls'
-import { Symbol } from '../Symbol'
+import { LeadSymbol, Symbol } from '../Symbol'
 import { useTheme } from '../theme'
 
 export function Card({ title, symbol, isCalm = false, dismiss, children }: { title: string; symbol: string; /** Nothing waits on you. */ isCalm?: boolean; dismiss?: { label: string; run: () => void }; children?: ReactNode }) {
@@ -10,7 +10,7 @@ export function Card({ title, symbol, isCalm = false, dismiss, children }: { tit
   return (
     <View style={[styles.card, { backgroundColor: theme.floating, borderColor: theme.border }]}>
       <View style={styles.top}>
-        <Symbol name={symbol} size={18} color={isCalm ? theme.secondary : theme.needsYouInk} />
+        <LeadSymbol name={symbol} size={18} line={22} color={isCalm ? theme.secondary : theme.needsYouInk} />
         <Text style={[styles.title, { color: theme.ink }]} accessibilityRole="header">
           {title}
         </Text>
@@ -52,8 +52,8 @@ export const Reconnecting = () => <Words tone="secondary">Reconnecting to the ga
 const styles = StyleSheet.create({
   // About the buttons' 14 and the space round them, so the two corners curve together.
   card: { borderWidth: 1, borderRadius: 28, borderCurve: 'continuous', padding: 16, gap: 12, marginTop: 12 },
-  top: { flexDirection: 'row', alignItems: 'flex-start', gap: 9 },
-  title: { flex: 1, fontSize: 17, lineHeight: 22, fontWeight: '600', marginTop: -2 },
+  top: { flexDirection: 'row', alignItems: 'flex-start', gap: 9, marginTop: -2 },
+  title: { flex: 1, fontSize: 17, lineHeight: 22, fontWeight: '600' },
   words: { fontSize: 16, lineHeight: 22 },
   quiet: { fontSize: 14, lineHeight: 19 },
   code: { fontFamily: 'Menlo', fontSize: 13, lineHeight: 18, borderWidth: 1, borderRadius: 12, padding: 12, overflow: 'hidden' },

@@ -14,7 +14,7 @@ import { type ScreenStill, screenStill } from '@/model/screen/screenStill'
 import { Button } from '../../Controls'
 import { navigation } from '../../navigation'
 import { phoneHub } from '../../screen/ways'
-import { Symbol } from '../../Symbol'
+import { LeadSymbol } from '../../Symbol'
 import { useTheme } from '../../theme'
 
 interface AskProps {
@@ -72,7 +72,7 @@ export function ComputerAsk(props: AskProps) {
         </Pressable>
         <View style={styles.asked}>
           <View style={styles.title}>
-            <Symbol name="display" size={16} color={theme.needsYouInk} />
+            <LeadSymbol name="display" size={16} line={20} color={theme.needsYouInk} />
             <Text accessibilityRole="header" style={{ flex: 1, color: theme.ink, fontSize: 15, lineHeight: 20, fontWeight: '600' }}>
               {name} needs you at its computer
             </Text>

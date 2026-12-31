@@ -132,6 +132,12 @@ export function Frame({ chat, load, lineLoads, asked, rows, renderRow, received,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chat, load, opens, rows.length > 0])
 
+  // The list finds that place by a guess at the message box's height, and hears the real one, with its bars and quotes,
+  // a frame or two later: the first message you hadn't read could be behind them.
+  const placeAgain = () => {
+    if (opening) requestAnimationFrame(() => requestAnimationFrame(() => void list.current?.scrollToIndex({ ...opening, animated: false })))
+  }
+
   // A long chat's history comes a moment after the chat: a new list, at its end.
   const made = `${chat}:${load}:${opens}:${rows.length > 0}`
 
@@ -222,7 +228,8 @@ export function Frame({ chat, load, lineLoads, asked, rows, renderRow, received,
             style={styles.screen}
             contentContainerStyle={{ paddingTop: bar + 8, paddingBottom: floating ? Math.max(fade, capsuleHeight + 4) : fade, paddingHorizontal: 16 }}
             contentInsetAdjustmentBehavior="never"
-            scrollIndicatorInsets={{ top: bar - insets.top, bottom: 0 }}
+            // iOS adds the safe area to both ends by itself, and the message box's height has the bottom one in it already.
+            scrollIndicatorInsets={{ top: bar - insets.top, bottom: -insets.bottom }}
             contentInsetEndAdjustment={contentInsetEndAdjustment}
             keyboardOffset={lift}
             data={rows}
@@ -237,7 +244,10 @@ export function Frame({ chat, load, lineLoads, asked, rows, renderRow, received,
             estimatedItemSize={160}
             drawDistance={500}
             alwaysRender={ends}
-            onLoad={({ elapsedTimeInMs }) => noteShown(chat, rows.length, elapsedTimeInMs)}
+            onLoad={({ elapsedTimeInMs }) => {
+              noteShown(chat, rows.length, elapsedTimeInMs)
+              placeAgain()
+            }}
             onScroll={scrolled}
             onScrollBeginDrag={() => {
               handlers.onScrollBeginDrag()
