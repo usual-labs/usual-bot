@@ -506,5 +506,5 @@ const styles = StyleSheet.create({
   trailing: { right: 7 },
   micAlone: { right: 5 },
   plus: { width: buttonSize, height: buttonSize, alignItems: 'center', justifyContent: 'center' },
-  recording: { position: 'absolute', bottom: 7, left: buttonSize + 18, right: buttonSize + 18, height: buttonSize, flexDirection: 'row' }
+  recording: { position: 'absolute', bottom: 7, left: buttonSize + 18, right: buttonSize + 18, height: buttonSize, flexDirection: 'row', alignItems: 'center' }
 })
