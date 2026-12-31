@@ -194,8 +194,9 @@ How the apps are built, and the traps that come with that, are in [mac.md](mac.m
   unanswered. The reply also stops showing if the link drops; reopening the result reads what was said.
 - **Deleting a Bot can take several seconds.** Hermes stops its gateway first (up to 10 s) before
   removing the folder; the sheet shows Deleting… until the request ends.
-- `/retry` on a message with a photo answers "retry does not support media or unknown content parts".
-  That's the gateway's behaviour: send the message again with the image.
+- **The `/` menu offers `/undo` and `/retry`, which Hermes refuses in a Bot's chat** (`unsupported_command`, seen with
+  its version of 18 December 2026). The chat says so. **Undo** on the message itself works. A Hermes that runs `/retry` answers
+  "retry does not support media or unknown content parts" to one on a message with a photo: send it again with the image.
 - **A real sign-in needs a gated gateway, which loopback isn't.** On `127.0.0.1` Hermes reports no
   `native_pkce`, so the app refuses it. To test sign-in without a real login, set `webapp.enabled`, a
   loopback `webapp.host`, a `webapp.public_url` on an `.invalid` name and
