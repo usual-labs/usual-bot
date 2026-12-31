@@ -5,8 +5,9 @@
  */
 import { Appearance, Linking } from 'react-native'
 import type { AppModel } from '@/model/AppModel'
+import { showDemoUpdate } from '@/demo/updating'
 import { composerState } from '@/features/composer/composerState'
-import { type UpdateStep, updateSteps, updateWait } from '@/model/checkup/updateWait'
+import { type UpdateStep, updateSteps } from '@/model/checkup/updateWait'
 import { watch } from '@/model/watch/watch'
 import { scheme } from '../linkText'
 import { pagesOpen } from '../kit/rows'
@@ -37,7 +38,7 @@ export function look(app: AppModel, { pathname, searchParams }: URL) {
   if (theme === 'light' || theme === 'dark') Appearance.setColorScheme(theme)
   if (down > 0) pagesOpen.at = { x: 0, y: down }
   // From the first frame, as after a real update.
-  if (at !== null && at in updateSteps) return updateWait.showDemo(at as UpdateStep)
+  if (at !== null && at in updateSteps) return showDemoUpdate(gateway, at as UpdateStep)
   whenChatsAreUp(() => {
     if (chat) openChat(chat, gateway.contact(chat)?.name ?? '', item === null ? undefined : Number(item))
     // Over the chat, once it's there.

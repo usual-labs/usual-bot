@@ -5,6 +5,7 @@ import { AppState } from 'react-native'
 import type { AppModel } from '@/model/AppModel'
 import App from '../App'
 import * as brain from '../src/brain'
+import { showDemoUpdate } from '@/demo/updating'
 import { updateTimes, updateWait } from '@/model/checkup/updateWait'
 import { navigation, openChat } from '../src/navigation'
 
@@ -114,7 +115,8 @@ describe('started again, with the gateway still to update', () => {
     expect(screen.getByText('Hermes is restarting')).toBeTruthy()
     await act(async () => updateWait.showDemo('done'))
     expect(screen.getByText('Hermes is back')).toBeTruthy()
-    expect(screen.queryByText('Go to Chats')).toBeNull()
+    // Also there: nobody has to wait for it to go.
+    expect(screen.getByText('Go to Chats')).toBeTruthy()
     await act(async () => updateWait.leave())
     expect(shown()).toBe('Chats')
   })
@@ -130,6 +132,13 @@ describe('started again, with the gateway still to update', () => {
     expect(screen.queryByTestId('her-meanwhile', { includeHiddenElements: true })).toBeNull()
     isComing.mockRestore()
     opening.mockRestore()
+  })
+
+  it('says the rest over your chats once you leave it', async () => {
+    showDemoUpdate(app.active!, 'updating')
+    await render(<App app={app} />)
+    await fireEvent.press(await screen.findByText('Go to Chats'))
+    expect(await screen.findByLabelText('Updating gateway…')).toBeTruthy()
   })
 
   it('never keeps you from your chats', async () => {

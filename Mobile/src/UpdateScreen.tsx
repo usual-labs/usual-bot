@@ -67,7 +67,7 @@ function Waits({ navigation }: Props) {
   const { scene, title, line } = updateSteps[last.current]
   return (
     <Full scene={scene} from="parcel" title={title} line={problem ?? line} isProblem={problem !== null}>
-      {step !== 'done' && step !== null && <Choice title="Go to Chats" onPress={() => updateWait.leave()} />}
+      {step !== null && <Choice title="Go to Chats" onPress={() => updateWait.leave()} />}
       {step === 'failed' && <Choice title="Try Again" isMain onPress={() => updateWait.tryAgain()} />}
     </Full>
   )

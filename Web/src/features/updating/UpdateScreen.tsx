@@ -40,11 +40,9 @@ export function MacUpdateScreen({ app }: { app: AppModel }) {
     const { scene, title, line } = updateSteps[step]
     return (
       <Full scene={scene} from={{ scene: 'parcel', at: 2.9 }} title={title} line={problem ?? line} onEscape={() => updateWait.leave()}>
-        {step !== 'done' && (
-          <Button size="lg" variant="secondary" onClick={() => updateWait.leave()}>
-            Go to Chats
-          </Button>
-        )}
+        <Button size="lg" variant="secondary" onClick={() => updateWait.leave()}>
+          Go to Chats
+        </Button>
         {step === 'failed' && (
           <Button size="lg" onClick={() => updateWait.tryAgain()}>
             Try Again
