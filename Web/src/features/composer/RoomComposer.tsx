@@ -89,8 +89,7 @@ function RoomBox({ gateway, room, draft, contact }: { gateway: GatewayModel; roo
   return (
     <>
       {attaches && <ChatDropZone enabled limit={maxRoomFileBytes} onDrop={(intake) => composer.take(intake)} />}
-      {/* A room's rows say whose they are; words from elsewhere aren't a reply to anyone. */}
-      <ReplyToWords composer={composer} drafts={gateway.drafts} author={null} />
+      <ReplyToWords composer={composer} drafts={gateway.drafts} chat={contact.id} />
       {/* Stacked on a phone too: a room has only these two. */}
       {!clearBox && (
         <>

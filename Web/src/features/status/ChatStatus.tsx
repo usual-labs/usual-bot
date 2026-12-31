@@ -44,7 +44,7 @@ function StatusSymbol({ kind }: { kind: ChatStatusKind }) {
   }
 }
 
-const words = 'flex min-w-0 items-center gap-2 text-[13px] leading-5 whitespace-nowrap'
+const words = 'flex select-none min-w-0 items-center gap-2 text-[13px] leading-5 whitespace-nowrap'
 
 function StatusWords({ kind, text, detail }: { kind: ChatStatusKind; text: string; detail: string | null }) {
   return (

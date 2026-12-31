@@ -112,13 +112,12 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
   const waiting: WaitingCards = { approvals: thread.approvals.length, questions: thread.questions.length, secrets: thread.secrets.length, vault: thread.vaultPrompts.length, connections: thread.connection ? 1 : 0 }
   const hasCards = waiting.approvals + waiting.questions + waiting.secrets + waiting.vault + waiting.connections > 0
   const lastId = items.length === 0 ? -1 : items[items.length - 1].id
-  const [cardsAfter, setCardsAfter] = useState<number | null>(() => (hasCards ? lastId : null))
-  useEffect(() => {
-    setCardsAfter(hasCards ? lastId : null)
-    // A message you send while one waits, and the answer, come after it like any other message.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hasCards, load])
-  const cardsAt = cardsIndex(items, hasCards ? cardsAfter : null)
+  // A message you send while one waits, and the answer, come after it like any other message. Set while drawing:
+  // an effect put the cards in the wrong place first, and moving them back lost a press on one.
+  const cardsKey = `${hasCards}|${load}`
+  const [placed, setPlaced] = useState({ key: cardsKey, after: lastId })
+  if (placed.key !== cardsKey) setPlaced({ key: cardsKey, after: lastId })
+  const cardsAt = cardsIndex(items, hasCards ? placed.after : null)
 
   // A card may be out of sight, or the screen reader elsewhere in the chat.
   const waitingKey = Object.values(waiting).join(',')

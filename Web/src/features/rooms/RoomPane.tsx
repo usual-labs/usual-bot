@@ -195,7 +195,7 @@ function RoomConversation({ gateway, contact, room, openFile }: { gateway: Gatew
       })}
       {room.isBusy && room.working.size === 0 && (
         // An older gateway says only that someone is answering, not who.
-        <span role="status" className="flex min-h-7 items-center gap-2 pl-2">
+        <span role="status" className="flex min-h-7 items-center gap-2 pl-2 select-none">
           <RoomAvatar members={members} size={24} />
           <span className="text-[13px] text-secondary-ink">Bots are replying…</span>
         </span>

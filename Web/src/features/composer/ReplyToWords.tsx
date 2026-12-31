@@ -18,10 +18,10 @@ const buttonHeight = 30
 /** About its width, to centre it over where the drag ended. */
 const buttonWidth = 90
 
-/** `author`: whose words they are where a row doesn't say; `null` in a room, whose rows all do. */
-export function ReplyToWords({ composer, drafts, author }: { composer: ComposerState; drafts: Drafts; author: string | null }) {
+/** `chat`: the chat or room whose messages these are. */
+export function ReplyToWords({ composer, drafts, chat }: { composer: ComposerState; drafts: Drafts; chat: string }) {
   const words = (): SelectedWords | null => {
-    const quote = selectionQuote(pageSelection(), { fallbackAuthor: author })
+    const quote = selectionQuote(pageSelection(), chat)
     return quote && { quote, range: selectedRange() }
   }
   const replying = composer.replying

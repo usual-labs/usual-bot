@@ -133,7 +133,7 @@ function ItemContent({ item, scope, agentName, joinsAbove = false, joinsBelow = 
           <div className="flex w-full min-w-0 items-start gap-2.5">
             {author?.contact && <AgentAvatar contact={author.contact} size={28} showsStatus={false} />}
             <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
-              <span className={cn('text-[13px] font-medium', author?.color ? memberColorClass : 'text-secondary-ink')} style={author?.color ? memberColorStyle(author.color) : undefined}>
+              <span className={cn('text-[13px] font-medium select-none', author?.color ? memberColorClass : 'text-secondary-ink')} style={author?.color ? memberColorStyle(author.color) : undefined}>
                 {name}
               </span>
               <MemberMedia profile={author?.contact ? profileOf(author.contact) : null}>
@@ -200,7 +200,7 @@ function ItemContent({ item, scope, agentName, joinsAbove = false, joinsBelow = 
 /** A call that came up in this chat, and how long it was, as a date between messages is shown. Only this app keeps it. */
 function VoiceCallLine({ seconds }: { seconds: number }) {
   return (
-    <p role="note" aria-label={`Voice call, ${spokenClock(seconds)}`} className="flex w-full items-center justify-center gap-1.5 pt-3 text-[12px] text-secondary-ink">
+    <p role="note" aria-label={`Voice call, ${spokenClock(seconds)}`} className="flex w-full items-center justify-center gap-1.5 pt-3 text-[12px] select-none text-secondary-ink">
       <Phone className="size-3 fill-current" aria-hidden="true" />
       <span aria-hidden="true">Voice call · {callClock(seconds)}</span>
     </p>
@@ -307,7 +307,9 @@ function AttachmentTile({ attachment }: { attachment: AttachmentRef }) {
 function RoutineLine({ name, output }: { name: string; output: string }) {
   return (
     <FoldedRow icon={Clock} opens={output !== ''} label={fromRoutine(name)}>
-      <ReportPeek text={output} style="markdown" />
+      <div data-quote-author={fromRoutine(name)}>
+        <ReportPeek text={output} style="markdown" />
+      </div>
     </FoldedRow>
   )
 }
