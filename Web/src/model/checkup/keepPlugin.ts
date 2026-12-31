@@ -20,8 +20,7 @@ import { UsualPlugin } from '@/model/plugin'
 import { readAloudModel } from '@/model/voice/readAloud'
 import { stopwatch, watch } from '@/model/watch/watch'
 
-/** Said while it happens, as Bots stop answering for a moment, and once it's done. */
-/** Short: on the iPhone it's between the list's buttons. */
+/** Said while it happens, as Bots stop answering for a moment, and once it's done. Short: on the iPhone it's between the list's buttons. */
 export const keptPluginWords = { updating: 'Updating gateway…', done: 'Hermes is back' }
 
 export interface KeepTimes {
