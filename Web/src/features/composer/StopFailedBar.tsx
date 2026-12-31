@@ -8,7 +8,7 @@ import type { ChatThread } from '@/model/chat/ChatThread'
 export function StopFailedBar({ thread }: { thread: ChatThread }) {
   if (thread.stopFailure === null) return null
   return (
-    <div role="status" className="flex items-baseline gap-2 rounded-[18px] bg-floating py-2 pr-2.5 pl-3.5 shadow-float">
+    <div role="status" className="flex items-baseline gap-2 rounded-[18px] border border-border bg-floating py-2 pr-2.5 pl-3.5 shadow-float">
       <CircleAlert className="size-3 shrink-0 translate-y-0.5 text-secondary-ink" aria-hidden="true" />
       <p className="line-clamp-2 flex-1 text-[13px] text-ink">Couldn’t stop the reply: {thread.stopFailure}</p>
       <button
