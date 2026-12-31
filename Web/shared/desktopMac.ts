@@ -167,8 +167,8 @@ export type DesktopUpdate =
   | { state: 'idle' | 'checking' | 'none' }
   /** `isAsked`: you chose Check for Updates, so it shows. The ones it finds by itself come quietly. */
   | { state: 'downloading'; version: string; isAsked?: boolean }
-  /** `isBack`: this version was stopped, and the one before is ready to come back. `words` say what's new in it. */
-  | { state: 'ready'; version: string; words: string; isBack: boolean }
+  /** `isBack`: this version was stopped, and the one before is ready to come back. */
+  | { state: 'ready'; version: string; isBack: boolean }
   | { state: 'failed'; words: string }
 
 type Stop = () => void

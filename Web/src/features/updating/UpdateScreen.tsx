@@ -54,7 +54,7 @@ export function MacUpdateScreen({ app }: { app: AppModel }) {
   if (isGoingIn) return <Full key="ask" scene="parcel" title={startingAgain.title} line={startingAgain.line} />
   if (!ready || !isAsking) return null
   return (
-    <Full key="ask" scene="waiting" title="Update Usual Bot" line={`Usual Bot ${ready.version} is ready. Use it now, or get it when you quit.`} more={ready.words} onEscape={() => macUpdate.putOff()}>
+    <Full key="ask" scene="waiting" title="Update Usual Bot" line={`Usual Bot ${ready.version} is ready.\nUpdate now, or you’ll automatically get it when you quit.`} onEscape={() => macUpdate.putOff()}>
       <Button size="lg" variant="secondary" onClick={() => macUpdate.putOff()}>
         Not Now
       </Button>
@@ -71,12 +71,11 @@ interface FullProps {
   from?: { scene: Scene; at: number }
   title: string
   line: string
-  more?: string
   onEscape?: () => void
   children?: ReactNode
 }
 
-function Full({ scene, from, title, line, more, onEscape, children }: FullProps) {
+function Full({ scene, from, title, line, onEscape, children }: FullProps) {
   useCountsAsSheet()
   return (
     <Dialog.Root open>
@@ -93,8 +92,7 @@ function Full({ scene, from, title, line, more, onEscape, children }: FullProps)
           {/* Room for the longest of them, so she and the buttons stay where they are. */}
           <div aria-live="polite" className="mt-9 flex min-h-[118px] max-w-[440px] flex-col items-center gap-2">
             <Dialog.Title className="text-[22px] leading-7 font-semibold text-ink">{title}</Dialog.Title>
-            <Dialog.Description className="text-[14px] leading-5 text-secondary-ink">{line}</Dialog.Description>
-            {more && <p className="line-clamp-2 text-[13px] leading-[18px] text-secondary-ink">{more}</p>}
+            <Dialog.Description className="text-[14px] leading-5 whitespace-pre-line text-secondary-ink">{line}</Dialog.Description>
           </div>
           <div className="flex h-10 gap-2.5">{children}</div>
         </Dialog.Content>
