@@ -222,7 +222,8 @@ export function Frame({ chat, load, lineLoads, asked, rows, renderRow, received,
             style={styles.screen}
             contentContainerStyle={{ paddingTop: bar + 8, paddingBottom: floating ? Math.max(fade, capsuleHeight + 4) : fade, paddingHorizontal: 16 }}
             contentInsetAdjustmentBehavior="never"
-            scrollIndicatorInsets={{ top: bar - insets.top, bottom: 0 }}
+            // iOS adds the safe area to both ends by itself, and the message box's height has the bottom one in it already.
+            scrollIndicatorInsets={{ top: bar - insets.top, bottom: -insets.bottom }}
             contentInsetEndAdjustment={contentInsetEndAdjustment}
             keyboardOffset={lift}
             data={rows}
