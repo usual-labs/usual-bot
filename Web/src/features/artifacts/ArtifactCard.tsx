@@ -67,8 +67,8 @@ function Card({ place, profile, card, date }: { place: CardPlace; profile: strin
         <Icon className="size-[18px]" strokeWidth={1.75} />
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-[14px] font-semibold text-ink">{shown.name}</span>
-        <span className="truncate text-[12.5px] text-secondary-ink">{shown.detail}</span>
+        <span className="truncate text-[15px] font-medium text-ink">{shown.name}</span>
+        <span className="truncate text-[12px] text-secondary-ink">{shown.detail}</span>
       </span>
     </>
   )

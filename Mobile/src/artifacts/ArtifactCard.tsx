@@ -1,5 +1,5 @@
 /** An artifact's card in a chat or a room: what it's called and how it is now. A tap opens it over the whole screen. */
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native'
 import { artifactIcon } from '@/features/artifacts/artifactIcons'
 import { askToFix, putInBox } from '@/features/artifacts/artifactMenu'
 import { type CardOf, namedCards, useArtifactCard } from '@/features/artifacts/useArtifactCard'
@@ -9,6 +9,7 @@ import { artifactWords, pageWords, runWords } from '@/model/artifacts/words'
 import { profileOf } from '@/model/contact'
 import { useHold } from '../chat/hold'
 import { usePlace } from '../chat/place'
+import { PlainButton } from '../Controls'
 import { symbolOf } from '../kit/symbols'
 import { Symbol } from '../Symbol'
 import { useTheme } from '../theme'
@@ -44,14 +45,14 @@ function Card({ profile, card, date }: { profile: string; card: CardOf; date: nu
   }
   return (
     <View style={[styles.card, { borderColor: theme.border, backgroundColor: theme.pane }]}>
-      <Pressable
+      <PlainButton
         {...hold}
         disabled={id === null}
         onPress={() => openArtifact(gateway, contact, profile, id!)}
         accessibilityRole={id === null ? 'text' : 'button'}
         accessibilityLabel={`${shown.name}, ${shown.detail}`}
         accessibilityState={{ busy: shown.mark === 'busy' }}
-        style={({ pressed }) => [styles.face, pressed && styles.pressed]}
+        style={styles.face}
       >
         <View style={[styles.icon, { backgroundColor: theme.selection }]}>
           <Symbol name={symbolOf(artifactIcon[shown.icon])!} size={20} color={theme.ink} />
@@ -65,16 +66,16 @@ function Card({ profile, card, date }: { profile: string; card: CardOf; date: nu
           </Text>
         </View>
         {shown.mark === 'busy' ? <ActivityIndicator size="small" style={styles.busy} /> : shown.mark === 'opens' && <Symbol name="chevron.right" size={13} color={theme.secondary} />}
-      </Pressable>
+      </PlainButton>
       {shown.mark === 'broken' && (
-        <Pressable
+        <PlainButton
           onPress={() => askToFix({ gateway, contact, owner }, { id: id!, name: shown.name }, bot.brokenBy(id!), (words) => putInBox(gateway, contact, words))}
           accessibilityRole="button"
           accessibilityLabel={pageWords.askToFix(owner.name)}
-          style={({ pressed }) => [styles.fix, pressed && styles.pressed]}
+          style={styles.fix}
         >
           <Text style={{ color: theme.newLine, fontSize: 16, fontWeight: '500' }}>{artifactWords.fix}</Text>
-        </Pressable>
+        </PlainButton>
       )}
     </View>
   )
@@ -87,13 +88,13 @@ export function RunLines({ lines }: { lines: readonly RunLine[] }) {
   return lines.map(({ id, routine, name, icon }) => {
     const words = runWords(routine, name)
     return (
-      <Pressable key={id} onPress={() => openArtifact(gateway, contact, profileOf(contact), id)} hitSlop={6} accessibilityRole="button" accessibilityLabel={words.all} style={({ pressed }) => [styles.run, pressed && styles.pressed]}>
+      <PlainButton key={id} onPress={() => openArtifact(gateway, contact, profileOf(contact), id)} hitSlop={6} accessibilityRole="button" accessibilityLabel={words.all} style={styles.run}>
         <Symbol name={symbolOf(artifactIcon[icon])!} size={15} color={theme.secondary} />
         <Text numberOfLines={2} style={{ flexShrink: 1, color: theme.secondary, fontSize: 14, lineHeight: 19 }}>
           {words.before}
           <Text style={{ color: theme.ink, fontWeight: '500' }}>{words.name}</Text>
         </Text>
-      </Pressable>
+      </PlainButton>
     )
   })
 }
@@ -106,6 +107,5 @@ const styles = StyleSheet.create({
   words: { flex: 1 },
   busy: { transform: [{ scale: 0.8 }] },
   fix: { minWidth: 56, minHeight: 58, alignItems: 'center', justifyContent: 'center', paddingRight: 6 },
-  run: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 26, paddingTop: 4 },
-  pressed: { opacity: 0.6 }
+  run: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 26, paddingTop: 4 }
 })

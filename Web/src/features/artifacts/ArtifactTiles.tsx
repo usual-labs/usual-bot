@@ -50,7 +50,7 @@ export function ArtifactTiles({ gateway, contact, artifacts }: { gateway: Gatewa
         ))}
       </ul>
       {artifacts.length > first && (
-        <button type="button" aria-expanded={showsAll} onClick={() => setShowsAll(!showsAll)} className="-mx-1.5 rounded-[8px] px-1.5 py-0.5 text-[12.5px] font-medium text-secondary-ink outline-none hover-fill hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50">
+        <button type="button" aria-expanded={showsAll} onClick={() => setShowsAll(!showsAll)} className="-mx-1.5 rounded-[8px] px-1.5 py-0.5 text-[13px] font-medium text-secondary-ink outline-none hover-fill hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50">
           {showsAll ? artifactWords.showFewer : `Show All ${artifacts.length}`}
         </button>
       )}
@@ -74,8 +74,8 @@ function Tile({ gateway, contact, owner, artifact }: { gateway: GatewayModel; co
             {picture ? <img src={picture} alt="" draggable={false} className="size-full object-cover object-left-top" /> : <Icon className="size-7" strokeWidth={1.5} />}
           </span>
           <span className="flex w-full flex-col px-3 pt-[9px] pb-[11px]">
-            <span className="truncate text-[14px] font-semibold text-ink">{artifact.name}</span>
-            <span className="truncate text-[12.5px] text-secondary-ink">{tileWords(artifact, owner.isChats ? null : owner.name)}</span>
+            <span className="truncate text-[13px] font-medium text-ink">{artifact.name}</span>
+            <span className="truncate text-[12px] text-secondary-ink">{tileWords(artifact, owner.isChats ? null : owner.name)}</span>
           </span>
         </button>
       </ContextMenuTrigger>

@@ -17,6 +17,7 @@ import { useTakesTilePicture } from '@/features/artifacts/tilePictures'
 import { useArtifactPage } from '@/features/artifacts/useArtifactPage'
 import { TabLoading, TabNote } from '@/features/pane/TabNote'
 import { useOwnWindowChat } from '@/features/pane/useOwnWindowChat'
+import { CardActions, CardButton } from '@/features/thread/cards/Card'
 import { isOwnWindow } from '@/lib/ownWindow'
 import { cn } from '@/lib/utils'
 import type { Artifact, ArtifactSite } from '@/model/artifacts/artifact'
@@ -80,7 +81,7 @@ function Bar({ gateway, contact, owner, bot, page, artifact }: BarProps) {
     <header className="flex h-[44px] shrink-0 items-center gap-2 border-b border-border pr-2.5 pl-4">
       {!owner.isChats && owner.bot && <AgentAvatar contact={owner.bot} size={20} showsStatus={false} />}
       {isHurt ? (
-        <p role="status" className="m-0 flex min-w-0 flex-1 items-center gap-1.5 text-[12.5px] text-ink">
+        <p role="status" className="m-0 flex min-w-0 flex-1 items-center gap-1.5 text-[13px] text-ink">
           <CircleAlert aria-hidden="true" className="size-3.5 shrink-0 text-needs-you-ink" />
           <span className="truncate">{artifactWords.somethingFailed}</span>
           {!bot.isAskedToFix(artifact.id) && (
@@ -96,7 +97,7 @@ function Bar({ gateway, contact, owner, bot, page, artifact }: BarProps) {
           )}
         </p>
       ) : (
-        <p className="m-0 min-w-0 flex-1 truncate text-[12.5px] text-secondary-ink">{barWords(artifact, owner.isChats ? null : owner.name)}</p>
+        <p className="m-0 min-w-0 flex-1 truncate text-[13px] text-secondary-ink">{barWords(artifact, owner.isChats ? null : owner.name)}</p>
       )}
       <div className="flex shrink-0 gap-0.5">
         {owner.isChats && (
@@ -126,24 +127,22 @@ function Bar({ gateway, contact, owner, bot, page, artifact }: BarProps) {
 /** The page works without the site until you answer. */
 function SiteAsked({ name, owner, site, answer }: { name: string; owner: ArtifactOwner; site: ArtifactSite; answer: (allowed: boolean) => void }) {
   return (
-    <div role="group" aria-label={pageWords.askSite(name, site.host)} className="m-3.5 mb-0 flex shrink-0 flex-col gap-3.5 rounded-[20px] border border-border bg-surface p-[18px] shadow-float">
+    <div role="group" aria-label={pageWords.askSite(name, site.host)} className="m-3.5 mb-0 flex shrink-0 flex-col gap-2.5 rounded-chat-card border border-border bg-surface p-4 shadow-float">
       <div className="flex gap-3">
         <span className="flex size-[38px] shrink-0 items-center justify-center rounded-[10px] bg-needs-you-fill text-needs-you-ink">
           <Globe aria-hidden="true" className="size-[19px]" strokeWidth={1.75} />
         </span>
         <div className="min-w-0">
-          <h3 className="m-0 text-[15px] font-semibold break-words text-ink">{pageWords.askSite(name, site.host)}</h3>
+          <h3 className="m-0 text-[15px] font-medium break-words text-ink">{pageWords.askSite(name, site.host)}</h3>
           <p className="m-0 mt-1 text-[13px] text-pretty text-secondary-ink">{pageWords.siteNote(owner.name, site.why)}</p>
         </div>
       </div>
-      <div className="flex justify-end gap-2">
-        <Button type="button" variant="outline" size="sm" className="rounded-full px-3.5" onClick={() => answer(false)}>
-          {artifactWords.dontAllow}
-        </Button>
-        <Button type="button" size="sm" className="rounded-full px-3.5" onClick={() => answer(true)}>
+      <CardActions>
+        <CardButton onClick={() => answer(false)}>{artifactWords.dontAllow}</CardButton>
+        <CardButton prominent onClick={() => answer(true)}>
           {artifactWords.allow}
-        </Button>
-      </div>
+        </CardButton>
+      </CardActions>
     </div>
   )
 }

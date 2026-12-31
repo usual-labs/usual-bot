@@ -5,7 +5,7 @@
  */
 import { useHeaderHeight } from '@react-navigation/elements'
 import { type ReactNode, useEffect, useRef } from 'react'
-import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
+import { ActivityIndicator, Linking, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { artifactFrameHTML, artifactFramePolicy, type ArtifactFrameMessage, artifactThemeCSS } from '@shared/artifactFrame'
 import { type WidgetInit, widgetSandbox } from '@shared/widgetFrame'
@@ -24,7 +24,7 @@ import { useModel } from '@/model/observable'
 import { useLabs } from '@/model/settings/labs'
 import { watch } from '@/model/watch/watch'
 import { type FrameHandle, FrameView } from '../chat/FrameView'
-import { Button } from '../Controls'
+import { Button, PlainButton } from '../Controls'
 import { confirm, sayProblem } from '../kit/dialogs'
 import { MoreMark } from '../kit/HeaderButton'
 import { Menu } from '../kit/Menu'
@@ -119,7 +119,7 @@ function Title({ place, page, name, artifact }: { place: ArtifactPlace; page: Ar
   const isHurt = artifact !== null && page.failure !== null && !page.failure.isBlank
   const canAsk = isHurt && !page.bot.isAskedToFix(artifact.id)
   return (
-    <Pressable
+    <PlainButton
       disabled={!canAsk}
       onPress={() => artifact && askToFix(place, artifact, page.failure, (words) => draft(place, words))}
       accessibilityRole={canAsk ? 'button' : 'header'}
@@ -148,7 +148,7 @@ function Title({ place, page, name, artifact }: { place: ArtifactPlace; page: Ar
           </Text>
         )
       )}
-    </Pressable>
+    </PlainButton>
   )
 }
 
@@ -285,7 +285,7 @@ const styles = StyleSheet.create({
   title: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   hurt: { flexDirection: 'row', gap: 5 },
   offline: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 10 },
-  asked: { margin: 14, gap: 14, borderWidth: 1, borderRadius: 22, borderCurve: 'continuous', padding: 16 },
+  asked: { margin: 14, gap: 14, borderWidth: 1, borderRadius: 28, borderCurve: 'continuous', padding: 16 },
   askedTop: { flexDirection: 'row', gap: 12 },
   askedIcon: { width: 40, height: 40, borderRadius: 10, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
   askedWords: { flex: 1, gap: 4 },

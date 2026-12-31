@@ -7,8 +7,8 @@ export function TabNote({ icon: Icon, spins = false, title, text, children }: { 
   return (
     <div role="status" className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-pane px-10 text-center">
       <Icon aria-hidden="true" className={cn('size-7 text-secondary-ink', spins && 'animate-spin')} strokeWidth={1.6} />
-      {title !== undefined && <h3 className="m-0 mt-1 text-[16px] font-semibold text-ink">{title}</h3>}
-      {text !== undefined && <p className="m-0 max-w-[340px] text-[13.5px] text-pretty text-secondary-ink">{text}</p>}
+      {title !== undefined && <h3 className="m-0 mt-1 text-[15px] font-medium text-ink">{title}</h3>}
+      {text !== undefined && <p className="m-0 max-w-[340px] text-[13px] text-pretty text-secondary-ink">{text}</p>}
       {children && <div className="mt-2.5 flex flex-wrap justify-center gap-2">{children}</div>}
     </div>
   )
