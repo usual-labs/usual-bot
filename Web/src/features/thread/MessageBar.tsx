@@ -51,7 +51,7 @@ export function MessageBar({
     <div
       className={cn(
         // It goes a moment after the pointer leaves, so the pointer can cross the gap to it.
-        'message-bar flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity delay-250 duration-120 group-hover/message:opacity-100 group-hover/message:delay-0 focus-within:opacity-100 focus-within:delay-0 has-[[data-state=open]]:opacity-100',
+        'message-bar flex select-none shrink-0 items-center gap-0.5 opacity-0 transition-opacity delay-250 duration-120 group-hover/message:opacity-100 group-hover/message:delay-0 focus-within:opacity-100 focus-within:delay-0 has-[[data-state=open]]:opacity-100',
         // The outermost icon stands on the message's edge. A room's message on its way leaves the same height (RoomPane.tsx).
         '-mb-0.5 mt-[7.5px] h-5',
         isMine ? '-mr-[7px] flex-row-reverse' : '-ml-[7px]'

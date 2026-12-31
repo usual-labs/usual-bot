@@ -3,7 +3,8 @@
  * say to them, typed in a field at the selection (`ReplyToWords`).
  *
  * A message row says whose it is with `data-quote-author` (and, in a room, the member's handle in
- * `data-quote-mention`), so the quote names them.
+ * `data-quote-mention`), so the quote names them. Only a message's own words are answered: not a status,
+ * a time, a name, a card or a notice, and not a message that hasn't gone.
  */
 import { quoteOfSelection } from '@/features/composer/quotes'
 import type { DraftQuote } from '@/model/drafts'
@@ -60,18 +61,20 @@ export function pageSelection(): SelectionLike | null {
   return { text: selection.toString(), anchor }
 }
 
-/**
- * The quote for the selected words, or `null` when they aren't in a message of this conversation:
- * in a field, outside the chat, or (in a room) in a row that doesn't say whose it is.
- */
-export function selectionQuote(selection: SelectionLike | null, options: { fallbackAuthor: string | null }): DraftQuote | null {
-  if (!selection || selection.text.trim() === '' || !selection.anchor) return null
-  const anchor = selection.anchor
-  if (anchor.closest('textarea, input, [contenteditable="true"]')) return null
-  // The open conversation, not what's around it: a call's time, the sidebar, a panel beside it.
-  if (!anchor.closest('[role="log"]')) return null
-  const row = anchor.closest('[data-quote-author]')
-  const author = row?.getAttribute('data-quote-author') ?? options.fallbackAuthor
-  if (!author) return null
-  return quoteOfSelection(author, selection.text, row?.getAttribute('data-quote-mention') ?? null)
+/** What a message says, apart from what's around it in its row: Markdown, plain text, and what else is marked as its words. */
+const messageWords = '.message-markdown, [data-find-text], [data-quote-words]'
+
+/** Whether a selection starts in words someone wrote. */
+export function isInWords(anchor: Node | null): boolean {
+  const element = anchor instanceof Element ? anchor : anchor?.parentElement
+  return !!element?.closest(messageWords)
+}
+
+/** The quote for the selected words, or `null` when they aren't words of a message in `chat`: a side chat is open beside the main one. */
+export function selectionQuote(selection: SelectionLike | null, chat: string): DraftQuote | null {
+  if (!selection || selection.text.trim() === '' || !isInWords(selection.anchor)) return null
+  const row = selection.anchor?.closest('[data-quote-author]')
+  const author = row?.getAttribute('data-quote-author')
+  if (!row || !author || row.closest('[data-chat]')?.getAttribute('data-chat') !== chat) return null
+  return quoteOfSelection(author, selection.text, row.getAttribute('data-quote-mention'))
 }

@@ -65,7 +65,7 @@ export function ConversationFrame({ gatewayId, contactId, header, children }: { 
   }
 
   return (
-    <div data-edges className={cn('relative flex h-full min-h-0 flex-col', composerFrameRoom(shell.isPhone))}>
+    <div data-edges data-chat={contactId} className={cn('relative flex h-full min-h-0 flex-col', composerFrameRoom(shell.isPhone))}>
       {header}
       <div className="relative min-h-0 flex-1">
         <ChatFinderContext.Provider value={finder}>

@@ -327,7 +327,7 @@ export function Transcript({ items, load, lineLoads = 0, rows, counts = everyRow
 /** The NEW line above the first reply you hadn't read when you opened the chat or room. */
 export function NewMessagesLine() {
   return (
-    <div data-new-line="" role="heading" aria-level={3} aria-label="New messages" className="flex items-center gap-3 pt-2">
+    <div data-new-line="" role="heading" aria-level={3} aria-label="New messages" className="flex items-center gap-3 pt-2 select-none">
       <span className="h-px flex-1 bg-new-line/60" />
       <span aria-hidden="true" className="text-[12px] font-medium tracking-[0.6px] text-new-line uppercase">
         New
@@ -340,7 +340,7 @@ export function NewMessagesLine() {
 /** A date between messages. */
 export function DateLabel({ text }: { text: string }) {
   return (
-    <h3 className="w-full pt-2 text-center text-[12px] font-normal text-secondary-ink">
+    <h3 className="w-full pt-2 text-center text-[12px] select-none font-normal text-secondary-ink">
       {text}
     </h3>
   )

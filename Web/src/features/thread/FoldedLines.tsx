@@ -38,7 +38,7 @@ export function FoldedRow({
   const [chosen, setChosen] = useState(false)
   const expanded = opens && chosen
   const line = (
-    <span className="flex min-w-0 items-center gap-1.5 text-[13px] text-secondary-ink">
+    <span className="flex min-w-0 items-center gap-1.5 text-[13px] select-none text-secondary-ink">
       {Icon && <Icon aria-hidden="true" className={cn('size-3.5 shrink-0', danger && 'text-danger')} />}
       <span className="min-w-0 truncate">{label}</span>
       {opens && <ChevronRight aria-hidden="true" className={cn('size-3 shrink-0 transition-transform', expanded && 'rotate-90')} />}
@@ -70,7 +70,7 @@ export function NoticeLine({ text }: { text: string }) {
 /** What a Hermes command printed: terminal text, so monospaced and never wrapped (its columns line up); wide output scrolls sideways. */
 export function CommandOutput({ text }: { text: string }) {
   return (
-    <pre tabIndex={0} className="thin-scroll max-w-full overflow-x-auto rounded-[12px] bg-selection/60 p-3 font-mono text-[13px] text-ink outline-none select-text focus-visible:ring-[3px] focus-visible:ring-ring/50">
+    <pre tabIndex={0} data-quote-words="" className="thin-scroll max-w-full overflow-x-auto rounded-[12px] bg-selection/60 p-3 font-mono text-[13px] text-ink outline-none select-text focus-visible:ring-[3px] focus-visible:ring-ring/50">
       {text}
     </pre>
   )
@@ -103,7 +103,7 @@ export function WorkingRow({ words }: { words: WorkingWords }) {
   const contact = useContext(ChatContactContext)
   const elapsed = useReplyElapsed(words.since ?? null)
   return (
-    <span role="status" className="flex min-h-7 min-w-0 items-center gap-2 pl-2">
+    <span role="status" className="flex min-h-7 min-w-0 items-center gap-2 pl-2 select-none">
       {contact && <AgentAvatar contact={{ ...contact, activity: 'working' }} size={24} />}
       <span aria-label={words.spoken ?? words.text} className="truncate text-[13px] text-secondary-ink">
         {words.text}

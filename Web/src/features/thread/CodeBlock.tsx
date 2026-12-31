@@ -76,7 +76,7 @@ export function CodeBlock({ code, language, alternative }: { code: string; langu
 
   return (
     <figure className="thread-code my-1 overflow-hidden rounded-[12px] border border-border bg-code-fill">
-      <figcaption className="flex h-8 items-center justify-between pr-1.5 pl-3 text-[12px] text-secondary-ink">
+      <figcaption className="flex h-8 items-center justify-between pr-1.5 pl-3 text-[12px] select-none text-secondary-ink">
         <span>{language || 'Code'}</span>
         <span className="flex items-center gap-1">
           {alternative && (
