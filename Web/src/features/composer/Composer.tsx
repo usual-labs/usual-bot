@@ -11,7 +11,7 @@ import { useEffect, useRef, useState } from 'react'
 import { botAccent } from '@/features/composer/accent'
 import { composerAccessories } from '@/features/composer/accessories'
 import { ChatDropZone } from '@/features/composer/ChatDropZone'
-import { type ComposerBar, ComposerBars, ComposerFloor, composerFrameRoom } from '@/features/composer/ComposerBars'
+import { type ComposerBar, ComposerBars, ComposerFloor } from '@/features/composer/ComposerBars'
 import { composerShown, type ComposerState, useComposerState } from '@/features/composer/composerState'
 import { ConnectionNotice, useConnectionNoticed } from '@/features/composer/ConnectionNotice'
 import { MessageBox } from '@/features/composer/MessageBox'
@@ -67,7 +67,7 @@ export function ComposerFrame({ children }: { children: React.ReactNode }) {
   const { isPhone } = useShell()
   return (
     // What shows of the chat in the frame's own room is the chat's to click.
-    <div className={cn('pointer-events-none relative w-full shrink-0', isPhone ? 'px-3 pb-[max(8px,env(safe-area-inset-bottom))]' : 'px-5 pb-(--window-foot)', composerFrameRoom(isPhone))}>
+    <div className={cn('pointer-events-none relative w-full shrink-0 pt-(--box-room)', isPhone ? 'px-3 pb-[max(8px,env(safe-area-inset-bottom))]' : 'px-5 pb-(--window-foot)')}>
       <ComposerFloor />
       <div className="pointer-events-auto relative mx-auto flex w-full max-w-[var(--column-max)] flex-col gap-1.5">{children}</div>
     </div>
