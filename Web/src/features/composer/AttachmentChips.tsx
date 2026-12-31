@@ -233,7 +233,7 @@ export function AttachmentChips({
           }}
         />
       )}
-      <ul className="thin-scroll flex gap-2 overflow-x-auto px-1 pt-1" aria-label="Files to send">
+      <ul className="thin-scroll flex gap-2 overflow-x-auto px-1 py-1" aria-label="Files to send">
         {attachments.map((attachment) => (
           <li key={attachment.id} className="relative shrink-0">
             {pastes && isPasted(attachment.name) ? (
