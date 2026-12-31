@@ -344,10 +344,10 @@ export function Box(props: BoxProps) {
   const videoProblem = videos.problem(chat)
   const problem = state.kind === 'failed' || state.kind === 'denied' ? state.message : null
   const isLong = lines >= longDraftLines && !isDictating && !isRecording
-  const sized = ({ nativeEvent }: TextInputContentSizeChangeEvent) => setLines(Math.round(nativeEvent.contentSize.height / lineHeight))
   // The words follow iOS's text size and the buttons don't, so both are placed from the height one line has now.
   const line = lineHeight * useWindowDimensions().fontScale
   const space = Math.max(13, (leastHeight - line) / 2)
+  const sized = ({ nativeEvent }: TextInputContentSizeChangeEvent) => setLines(Math.round((nativeEvent.contentSize.height - 2 * space) / line))
   const padded = { paddingTop: space, paddingBottom: space }
   const level = !opened && { bottom: (line + 2 * space - buttonSize) / 2 }
   // The mic is narrower than the plus: this far over, both look as far from their end of the box.
