@@ -132,6 +132,12 @@ export function Frame({ chat, load, lineLoads, asked, rows, renderRow, received,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chat, load, opens, rows.length > 0])
 
+  // The list finds that place by a guess at the message box's height, and hears the real one, with its bars and quotes,
+  // a frame or two later: the first message you hadn't read could be behind them.
+  const placeAgain = () => {
+    if (opening) requestAnimationFrame(() => requestAnimationFrame(() => void list.current?.scrollToIndex({ ...opening, animated: false })))
+  }
+
   // A long chat's history comes a moment after the chat: a new list, at its end.
   const made = `${chat}:${load}:${opens}:${rows.length > 0}`
 
@@ -238,7 +244,10 @@ export function Frame({ chat, load, lineLoads, asked, rows, renderRow, received,
             estimatedItemSize={160}
             drawDistance={500}
             alwaysRender={ends}
-            onLoad={({ elapsedTimeInMs }) => noteShown(chat, rows.length, elapsedTimeInMs)}
+            onLoad={({ elapsedTimeInMs }) => {
+              noteShown(chat, rows.length, elapsedTimeInMs)
+              placeAgain()
+            }}
             onScroll={scrolled}
             onScrollBeginDrag={() => {
               handlers.onScrollBeginDrag()
