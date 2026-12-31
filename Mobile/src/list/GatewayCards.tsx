@@ -16,7 +16,7 @@ import { useUnreachable } from '../composer/bars/useUnreachable'
 import { Button } from '../Controls'
 import { HeaderButton } from '../kit/HeaderButton'
 import { openSheet } from '../kit/pages'
-import { Symbol } from '../Symbol'
+import { LeadSymbol } from '../Symbol'
 import { useTheme } from '../theme'
 
 export function GatewayCards({ gateway }: { gateway: GatewayModel }) {
@@ -78,7 +78,7 @@ function Card({ title, detail, symbol, isBad = false, isGood = false, hide, chil
   return (
     <View style={[styles.card, { backgroundColor: theme.bubble }]}>
       <View style={styles.top}>
-        <Symbol name={symbol} size={18} color={isBad ? theme.danger : isGood ? theme.online : theme.needsYouInk} />
+        <LeadSymbol name={symbol} size={18} line={21} color={isBad ? theme.danger : isGood ? theme.online : theme.needsYouInk} />
         <View style={styles.words}>
           <Text accessibilityRole="header" style={{ color: theme.ink, fontSize: 16, lineHeight: 21, fontWeight: '600' }}>
             {title}
