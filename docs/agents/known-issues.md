@@ -203,6 +203,11 @@ How the apps are built, and the traps that come with that, are in [mac.md](mac.m
   `HOME` and `HERMES_HOME` in a scratch folder, so it isn't the machine's running gateway. One started
   on the machine's own Hermes home lists every profile in it, and the running gateway picks up a new
   profile by itself.
+- **A gateway that restarts on a very busy Mac can sign everybody out.** Hermes gives each plugin 10 seconds to load,
+  and its own password sign-in is one: past that it's skipped (`Failed to load plugin 'basic': load timed out`), so the
+  gateway refuses every saved sign-in, and the apps drop theirs. Seen on a throwaway gateway with the load at 37,
+  31 December 2026. Restart Hermes, then sign in again. Not fixed: `GET /api/auth/providers` is then without the provider
+  the sign-in came from, so an app could keep it and say the gateway can't sign anybody in.
 - **Connect on Welcome saves the gateway as `http://127.0.0.1:<port>`,** the address it found
   (`Desktop/src/thisMac.ts`). Not verified against a real Hermes: whether Nous sign-in finishes there when
   Web Access registered its callback for the LAN address (`webapp_access.sign_in_address`). An iPhone

@@ -67,7 +67,7 @@ def root(home: Path) -> Path:
 
 
 def folder(home: Path, artifact: str) -> Path:
-    if not _ID.match(artifact):
+    if not _ID.fullmatch(artifact):
         raise Refused(f"{artifact!r} can't be an artifact's id: use lower case letters, digits and dashes, like launch-board.")
     return root(home) / artifact
 
@@ -119,7 +119,7 @@ def exists(home: Path, artifact: str) -> bool:
 
 def ids(home: Path) -> list[str]:
     try:
-        return sorted(entry.name for entry in root(home).iterdir() if _ID.match(entry.name) and (entry / "artifact.json").is_file())
+        return sorted(entry.name for entry in root(home).iterdir() if _ID.fullmatch(entry.name) and (entry / "artifact.json").is_file())
     except OSError:
         return []
 

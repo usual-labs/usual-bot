@@ -151,6 +151,21 @@ describe('Panes', () => {
     expect(panes.of('forge').unseen).toBeUndefined()
   })
 
+  it('opens at the tab that waits, as its button’s dot says, and as you left it after', () => {
+    const { panes } = made()
+    panes.open('forge', shell('1'))
+    panes.addQuietly('forge', artifactTab('signups'))
+    panes.setOpen('forge', true)
+    expect(panes.of('forge').chosen).toBe('terminal:1')
+    panes.setOpen('forge', false)
+    panes.setOpen('forge', true)
+    expect([panes.of('forge').chosen, panes.of('forge').unseen]).toEqual(['artifact::signups', undefined])
+    panes.step('forge', -1)
+    panes.setOpen('forge', false)
+    panes.setOpen('forge', true)
+    expect(panes.of('forge').chosen).toBe('terminal:1')
+  })
+
   it('closes the others but for those that stay', () => {
     const { panes } = made()
     for (const id of ['1', '2', '3']) panes.open('forge', shell(id))

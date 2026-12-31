@@ -115,7 +115,8 @@ own. **Move Back to Pane** at the top of that window returns it; closing the win
 
 A Bot can open a tab too: something it just made, a file, or its browser or computer to watch. The pane opens by
 itself only when you're in that chat, just asked the Bot for something, and the window has room beside the chat. Your
-typing stays in the message box. Otherwise the tab waits, with a blue dot on it and on the pane's button.
+typing stays in the message box. Otherwise the tab waits, with a blue dot on it and on the pane's button, which opens
+the pane at that tab.
 
 Each Bot keeps its own tabs, on this Mac, until you sign out of the gateway. In a narrow window the pane
 covers the chat; the button at its top right puts it away.

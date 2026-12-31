@@ -86,6 +86,11 @@ class MakeTests(ArtifactCase):
         for old, times in (("nothing like it", "0 times"), ("p", "times")):
             self.assertIn(times, self.make(edits=[{"old": old, "new": ""}])["error"])
 
+    def test_an_id_is_only_letters_digits_and_dashes(self):
+        for wrong in ("", "Board", "../board", "a/b", "-board", "board-", "board\n", ".deleted.json", "a" * 49):
+            with self.subTest(wrong), self.assertRaises(artifacts.Refused):
+                artifacts.folder(self.home, wrong)
+
     def test_a_wrong_id_names_the_ones_there_are(self):
         self.board()
         self.assertIn("Yours: launch-board", json.loads(tools.make({"id": "lunch-board", "edits": [{"old": "a", "new": "b"}]}, session_id="chat"))["error"])

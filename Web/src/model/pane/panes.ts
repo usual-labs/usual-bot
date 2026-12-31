@@ -88,9 +88,11 @@ export class Panes extends Observable {
     return true
   }
 
-  /** Shows the pane as you left it, or puts it away with its tabs kept. */
+  /** Shows the pane as you left it, or at what its Bot opened since; or puts it away with its tabs kept. */
   setOpen(contactId: string, isOpen: boolean) {
-    this.set(contactId, { ...this.of(contactId), isOpen })
+    const pane = this.of(contactId)
+    const waits = isOpen && !pane.isOpen ? pane.unseen?.at(-1) : undefined
+    this.set(contactId, { ...pane, isOpen, ...(waits !== undefined && { chosen: waits }) })
   }
 
   /** Terminal's key: the last shell you had open here, or a first one; and away again when one is in view. */
