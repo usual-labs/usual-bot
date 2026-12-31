@@ -41,7 +41,7 @@ function mac(version: string, found: Found = null) {
 describe('looking for an update', () => {
   it('gets the version the service names, and has it ready', async () => {
     const { updates, got, told } = mac('0.24.0', { name: '0.24.1', notes: 'Faster chat list' })
-    assert.deepEqual(await updates.look(), { state: 'ready', version: '0.24.1', words: 'Faster chat list', isBack: false })
+    assert.deepEqual(await updates.look(), { state: 'ready', version: '0.24.1', isBack: false })
     assert.deepEqual(told(), ['checking', 'downloading', 'ready'])
     assert.deepEqual(got, [`${feed}/0.24.1`])
     // The next hour, it's ready already.
@@ -53,7 +53,7 @@ describe('looking for an update', () => {
 
   it('goes back when this version was stopped', async () => {
     const { updates } = mac('0.10.0', { name: '0.9.2', notes: 'Rooms' })
-    assert.deepEqual(await updates.look(), { state: 'ready', version: '0.9.2', words: 'Rooms', isBack: true })
+    assert.deepEqual(await updates.look(), { state: 'ready', version: '0.9.2', isBack: true })
   })
 
   it('replaces one that’s waiting when another comes, or when it’s stopped', async () => {

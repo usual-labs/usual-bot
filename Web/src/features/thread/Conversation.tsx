@@ -230,7 +230,7 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
         // Marked, for the status capsule's Show.
         return hasCards ? <div className="contents" data-waiting-cards="">{cards}</div> : cards
       case 'status':
-        return <StatusRow gateway={gateway} contact={bot} thread={thread} />
+        return <StatusRow key={contact.id} gateway={gateway} contact={bot} thread={thread} />
       case 'screen':
         return (
           <div className="contents" data-waiting-cards={row.machine === 'computer' && thread.computerAsk ? '' : undefined}>

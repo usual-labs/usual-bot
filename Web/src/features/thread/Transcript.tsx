@@ -282,7 +282,7 @@ export function Transcript({ items, load, lineLoads = 0, rows, counts = everyRow
             // An exchange folded into one line gets the NEW line when it holds that message.
             const lineAbove = newLine !== null && (row.kind === 'exchange' ? items.slice(row.exchange.start, row.exchange.end).some((item) => item.id === newLine) : id === newLine)
             return (
-              <div key={row.id} data-row="" data-row-id={id ?? undefined} className={cn('relative flex flex-col gap-2 empty:hidden', id !== null && highlighted === id && 'found-row')}>
+              <div key={row.id} data-row="" data-row-id={id ?? undefined} className={cn('relative flex flex-col gap-2 empty:hidden has-[>[data-slot=status-row]]:-mt-3 phone:has-[>[data-slot=status-row]]:-mt-4', id !== null && highlighted === id && 'found-row')}>
                 {lineAbove && <NewMessagesLine />}
                 <RowBoundary>{renderRow(row, dates)}</RowBoundary>
               </div>
