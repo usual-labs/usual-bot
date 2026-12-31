@@ -22,6 +22,8 @@ const DROPPED_REQUEST_HEADERS = [
   'referer',
   'host',
   'authorization',
+  // Node's fetch asks for what it can unpack itself, which isn't always what the browser can.
+  'accept-encoding',
   'connection',
   'content-length',
   'transfer-encoding',
@@ -214,6 +216,8 @@ async function proxy(c: Context, gateway: GatewaySession) {
     const value = response.headers.get(name)
     if (value) out.set(name, value)
   }
+  // Node's fetch has unpacked a compressed answer, and its length is still the packed one: sent with it, the answer is cut off.
+  if (response.headers.has('content-encoding')) out.delete('content-length')
   return new Response(response.body, { status: response.status, headers: out })
 }
 

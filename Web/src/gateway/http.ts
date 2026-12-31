@@ -39,7 +39,13 @@ export function gatewayHTTP(gatewayId: string): GatewayHTTP {
     } catch {
       throw new ApiFailure(0, 'offline', errorWords.serverUnreachable)
     }
-    const text = await response.text()
+    let text: string
+    try {
+      text = await response.text()
+    } catch {
+      // It began to answer, so our server is there: the rest got lost on the way.
+      throw new ApiFailure(0, 'offline', errorWords.disconnected)
+    }
     let body: unknown
     try {
       body = text ? JSON.parse(text) : null
