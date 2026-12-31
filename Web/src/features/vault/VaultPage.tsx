@@ -88,7 +88,7 @@ export function VaultPage({ gateway, contact }: ProfilePageProps) {
         {list.phase === 'ready' && (
           <>
             <div className="flex min-h-11 items-center gap-3 px-3.5 py-1.5">
-              <span className="flex-1 text-[14px] text-ink" id="vault-filter">
+              <span className="flex-1 text-[13px] text-ink" id="vault-filter">
                 Show
               </span>
               <Select value={filter} onValueChange={(value) => setFilter(value as Filter)}>
@@ -203,14 +203,14 @@ function ItemRow({ item, sources, edit, remove }: { item: VaultItem; sources: Va
     <div className="flex min-h-11 items-center gap-3 px-3.5 py-2">
       <Icon className="size-[17px] shrink-0 text-secondary-ink" strokeWidth={1.75} aria-hidden="true" />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="truncate text-[14px] text-ink">{item.label}</span>
-        {details && <span className="line-clamp-2 text-[12.5px] break-words text-secondary-ink">{details}</span>}
+        <span className="truncate text-[13px] text-ink">{item.label}</span>
+        {details && <span className="line-clamp-2 text-[12px] break-words text-secondary-ink">{details}</span>}
       </span>
       {edit && <IconButton label={`Edit ${item.label}`} icon={Pencil} look="plain" size={28} className="text-secondary-ink" onClick={edit} />}
       {isRemovable(item) ? (
         <IconButton label={`Remove ${item.label}`} icon={Trash2} look="plain" size={28} className="text-secondary-ink" disabled={!remove} onClick={() => remove?.()} />
       ) : (
-        <span className="shrink-0 text-[12.5px] text-secondary-ink">{manager}</span>
+        <span className="shrink-0 text-[12px] text-secondary-ink">{manager}</span>
       )}
     </div>
   )
@@ -221,15 +221,15 @@ function SourceRow({ source, list, unlock, disabled }: { source: VaultSource; li
   return (
     <div className="flex min-h-11 items-center gap-3 px-3.5 py-2">
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className={`truncate text-[14px] ${source.installed ? 'text-ink' : 'text-secondary-ink'}`}>{source.displayName}</span>
-        <span className="text-[12.5px] text-secondary-ink">{status}</span>
+        <span className={`truncate text-[13px] ${source.installed ? 'text-ink' : 'text-secondary-ink'}`}>{source.displayName}</span>
+        <span className="text-[12px] text-secondary-ink">{status}</span>
       </span>
       {source.installed && source.enabled && (
         <Button
           type="button"
           variant="outline"
           size="sm"
-          className="h-7 px-2.5 text-[12.5px]"
+          className="h-7 px-2.5 text-[12px]"
           disabled={disabled}
           aria-label={`${source.unlocked ? 'Lock' : 'Unlock'} ${source.displayName}`}
           onClick={() => (source.unlocked ? void list.lock(source) : unlock())}

@@ -151,7 +151,7 @@ export function NewBotForm({
         </div>
       </fieldset>
       {gateway && !made && <RestoreEntry gateway={gateway} pick={restoring} problem={setProblem} disabled={creating} />}
-      {made && <p className="text-[13.5px] whitespace-pre-wrap text-ink">{made.note}</p>}
+      {made && <p className="text-[13px] whitespace-pre-wrap text-ink">{made.note}</p>}
       {problem && (
         <p className="text-[13px] text-danger" role="alert">
           {problem}
@@ -160,7 +160,7 @@ export function NewBotForm({
       {unavailable && !made && <p className="text-[13px] text-secondary-ink">{unavailable}</p>}
       <div className="flex items-center justify-end gap-2">
         {creating && (
-          <span className="mr-auto text-[12.5px] text-secondary-ink" role="status">
+          <span className="mr-auto text-[12px] text-secondary-ink" role="status">
             Creating…
           </span>
         )}

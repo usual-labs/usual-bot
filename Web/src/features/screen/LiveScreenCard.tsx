@@ -50,8 +50,8 @@ export function LiveScreenCard({ gateway, contact, thread, machine }: { gateway:
       </div>
       {ask && (
         <div className="flex flex-col gap-0.5">
-          <h3 className="text-[14px] font-semibold text-ink">Action needed</h3>
-          <p className="line-clamp-4 text-[13.5px] text-secondary-ink">{ask.why}</p>
+          <h3 className="text-[15px] font-medium text-ink">Action needed</h3>
+          <p className="line-clamp-4 text-[13px] text-secondary-ink">{ask.why}</p>
         </div>
       )}
       <button
@@ -65,7 +65,7 @@ export function LiveScreenCard({ gateway, contact, thread, machine }: { gateway:
         {picture && <img src={picture} alt="" draggable={false} className={cn('absolute inset-0 size-full object-contain', !isCurrent && 'opacity-50')} />}
         {note && <span className="absolute bottom-2 left-2 rounded-full bg-black/60 px-2.5 py-1 text-[12px] font-medium text-white">{note}</span>}
       </button>
-      {ask && screen.problem && <p className="text-[12.5px] text-danger">{screen.problem}</p>}
+      {ask && screen.problem && <p className="text-[12px] text-danger">{screen.problem}</p>}
       {ask && (
         <div className={cn('flex gap-2', isPhone ? 'flex-col' : 'justify-end')}>
           {/* It sends a message, which starts a reply. */}

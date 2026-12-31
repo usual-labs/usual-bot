@@ -14,11 +14,11 @@ export function PluginCardLine({ plugin, text }: { plugin: string; text: string 
   const name = pluginName(plugin)
   return (
     <div aria-label={`Card from ${name}: ${text}`} className="bot-side flex w-full max-w-(--bubble-max) flex-col gap-1.5 rounded-[14px] border border-border bg-bubble/50 p-3">
-      <span aria-hidden="true" className="flex items-center gap-1.5 text-[12.5px] font-medium text-secondary-ink">
+      <span aria-hidden="true" className="flex items-center gap-1.5 text-[12px] font-medium text-secondary-ink">
         <Puzzle className="size-3.5 shrink-0" />
         <span className="truncate">From {name}</span>
       </span>
-      <p aria-hidden="true" className="text-[14px] whitespace-pre-wrap text-ink select-text">
+      <p aria-hidden="true" className="text-[13px] whitespace-pre-wrap text-ink select-text">
         {text}
       </p>
     </div>
@@ -52,7 +52,7 @@ function ReplyStepRow({ step }: { step: ReplyStep }) {
   const time = stepTime(step)
   if (!step.tool) return null
   return (
-    <div role="listitem" className="flex items-baseline gap-3 font-mono text-[12.5px]">
+    <div role="listitem" className="flex items-baseline gap-3 font-mono text-[13px]">
       <span className="w-[52px] shrink-0 truncate text-secondary-ink">{verb(step.tool.name)}</span>
       <span className="line-clamp-2 min-w-0 flex-1 break-all text-ink">{step.tool.context || step.tool.name}</span>
       {step.failed ? (

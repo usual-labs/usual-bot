@@ -40,7 +40,7 @@ export function RunningButton({ contact, size, isNarrow = false, className }: { 
           type="button"
           data-slot="running-button"
           aria-label={work.spoken}
-          className={cn('inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full bg-floating px-3 text-[13px] font-semibold whitespace-nowrap text-ink tabular-nums shadow-float outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50', className)}
+          className={cn('inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full bg-floating px-3 text-[13px] font-medium whitespace-nowrap text-ink tabular-nums shadow-float outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50', className)}
           style={{ height: size }}
         >
           <Icon className="size-4 shrink-0 text-online" aria-hidden="true" />
@@ -63,7 +63,7 @@ function Running({ thread, work: { goal, tasks, work }, name }: { thread: ChatTh
             {goal.phase === 'waiting' ? <Hourglass className="size-4 text-secondary-ink" /> : <Target className="size-4 text-online" />}
           </span>
           <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <p className="text-[14px] text-ink select-text">{goal.goal.text}</p>
+            <p className="text-[13px] text-ink select-text">{goal.goal.text}</p>
             {goalDetails(goal.goal, goal.phase, name, !thread.isAttached && !thread.isDemo).map((line) => (
               <p key={line} className="text-[12px] text-secondary-ink">
                 {line}
@@ -79,7 +79,7 @@ function Running({ thread, work: { goal, tasks, work }, name }: { thread: ChatTh
             <LoaderCircle className="size-4 text-secondary-ink motion-safe:animate-spin" />
           </span>
           <span className="flex min-w-0 flex-col gap-0.5">
-            <span className="line-clamp-3 text-[14px] text-ink">{task}</span>
+            <span className="line-clamp-3 text-[13px] text-ink">{task}</span>
             <span className="text-[12px] text-secondary-ink">Background task</span>
           </span>
         </div>

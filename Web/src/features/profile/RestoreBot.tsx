@@ -120,7 +120,7 @@ export function RestoreBotForm({
         </div>
       </fieldset>
       {made && (
-        <p className="text-[13.5px] whitespace-pre-wrap text-ink" role="status">
+        <p className="text-[13px] whitespace-pre-wrap text-ink" role="status">
           {made.note}
         </p>
       )}
@@ -132,7 +132,7 @@ export function RestoreBotForm({
       {unavailable && !made && <p className="text-[13px] text-secondary-ink">{unavailable}</p>}
       <div className="flex items-center justify-end gap-2">
         {restoring && (
-          <span className="mr-auto text-[12.5px] text-secondary-ink" role="status">
+          <span className="mr-auto text-[12px] text-secondary-ink" role="status">
             Restoring…
           </span>
         )}

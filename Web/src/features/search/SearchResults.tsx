@@ -91,7 +91,7 @@ function Results({ gateway, query, variant, onOpen, nothingElse }: { gateway: Ga
           </CommandGroup>
         ) : (
           <div className="flex flex-col">
-            <p role="heading" aria-level={3} className="px-2.5 pt-2.5 pb-1 text-[12px] font-semibold text-secondary-ink">
+            <p role="heading" aria-level={3} className="px-2.5 pt-2.5 pb-1 text-[12px] font-medium text-secondary-ink">
               Messages
             </p>
             {status !== 'searching' && <p className="px-2.5 py-2 text-[13px] text-secondary-ink">No messages match “{term}”</p>}
@@ -108,7 +108,7 @@ function Results({ gateway, query, variant, onOpen, nothingElse }: { gateway: Ga
       <h2 id="message-results" className="px-1 pt-3 pb-1 text-[17px] font-semibold text-ink">
         Messages
       </h2>
-      {!shown.length && status !== 'searching' && <p className="px-1 py-2 text-[15.5px] text-secondary-ink">No messages match “{term}”</p>}
+      {!shown.length && status !== 'searching' && <p className="px-1 py-2 text-[15px] text-secondary-ink">No messages match “{term}”</p>}
       <ul className="flex flex-col">
         {shown.map(({ hit, contact }) => (
           <li key={hitId(hit)}>
@@ -136,10 +136,10 @@ function HitRow({ hit, contact, members, avatarSize, large = false }: { hit: Mes
       <ContactAvatar contact={contact} members={members} size={avatarSize} showsStatus={false} />
       <span className="flex min-w-0 flex-1 flex-col gap-px">
         <span className="flex min-w-0 items-baseline gap-2">
-          <span className={cn('min-w-0 flex-1 truncate font-medium text-ink', large ? 'text-[17px]' : 'text-[14px]')}>{contact.name}</span>
-          {when && <span className={cn('shrink-0 text-secondary-ink/75', large ? 'text-[14px]' : 'text-[12px]')}>{when}</span>}
+          <span className={cn('min-w-0 flex-1 truncate font-medium text-ink', large ? 'text-[17px]' : 'text-[13px]')}>{contact.name}</span>
+          {when && <span className={cn('shrink-0 text-secondary-ink/75', large ? 'text-[13px]' : 'text-[12px]')}>{when}</span>}
         </span>
-        <span className={cn('truncate text-secondary-ink', large ? 'text-[15.5px]' : 'text-[12.5px]')}>
+        <span className={cn('truncate text-secondary-ink', large ? 'text-[15px]' : 'text-[12px]')}>
           <Snippet hit={hit} />
         </span>
       </span>
@@ -169,7 +169,7 @@ function Snippet({ hit }: { hit: MessageHit }) {
 function StatusLine({ status, className }: { status: MessageSearchStatus; className?: string }) {
   if (status === 'idle') return null
   return (
-    <p role="status" className={cn('flex items-center gap-2 text-[12.5px] text-secondary-ink', className)}>
+    <p role="status" className={cn('flex items-center gap-2 text-[12px] text-secondary-ink', className)}>
       {status === 'searching' && <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />}
       {status === 'searching' ? 'Searching the gateway…' : `Not connected, so only messages on this Mac are searched.`}
     </p>

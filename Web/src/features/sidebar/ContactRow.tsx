@@ -90,7 +90,7 @@ export function ContactRow(props: RowProps) {
             }}
             onClick={press.onClick}
             className={cn(
-              'relative rounded-[12px] px-1.5 py-2 outline-none hover:bg-selection/60 focus-visible:ring-[3px] focus-visible:ring-ring/50',
+              'relative rounded-[12px] px-1.5 py-2 outline-none hover:bg-selection/60 active:bg-selection focus-visible:ring-[3px] focus-visible:ring-ring/50',
               (selected || highlighted || drop.isOver) && 'bg-selection',
               drag.isDragging && 'opacity-40'
             )}
@@ -124,7 +124,7 @@ export function ContactRow(props: RowProps) {
             'flex w-full items-center text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
             phone
               ? 'relative gap-4 py-3 pr-4 pl-4 after:absolute after:right-0 after:bottom-0 after:left-[80px] after:h-px after:bg-border active:bg-selection'
-               : 'gap-3 rounded-[12px] px-2.5 py-2 hover:bg-selection/60',
+               : 'gap-3 rounded-[12px] px-2.5 py-2 hover:bg-selection/60 active:bg-selection',
             !phone && (selected || highlighted) && 'bg-selection hover:bg-selection',
             drag.isDragging && 'opacity-40'
           )}
@@ -133,21 +133,21 @@ export function ContactRow(props: RowProps) {
           <span className={cn('flex min-w-0 flex-1 flex-col', phone ? 'gap-1' : 'gap-0.5')}>
             <span className="flex min-w-0 items-baseline gap-2">
               <span className="flex min-w-0 items-baseline gap-[5px]">
-                <span className={cn('truncate text-ink', phone ? 'text-[17px]' : 'text-[14px] font-medium')}>{contact.name}</span>
+                <span className={cn('truncate text-ink', phone ? 'text-[17px]' : 'text-[13px] font-medium')}>{contact.name}</span>
                 {contact.isPinned && <Pin className="size-[10px] shrink-0 fill-current text-secondary-ink/75" aria-hidden="true" />}
                 {gateway && <MutedMark gateway={gateway} contact={contact} className={cn('shrink-0 self-center text-secondary-ink/75', phone ? 'size-3' : 'size-[10px]')} />}
                 {/* Quiet, so the name still leads; it gives way before the name is cut short. */}
                 {role && (
-                  <span aria-hidden="true" className={cn('min-w-0 shrink-[100] truncate rounded-full border border-border px-1.5 text-secondary-ink', phone ? 'text-[13.5px]' : 'text-[11px]')}>
+                  <span aria-hidden="true" className={cn('min-w-0 shrink-[100] truncate rounded-full border border-border px-1.5 text-secondary-ink', phone ? 'text-[13px]' : 'text-[12px]')}>
                     {role}
                   </span>
                 )}
               </span>
-              {when && <span className="ml-auto shrink-0 text-[14px] text-secondary-ink/75">{when}</span>}
+              {when && <span className="ml-auto shrink-0 text-[12px] text-secondary-ink/75">{when}</span>}
             </span>
             {/* The text's own height: the taller badge overhangs it rather than moving the row when a count appears. */}
             <span className={cn('flex min-w-0 items-center gap-2', phone ? 'h-[19px]' : 'h-4')}>
-              <span className={cn('min-w-0 flex-1 truncate text-secondary-ink', phone ? 'text-[15.5px]' : 'text-[13px]')}>{preview}</span>
+              <span className={cn('min-w-0 flex-1 truncate text-secondary-ink', phone ? 'text-[15px]' : 'text-[13px]')}>{preview}</span>
               <ContactIndicator needsYou={false} unreadCount={contact.unreadCount} isMarkedUnread={contact.isMarkedUnread} />
             </span>
           </span>

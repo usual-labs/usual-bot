@@ -1,6 +1,6 @@
 /** One line of a chat or a room, whatever it is. */
 import { memo, type ReactNode, useContext, useMemo, useSyncExternalStore } from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { StyleSheet, Text, View } from 'react-native'
 import { sendingFilesWords } from '@/features/rooms/roomFileWords'
 import { fromRoutine } from '@/model/chat/gatewayTurn'
 import type { ChatThread } from '@/model/chat/ChatThread'
@@ -10,6 +10,7 @@ import type { BotMachine } from '@/model/screen/setUpAsk'
 import { useLabs } from '@/model/settings/labs'
 import { Tally } from '@/model/watch/watch'
 import { ArtifactCards, NamedCards, RunLines } from '../artifacts/ArtifactCard'
+import { PlainButton } from '../Controls'
 import { Files } from '../files/source'
 import { BotAvatar } from '../kit/Avatar'
 import { Menu, type MenuEntry } from '../kit/Menu'
@@ -234,14 +235,14 @@ function Member({ row, text, id }: { row: ItemRow; text: string; id: string }) {
   return (
     <Files.Provider value={own}>
       {answers && (
-        <Pressable onPress={() => finder.go(answers.itemId)} accessibilityRole="button" accessibilityLabel={`Answering ${answers.author}: ${answers.text}`} accessibilityHint="Shows that message" style={styles.answers} hitSlop={6}>
+        <PlainButton onPress={() => finder.go(answers.itemId)} accessibilityRole="button" accessibilityLabel={`Answering ${answers.author}: ${answers.text}`} accessibilityHint="Shows that message" style={styles.answers} hitSlop={6}>
           <View style={[styles.mark, { backgroundColor: answered }]} />
           <Symbol name="arrowshape.turn.up.left" size={12} color={theme.secondary} />
           <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 13, color: theme.secondary }}>
             <Text style={{ color: answers.color ? answered : theme.ink, fontWeight: '600' }}>{answers.author}</Text>
             {`  ${answers.text}`}
           </Text>
-        </Pressable>
+        </PlainButton>
       )}
       <Said item={item} text={text} author={name} reads>
         <View style={styles.member}>

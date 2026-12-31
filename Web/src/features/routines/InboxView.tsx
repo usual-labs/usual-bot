@@ -58,10 +58,10 @@ function InboxRow({ result, contact, open, mark }: { result: InboxResult; contac
             <span aria-hidden="true" className={cn('mt-[6px] size-2 shrink-0 rounded-full', result.unread ? 'bg-new-line' : 'bg-transparent')} />
             <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
               <span className="flex items-baseline gap-2">
-                <span className={cn('min-w-0 flex-1 truncate text-[14px] text-ink', result.unread && 'font-semibold')}>{result.routineName}</span>
+                <span className={cn('min-w-0 flex-1 truncate text-[13px] text-ink', result.unread && 'font-semibold')}>{result.routineName}</span>
                 <span className="shrink-0 text-[12px] text-secondary-ink">{when}</span>
               </span>
-              <span className={cn('flex min-w-0 items-center gap-[5px] text-[12.5px]', result.unread ? 'text-ink' : 'text-secondary-ink')}>
+              <span className={cn('flex min-w-0 items-center gap-[5px] text-[12px]', result.unread ? 'text-ink' : 'text-secondary-ink')}>
                 {contact && (
                   <>
                     <AgentAvatar contact={{ ...contact, activity: 'idle' }} size={14} showsStatus={false} />
@@ -122,7 +122,7 @@ export function InboxResultSheet({ chat: shared, agentName, online, done }: { ch
 
   return (
     <SheetForm title={chat.result.routineName} action={{ title: 'Done', perform: done, isDefault: reply.trim() === '' }} wide>
-      <p className="text-[12.5px] text-secondary-ink">
+      <p className="text-[12px] text-secondary-ink">
         {agentName} · {dateAndTime(chat.result.delivered)}
       </p>
       {chat.phase === 'loading' && <ProfileLoading label="Loading the result" />}
@@ -151,7 +151,7 @@ export function InboxResultSheet({ chat: shared, agentName, online, done }: { ch
         </div>
       )}
       <div ref={end} className="sticky -bottom-4 -mx-5 -mb-4 flex flex-col gap-1.5 border-t border-border bg-floating px-5 py-3">
-        {chat.problem && <p className="text-[12.5px] text-danger">{chat.problem}</p>}
+        {chat.problem && <p className="text-[12px] text-danger">{chat.problem}</p>}
         <div className="flex items-end gap-2">
           <Textarea
             aria-label="Reply"
@@ -165,7 +165,7 @@ export function InboxResultSheet({ chat: shared, agentName, online, done }: { ch
               event.preventDefault()
               send()
             }}
-            className="max-h-32 min-h-9 resize-none text-[14px]"
+            className="max-h-32 min-h-9 resize-none text-[13px]"
           />
           <Tooltip>
             <TooltipTrigger asChild>

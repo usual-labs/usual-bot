@@ -105,7 +105,7 @@ function KeyField({ service, label }: { service: ScoringService; label: string }
   const { isTrying } = useModel(scoringKeys)
   return (
     <form
-      className="flex min-h-11 items-center gap-3 px-3.5 py-2 text-[14px] text-ink"
+      className="flex min-h-11 items-center gap-3 px-3.5 py-2 text-[13px] text-ink"
       onSubmit={(event) => {
         event.preventDefault()
         if (key.trim() === '' || isTrying) return
@@ -126,7 +126,7 @@ function KeyField({ service, label }: { service: ScoringService; label: string }
         placeholder={`Paste your ${label} key`}
         value={key}
         onChange={(event) => setKey(event.target.value)}
-        className="flex-1 text-[14px]"
+        className="flex-1 text-[13px]"
       />
       <Button type="submit" size="sm" disabled={key.trim() === '' || isTrying}>
         {isTrying ? 'Testing…' : 'Save'}

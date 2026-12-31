@@ -31,12 +31,12 @@ export function RoomReplyQuote({ author, text, color, onShow }: { author: string
       aria-label={`Answering ${author}: ${text}`}
       aria-description="Shows that message"
       style={{ ...style, marginLeft: memberInset, maxWidth: `min(calc(100% - ${memberInset}px), 560px)` }}
-      className="mb-1 flex items-center gap-1.5 rounded-[6px] text-left text-[12.5px] outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      className="mb-1 flex items-center gap-1.5 rounded-[6px] text-left text-[13px] outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
       <span aria-hidden="true" className={cn('h-4 w-0.5 shrink-0 rounded-full opacity-70', color ? 'bg-[var(--member-light)] dark:bg-[var(--member-dark)]' : 'bg-ink')} />
       <Reply aria-hidden="true" className="size-3 shrink-0 text-secondary-ink" />
       <span className="min-w-0 truncate">
-        <span className={cn('font-semibold', color ? memberColorClass : 'text-ink')}>{author}</span>
+        <span className={cn('font-medium', color ? memberColorClass : 'text-ink')}>{author}</span>
         <span className="text-secondary-ink">{'  '}{text}</span>
       </span>
     </button>
@@ -85,7 +85,7 @@ function RoomFileTile({ file, room, openFile }: { file: RoomFile; room: RoomThre
           <Icon aria-hidden="true" className="size-4 shrink-0 text-secondary-ink" />
           <span className="flex min-w-0 flex-col">
             <span className="max-w-[220px] truncate text-[13px] text-ink">{file.name}</span>
-            <span className="text-[11px] text-secondary-ink">{fileSizeWords(file.size)}</span>
+            <span className="text-[12px] text-secondary-ink">{fileSizeWords(file.size)}</span>
           </span>
         </span>
       )}

@@ -70,7 +70,7 @@ function Everything({ storage, open }: { storage: GatewayStorage; open: (profile
       <SettingsSection title={storageWords.total} footer={storage.measuredWords}>
         <div className="flex flex-col gap-2 px-3.5 py-3">
           <div className="flex min-h-7 items-baseline gap-3">
-            <span className="flex-1 text-[20px] font-semibold text-ink tabular-nums">{total === null ? <span className="text-[14px] font-normal"><Measuring /></span> : fileSizeWords(total)}</span>
+            <span className="flex-1 text-[22px] font-semibold text-ink tabular-nums">{total === null ? <span className="text-[13px] font-normal"><Measuring /></span> : fileSizeWords(total)}</span>
             {free !== null && <span className="text-[13px] text-secondary-ink">{fileSizeWords(free)} free</span>}
           </div>
           <span className="flex h-2 gap-0.5 overflow-hidden rounded-full bg-selection" aria-hidden="true">
@@ -98,7 +98,7 @@ function Everything({ storage, open }: { storage: GatewayStorage; open: (profile
             type="button"
             onClick={() => open(bot.profile)}
             aria-description={`Shows ${storageWords.parts.toLowerCase()}`}
-            className="flex min-h-11 w-full items-center gap-3 px-3.5 py-2 text-left text-[14px] text-ink outline-none first:rounded-t-xl last:rounded-b-xl hover-fill focus-visible:bg-selection"
+            className="flex min-h-11 w-full items-center gap-3 px-3.5 py-2 text-left text-[13px] text-ink outline-none first:rounded-t-xl last:rounded-b-xl hover-fill focus-visible:bg-selection"
           >
             {bot.contact && <AgentAvatar contact={{ ...bot.contact, activity: 'idle' }} size={26} />}
             <span className="min-w-0 flex-1 truncate">{bot.name}</span>
@@ -148,7 +148,7 @@ function OneBot({ bot, back }: { bot: BotStorage; back: () => void }) {
       </Button>
       <div className="flex items-center gap-2.5 px-1">
         {bot.contact && <AgentAvatar contact={{ ...bot.contact, activity: 'idle' }} size={32} />}
-        <h3 className="min-w-0 flex-1 truncate text-[18px] font-semibold text-ink">{bot.name}</h3>
+        <h3 className="min-w-0 flex-1 truncate text-[17px] font-semibold text-ink">{bot.name}</h3>
         <span className="text-[15px] text-secondary-ink tabular-nums">{fileSizeWords(bot.bytes)}</span>
       </div>
       <SettingsSection title={storageWords.parts}>

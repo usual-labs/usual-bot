@@ -91,7 +91,7 @@ export function ChatAlertsSection({ gateway, contact }: { gateway: GatewayModel;
     setSaving(true)
     promise.catch((error: unknown) => setProblem(`Couldn’t change notifications. ${describeError(error)}`)).finally(() => setSaving(false))
   }
-  const row = 'flex min-h-11 items-center gap-3 px-3.5 py-2 text-[14px] text-ink'
+  const row = 'flex min-h-11 items-center gap-3 px-3.5 py-2 text-[13px] text-ink'
   return (
     <ProfileSection
       title="Notifications"
@@ -199,7 +199,7 @@ function ChatAlertsRow({ contact, rules, disabled, onChange }: { contact: Contac
   const alerts = rules.alerts(contact.id)
   const muted = isMuted(alerts)
   return (
-    <div className="flex min-h-11 items-center gap-3 px-3.5 py-2 text-[14px] text-ink">
+    <div className="flex min-h-11 items-center gap-3 px-3.5 py-2 text-[13px] text-ink">
       <span className="flex min-w-0 flex-1 flex-col">
         <span id={id} className="truncate">
           {contact.kind === 'room' ? `${contact.name} (room)` : contact.name}

@@ -17,7 +17,7 @@ export function JSONTreeView({ root }: { root: JSONNode }) {
       return next
     })
   return (
-    <div role="tree" aria-label="JSON" className="thin-scroll flex flex-col gap-0.5 overflow-x-auto px-3 pb-3 font-mono text-[12.5px] leading-[1.55]">
+    <div role="tree" aria-label="JSON" className="thin-scroll flex flex-col gap-0.5 overflow-x-auto px-3 pb-3 font-mono text-[13px] leading-[1.55]">
       {jsonRows(root, open).map((row) => {
         const container = isContainer(row.node)
         const isOpen = open.has(row.id)

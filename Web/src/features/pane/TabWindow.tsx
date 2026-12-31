@@ -24,7 +24,7 @@ export function TabWindow({ gateway, contact, tab }: { gateway: GatewayModel; co
   return (
     <main className="flex h-full w-full flex-col bg-window">
       <header className="desktop-lights-row desktop-drag flex h-[44px] shrink-0 items-center gap-2 border-b border-border px-3.5">
-        <h1 className="m-0 min-w-0 flex-1 truncate text-[13px] font-semibold text-ink">{title}</h1>
+        <h1 className="m-0 min-w-0 flex-1 truncate text-[13px] font-medium text-ink">{title}</h1>
         <Button type="button" variant="ghost" size="sm" onClick={() => moveBackToPane(tabPath(gateway.id, contact.id, tab))}>
           <PanelRight aria-hidden="true" />
           Move Back to Pane

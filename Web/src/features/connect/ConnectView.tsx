@@ -147,11 +147,11 @@ export function ConnectView({
         )}
         <img src={hermesMark} alt="" className="mx-auto mb-5 size-20 rounded-full bg-artwork-fill p-2 shadow-float" />
         <h1 className="mb-1.5 text-center text-[22px] font-semibold text-ink">{adding ? 'Add a Gateway' : 'Connect to Hermes'}</h1>
-        <p className="mb-8 text-center text-[14px] text-secondary-ink">
+        <p className="mb-8 text-center text-[13px] text-secondary-ink">
           {adding ? 'Sign in to another Hermes gateway. You can switch between them at any time.' : 'Sign in to your Hermes gateway to see your Bots.'}
         </p>
         {note && (
-          <div className="-mt-5 mb-6 flex flex-col items-center gap-1 text-center text-[13.5px] text-ink">
+          <div className="-mt-5 mb-6 flex flex-col items-center gap-1 text-center text-[13px] text-ink">
             <p>{note.text}</p>
             {note.link && (
               <a href={note.link.href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 underline underline-offset-2">
@@ -174,7 +174,7 @@ export function ConnectView({
               {here && <HermesHereRow here={here} disabled={busy} onConnect={() => connectHere(here.address)} />}
               {signedOut.length > 0 && (
                 <section aria-label="Signed out" className="grid gap-2">
-                  <p className="text-[12.5px] text-secondary-ink">Signed out on this Mac. Choose one to sign in again.</p>
+                  <p className="text-[12px] text-secondary-ink">Signed out on this Mac. Choose one to sign in again.</p>
                   {signedOut.map((item) => (
                     <div key={item.id} className="flex items-center gap-2">
                       <Button type="button" variant="secondary" className="min-w-0 flex-1 justify-start" disabled={busy} onClick={() => choose(item)}>
@@ -218,7 +218,7 @@ export function ConnectView({
                   value={address}
                   onChange={(event) => setAddress(event.target.value)}
                 />
-                <p className="text-[12.5px] text-secondary-ink">The address of your Hermes gateway’s Webapp, as this Mac reaches it.</p>
+                <p className="text-[12px] text-secondary-ink">The address of your Hermes gateway’s Webapp, as this Mac reaches it.</p>
                 <Button type="submit" disabled={busy || !address.trim()}>
                   Continue
                 </Button>

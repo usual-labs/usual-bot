@@ -36,7 +36,7 @@ export function NeedsYouPill({ onJump }: { onJump: () => void }) {
       type="button"
       aria-label="Needs you. Show what the Bot needs"
       onClick={onJump}
-      className="row-fill pointer-events-auto flex h-[30px] items-center gap-1.5 rounded-full border border-needs-you-ink/40 bg-needs-you-fill px-3 text-[13px] font-semibold text-needs-you-ink shadow-float outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      className="row-fill pointer-events-auto flex h-[30px] items-center gap-1.5 rounded-full border border-needs-you-ink/40 bg-needs-you-fill px-3 text-[13px] font-medium text-needs-you-ink shadow-float outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
       <ArrowDown className="size-3.5" strokeWidth={2.5} aria-hidden="true" />
       Needs you

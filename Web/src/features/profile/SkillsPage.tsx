@@ -22,7 +22,7 @@ export function SkillsPage({ list: shared, agentName, online }: { list: SkillLis
               <ProfileRow key={skill.name}>
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5" title={skillOrigin(skill)}>
                   <span className="truncate">{skill.name}</span>
-                  {skill.description && <span className="line-clamp-2 text-[12.5px] text-secondary-ink">{skill.description}</span>}
+                  {skill.description && <span className="line-clamp-2 text-[12px] text-secondary-ink">{skill.description}</span>}
                 </div>
                 <RowSwitch label={skill.name} checked={skill.enabled} onChange={(on) => list.setEnabled(on, skill)} />
               </ProfileRow>

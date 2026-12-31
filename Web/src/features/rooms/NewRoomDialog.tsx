@@ -126,7 +126,7 @@ function NewRoomSheet({ gateway, close, created }: { gateway: GatewayModel; clos
                   className="flex min-h-11 w-full items-center gap-2.5 px-3 py-1.5 text-left outline-none hover-fill focus-visible:bg-selection disabled:opacity-50"
                 >
                   <AgentAvatar contact={{ ...agent, activity: 'idle' }} size={28} />
-                  <span className="min-w-0 flex-1 truncate text-[14px] text-ink">{agent.name}</span>
+                  <span className="min-w-0 flex-1 truncate text-[13px] text-ink">{agent.name}</span>
                   {isPicked ? (
                     <span className="grid size-[18px] place-items-center rounded-full bg-ink text-window" aria-hidden="true">
                       <Check className="size-3" strokeWidth={3} />

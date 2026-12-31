@@ -94,7 +94,7 @@ function SentTime({ date }: { date: number }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <span className="px-1 text-[11.5px] whitespace-nowrap text-secondary-ink tabular-nums">{timeOf(date)}</span>
+        <span className="px-1 text-[12px] whitespace-nowrap text-secondary-ink tabular-nums">{timeOf(date)}</span>
       </TooltipTrigger>
       <TooltipContent>{new Date(date).toLocaleString(undefined, { dateStyle: 'full', timeStyle: 'short' })}</TooltipContent>
     </Tooltip>

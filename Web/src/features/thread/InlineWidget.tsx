@@ -148,10 +148,10 @@ function WidgetCard({ name, detail, tryAgain }: { name: string; detail: string; 
     <div className="flex w-full items-start gap-2.5 rounded-[12px] border border-border bg-code-fill p-3">
       <AppWindow className="mt-0.5 size-4 shrink-0 text-secondary-ink" aria-hidden="true" />
       <div className="flex min-w-0 flex-col gap-0.5">
-        <span className="text-[13px] font-semibold text-ink">{name}</span>
-        <span className="text-[12.5px] text-secondary-ink">{detail}</span>
+        <span className="text-[13px] font-medium text-ink">{name}</span>
+        <span className="text-[12px] text-secondary-ink">{detail}</span>
         {tryAgain && (
-          <button type="button" onClick={tryAgain} className="mt-1 w-fit text-[12.5px] font-medium text-ink outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50">
+          <button type="button" onClick={tryAgain} className="mt-1 w-fit text-[12px] font-medium text-ink outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50">
             Try Again
           </button>
         )}

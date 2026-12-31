@@ -45,7 +45,7 @@ function Stat({ label, value, note }: { label: string; value: string; note?: str
     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
       <span className="text-[12px] text-secondary-ink">{label}</span>
       <span className="text-[22px] font-semibold text-ink tabular-nums">{value}</span>
-      {note && <span className="text-[11px] text-secondary-ink">{note}</span>}
+      {note && <span className="text-[12px] text-secondary-ink">{note}</span>}
     </div>
   )
 }
@@ -91,7 +91,7 @@ export function UsageChart({ report, period, today }: { report: UsageReport; per
               <g key={day.date}>
                 <path d={barPath(x, baseline - h, barWidth, h, Math.min(4, barWidth / 2, h))} fill="var(--ink)" opacity={0.7} />
                 {text && (
-                  <text x={x + barWidth / 2} y={height - 5} textAnchor="middle" fontSize={10.5} fill="var(--secondary-ink)">
+                  <text x={x + barWidth / 2} y={height - 5} textAnchor="middle" fontSize={12} fill="var(--secondary-ink)">
                     {text}
                   </text>
                 )}

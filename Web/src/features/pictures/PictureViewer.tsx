@@ -386,8 +386,8 @@ export function PictureViewer({
           >
             <DialogTitle
               className={cn(
-                "truncate font-semibold text-white",
-                isPhone ? "text-[13px] leading-4" : "text-[14px]",
+                "truncate font-medium text-white",
+                isPhone ? "text-[13px] leading-4" : "text-[13px]",
               )}
             >
               {picture.name}
@@ -396,7 +396,7 @@ export function PictureViewer({
               className={cn(
                 "truncate",
                 isPhone
-                  ? "text-[11.5px] leading-4 text-white"
+                  ? "text-[12px] leading-4 text-white"
                   : "text-[12px] text-white/70",
               )}
             >

@@ -64,7 +64,7 @@ export function AttachmentTile({ attachment, onOpen }: { attachment: Attachment;
       <Icon className="size-4 shrink-0 text-secondary-ink" aria-hidden="true" />
       <span className="flex min-w-0 flex-col">
         <span className="max-w-[180px] truncate text-[13px] text-ink">{attachment.name}</span>
-        {tooLarge && <span className="text-[11.5px] text-danger">{tooLarge}</span>}
+        {tooLarge && <span className="text-[12px] text-danger">{tooLarge}</span>}
       </span>
     </span>
   )
@@ -101,7 +101,7 @@ function VideoTile({ attachment, onFail }: { attachment: Attachment; onFail: () 
           onError={onFail}
         />
       )}
-      {seconds !== null && <span className="absolute bottom-1 left-1 rounded-full bg-black/60 px-[7px] py-[3px] text-[11.5px] leading-none font-semibold text-white tabular-nums">{playTime(seconds)}</span>}
+      {seconds !== null && <span className="absolute bottom-1 left-1 rounded-full bg-black/60 px-[7px] py-[3px] text-[12px] leading-none font-medium text-white tabular-nums">{playTime(seconds)}</span>}
     </span>
   )
 }

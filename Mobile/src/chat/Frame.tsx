@@ -7,7 +7,7 @@ import { useHeaderHeight } from '@react-navigation/elements'
 import { KeyboardAwareLegendList, useKeyboardChatComposerInset } from '@legendapp/list/keyboard'
 import type { LegendListRef } from '@legendapp/list/react-native'
 import { type ComponentRef, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { type NativeScrollEvent, type NativeSyntheticEvent, Pressable, StyleSheet, Text, View } from 'react-native'
+import { type NativeScrollEvent, type NativeSyntheticEvent, StyleSheet, Text, View } from 'react-native'
 import { KeyboardStickyView } from 'react-native-keyboard-controller'
 import { useReducedMotion, useSharedValue } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -17,6 +17,7 @@ import { useNewBelow } from '@/features/thread/NewMessagesPill'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { stopwatch, Tally, watch } from '@/model/watch/watch'
 import { ScrollEdges } from '../../modules/phone-parts'
+import { PlainButton } from '../Controls'
 import { Boundary } from '../kit/Boundary'
 import { useTapAway } from '../kit/tapAway'
 import { Symbol } from '../Symbol'
@@ -262,25 +263,25 @@ export function Frame({ chat, load, lineLoads, asked, rows, renderRow, received,
           <KeyboardStickyView style={styles.box} offset={{ closed: 0, opened: lift }} pointerEvents="box-none">
             {!atEnd && isAskBelow ? (
               // One place for the way down: that something waits on you comes before how much is new.
-              <Pressable onPress={showCards} accessibilityRole="button" accessibilityLabel="Needs you. Show what the Bot needs" hitSlop={8} style={[styles.pill, styles.asks, { backgroundColor: theme.needsYouFill, borderColor: theme.needsYouInk }]}>
+              <PlainButton onPress={showCards} accessibilityRole="button" accessibilityLabel="Needs you. Show what the Bot needs" hitSlop={8} style={[styles.pill, styles.asks, { backgroundColor: theme.needsYouFill, borderColor: theme.needsYouInk }]}>
                 <Symbol name="arrow.down" size={14} color={theme.needsYouInk} />
                 <Text style={[styles.news, { color: theme.needsYouInk }]}>Needs you</Text>
-              </Pressable>
+              </PlainButton>
             ) : !atEnd && news.count > 0 ? (
               <View style={[styles.pill, { backgroundColor: theme.newLine }]}>
-                <Pressable onPress={toNewest} accessibilityRole="button" hitSlop={8} style={styles.count}>
+                <PlainButton onPress={toNewest} accessibilityRole="button" hitSlop={8} style={styles.count}>
                   <Symbol name="arrow.down" size={14} color="#ffffff" />
                   <Text style={styles.news}>{news.count === 1 ? '1 new message' : `${news.count} new messages`}</Text>
-                </Pressable>
-                <Pressable onPress={news.dismiss} accessibilityRole="button" accessibilityLabel="Stay here" hitSlop={10}>
+                </PlainButton>
+                <PlainButton onPress={news.dismiss} accessibilityRole="button" accessibilityLabel="Stay here" hitSlop={10}>
                   <Symbol name="xmark" size={12} color="#ffffff" />
-                </Pressable>
+                </PlainButton>
               </View>
             ) : (
               isFar && (
-                <Pressable onPress={toNewest} accessibilityRole="button" accessibilityLabel="Go to the newest message" hitSlop={8} style={[styles.newest, { backgroundColor: theme.floating, borderColor: theme.border }]}>
+                <PlainButton onPress={toNewest} accessibilityRole="button" accessibilityLabel="Go to the newest message" hitSlop={8} style={[styles.newest, { backgroundColor: theme.floating, borderColor: theme.border }]}>
                   <Symbol name="arrow.down" size={18} color={theme.ink} />
-                </Pressable>
+                </PlainButton>
               )
             )}
             {/* As tall with nothing to say, so the button above it stays put. */}

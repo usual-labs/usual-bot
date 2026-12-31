@@ -139,7 +139,7 @@ function Item({ item, authors }: { item: TranscriptItem; authors: Record<string,
     case 'member':
       return (
         <div className="flex flex-col gap-1">
-          <span className="text-[12.5px] font-semibold text-secondary-ink">{authors[content.id] ?? content.id}</span>
+          <span className="text-[13px] font-medium text-secondary-ink">{authors[content.id] ?? content.id}</span>
           <Words text={content.text} />
         </div>
       )

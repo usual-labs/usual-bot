@@ -32,7 +32,7 @@ function Offer({ title, notNow, share }: { title: string; notNow: () => void; sh
   }, [])
   return (
     <section aria-label={`${title}. A report is ready.`} className="mb-1.5 flex flex-col gap-1.5 rounded-xl bg-selection px-3 py-2.5">
-      <h2 className="text-[13px] font-semibold text-ink">{title}</h2>
+      <h2 className="text-[13px] font-medium text-ink">{title}</h2>
       <p className="text-[12px] text-secondary-ink">A report is ready. Nothing leaves this Mac unless you share it.</p>
       <div className="flex justify-end gap-1.5">
         <Button type="button" variant="outline" size="xs" disabled={!ready} onClick={notNow}>

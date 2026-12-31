@@ -3,7 +3,7 @@
  * other, a plugin's card. A tap opens the rest under it. The words are the web's.
  */
 import { createContext, type ReactNode, useContext, useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { ScrollView, StyleSheet, Text, View } from 'react-native'
 import { stepGroups, verb } from '@/features/thread/activitySummary'
 import { answersTitle, answerTitle, askTitle, peekOf } from '@/features/thread/lineWords'
 import { useReplyElapsed } from '@/features/thread/replyElapsed'
@@ -16,6 +16,7 @@ import { parseProcessReport, plainProcessFailure } from '@/model/chat/resultRepo
 import type { Content, TranscriptItem } from '@/model/chat/transcriptItem'
 import type { Contact } from '@/model/contact'
 import { callClock, spokenClock } from '@/model/voice/callClock'
+import { PlainButton } from '../Controls'
 import { BotAvatar } from '../kit/Avatar'
 import { openChat } from '../navigation'
 import { Symbol } from '../Symbol'
@@ -42,7 +43,7 @@ export function Fold({ symbol, danger = false, isOpen = false, label, openLabel 
   const shown = open ? openLabel : label
   return (
     <View style={styles.fold}>
-      <Pressable {...hold} onPress={() => setChosen(!open)} disabled={!opens} hitSlop={4} accessibilityRole={opens ? 'button' : 'text'} accessibilityLabel={spoken} accessibilityState={opens ? { expanded: open } : undefined} style={styles.line}>
+      <PlainButton {...hold} onPress={() => setChosen(!open)} disabled={!opens} hitSlop={4} accessibilityRole={opens ? 'button' : 'text'} accessibilityLabel={spoken} accessibilityState={opens ? { expanded: open } : undefined} style={styles.line}>
         {symbol !== undefined && <Symbol name={symbol} size={15} color={danger ? theme.danger : theme.secondary} />}
         {typeof shown === 'string' ? (
           <Text style={[styles.label, { color: theme.secondary }]} numberOfLines={open ? undefined : 2}>
@@ -52,7 +53,7 @@ export function Fold({ symbol, danger = false, isOpen = false, label, openLabel 
           shown
         )}
         {opens && <Symbol name={open ? 'chevron.down' : 'chevron.right'} size={11} color={theme.secondary} />}
-      </Pressable>
+      </PlainButton>
       {open && <View style={[styles.behind, { borderColor: theme.border }]}>{children}</View>}
     </View>
   )

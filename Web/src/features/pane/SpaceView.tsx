@@ -91,7 +91,7 @@ export function SpaceView({ gateway, contact }: { gateway: GatewayModel; contact
         ) : items.length === 0 && artifacts.length === 0 ? (
           <div role="status" className="flex flex-col items-center gap-1.5 px-8 py-14 text-center">
             <LayoutGrid className="mb-1 size-7 text-secondary-ink" strokeWidth={1.5} aria-hidden="true" />
-            <p className="m-0 text-[15px] font-semibold text-ink">Nothing here yet</p>
+            <p className="m-0 text-[15px] font-medium text-ink">Nothing here yet</p>
             <p className="m-0 text-[13px] text-pretty text-secondary-ink">{isRoom ? 'Files, pictures and links from this room show here.' : `Files, pictures and links from your chat with ${contact.name} show here.`}</p>
           </div>
         ) : shown.length === 0 ? (
@@ -106,10 +106,10 @@ export function SpaceView({ gateway, contact }: { gateway: GatewayModel; contact
             })}
           </ul>
         )}
-        {note && shows !== 'sideChat' && held && !held.isLoading && <p className="m-0 px-5 pt-2 pb-4 text-[12.5px] text-secondary-ink">{note}</p>}
+        {note && shows !== 'sideChat' && held && !held.isLoading && <p className="m-0 px-5 pt-2 pb-4 text-[12px] text-secondary-ink">{note}</p>}
       </div>
       {problem && (
-        <div role="alert" className="flex items-center gap-2 border-t border-border px-4 py-2 text-[12.5px] text-ink">
+        <div role="alert" className="flex items-center gap-2 border-t border-border px-4 py-2 text-[12px] text-ink">
           <span className="flex-1">{problem}</span>
           <IconButton label="Dismiss" icon={X} size={24} onClick={dismissProblem} />
         </div>

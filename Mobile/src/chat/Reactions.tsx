@@ -1,8 +1,9 @@
 /** Under a message: Stop Reading while it's read aloud, and the emoji on it: yours, which a tap takes off, and the Bot's. */
 import { useSyncExternalStore } from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { StyleSheet, Text, View } from 'react-native'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { readAloudModel } from '@/model/voice/readAloud'
+import { PlainButton } from '../Controls'
 import { Symbol } from '../Symbol'
 import { useTheme } from '../theme'
 import { usePlace } from './place'
@@ -14,7 +15,7 @@ export function Reactions({ item, isMine }: { item: TranscriptItem; isMine: bool
   return (
     <View style={[styles.row, isMine && styles.end]}>
       {item.reactions.map(({ emoji, byAgent }) => (
-        <Pressable
+        <PlainButton
           key={`${emoji}${byAgent}`}
           disabled={byAgent}
           onPress={() => actions.react(emoji, item)}
@@ -25,7 +26,7 @@ export function Reactions({ item, isMine }: { item: TranscriptItem; isMine: bool
           style={[styles.chip, { backgroundColor: theme.bubble, borderColor: theme.pane }]}
         >
           <Text style={styles.emoji}>{emoji}</Text>
-        </Pressable>
+        </PlainButton>
       ))}
     </View>
   )
@@ -37,10 +38,10 @@ export function StopReading({ readingKey }: { readingKey: string }) {
   const isReading = useSyncExternalStore(readAloudModel.subscribe, () => readAloudModel.key === readingKey)
   if (!isReading) return null
   return (
-    <Pressable onPress={() => readAloudModel.stop()} accessibilityRole="button" hitSlop={8} style={[styles.stop, { backgroundColor: theme.selection }]}>
+    <PlainButton onPress={() => readAloudModel.stop()} accessibilityRole="button" hitSlop={8} style={[styles.stop, { backgroundColor: theme.selection }]}>
       <Symbol name="stop.fill" size={11} color={theme.ink} />
       <Text style={{ color: theme.ink, fontSize: 14, fontWeight: '500' }}>Stop Reading</Text>
-    </Pressable>
+    </PlainButton>
   )
 }
 

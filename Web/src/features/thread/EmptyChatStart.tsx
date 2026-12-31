@@ -14,8 +14,8 @@ export function EmptyChatStart({ contact, send, disabled = false }: { contact: C
     <div className="mx-auto flex w-full max-w-[560px] flex-col gap-7 px-4 pt-10">
       <div className="flex flex-col items-center gap-2 text-center">
         <AgentAvatar contact={contact} size={74} showsStatus={false} />
-        <span className="text-[19px] font-semibold text-ink">{contact.name}</span>
-        {role && <span className="line-clamp-3 text-[14px] text-secondary-ink">{role}</span>}
+        <span className="text-[17px] font-semibold text-ink">{contact.name}</span>
+        {role && <span className="line-clamp-3 text-[13px] text-secondary-ink">{role}</span>}
       </div>
       <section aria-label="Try one" className="flex flex-col items-start gap-[7px]">
         <h3 className="pl-1 text-[13px] font-medium text-secondary-ink">Try one</h3>

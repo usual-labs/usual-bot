@@ -71,7 +71,7 @@ export function HermesHereRow({ here, disabled, onConnect }: { here: HermesHere;
   )
   return (
     <section aria-label="On this Mac" className="grid gap-2">
-      <h2 className="text-[12.5px] text-secondary-ink">On this Mac</h2>
+      <h2 className="text-[12px] text-secondary-ink">On this Mac</h2>
       {here.canSignIn ? (
         <button
           type="button"
@@ -80,7 +80,7 @@ export function HermesHereRow({ here, disabled, onConnect }: { here: HermesHere;
           className="-mx-2 flex items-center gap-3 rounded-xl px-2 py-1.5 text-left outline-none hover-fill focus-visible:bg-selection disabled:opacity-50"
         >
           {label}
-          <span className="shrink-0 rounded-full bg-primary px-3.5 py-1.5 text-[14px] font-semibold text-primary-foreground">Connect</span>
+          <span className="shrink-0 rounded-full bg-primary px-3.5 py-1.5 text-[13px] font-medium text-primary-foreground">Connect</span>
         </button>
       ) : (
         <div className="flex items-center gap-3 py-1.5">{label}</div>

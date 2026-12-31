@@ -329,7 +329,7 @@ export function NewMessagesLine() {
   return (
     <div data-new-line="" role="heading" aria-level={3} aria-label="New messages" className="flex items-center gap-3 pt-2">
       <span className="h-px flex-1 bg-new-line/60" />
-      <span aria-hidden="true" className="text-[12px] font-semibold tracking-[0.6px] text-new-line uppercase">
+      <span aria-hidden="true" className="text-[12px] font-medium tracking-[0.6px] text-new-line uppercase">
         New
       </span>
       <span className="h-px flex-1 bg-new-line/60" />

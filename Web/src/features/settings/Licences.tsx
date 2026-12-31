@@ -50,7 +50,7 @@ function Parts() {
   if (list === 'none') return <SettingsNote>The list comes with the finished app. This one runs from its source code, whose package.json files name every part.</SettingsNote>
   return (
     <section aria-label="Open-source parts" className="flex flex-col gap-2 text-[13px]">
-      <h3 className="font-semibold text-ink">Built with</h3>
+      <h3 className="font-medium text-ink">Built with</h3>
       <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
         {list.parts.map(({ name, licence, texts }) => (
           <li key={name}>
@@ -58,7 +58,7 @@ function Parts() {
               <span className="min-w-0 break-words text-ink">{name}</span>
               <span className="shrink-0 text-secondary-ink">{licence}</span>
             </button>
-            {opened === name && <pre className="mx-3 mb-3 rounded-lg bg-code-fill p-3 font-mono text-[11.5px] leading-snug whitespace-pre-wrap text-code-ink">{texts.length > 0 ? licenceTextOf(list, texts) : noTextLine(name, licence)}</pre>}
+            {opened === name && <pre className="mx-3 mb-3 rounded-lg bg-code-fill p-3 font-mono text-[12px] leading-snug whitespace-pre-wrap text-code-ink">{texts.length > 0 ? licenceTextOf(list, texts) : noTextLine(name, licence)}</pre>}
           </li>
         ))}
         {desktopMac?.showChromiumLicences && (

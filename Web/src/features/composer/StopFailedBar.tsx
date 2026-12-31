@@ -10,14 +10,14 @@ export function StopFailedBar({ thread }: { thread: ChatThread }) {
   return (
     <div role="status" className="flex items-baseline gap-2 rounded-[18px] bg-floating py-2 pr-2.5 pl-3.5 shadow-float">
       <CircleAlert className="size-3 shrink-0 translate-y-0.5 text-secondary-ink" aria-hidden="true" />
-      <p className="line-clamp-2 flex-1 text-[12.5px] text-ink">Couldn’t stop the reply: {thread.stopFailure}</p>
+      <p className="line-clamp-2 flex-1 text-[13px] text-ink">Couldn’t stop the reply: {thread.stopFailure}</p>
       <button
         type="button"
         disabled={!thread.canSend}
         onClick={() => thread.stop()}
         aria-label="Retry Stop"
         aria-description="Tries to stop the reply again"
-        className="shrink-0 rounded-md px-1 text-[12.5px] font-semibold text-ink outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-40 disabled:no-underline"
+        className="shrink-0 rounded-md px-1 text-[13px] font-medium text-ink outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-40 disabled:no-underline"
       >
         Retry
       </button>

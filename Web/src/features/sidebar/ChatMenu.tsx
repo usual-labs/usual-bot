@@ -57,7 +57,7 @@ export function ShortcutHint({ number, label, className }: { number: number; lab
   return (
     <span
       aria-hidden="true"
-      className={cn('inline-flex shrink-0 items-center rounded-[5px] border border-border bg-surface px-[5px] py-0.5 text-[11px] leading-none font-medium text-secondary-ink', className)}
+      className={cn('inline-flex shrink-0 items-center rounded-[5px] border border-border bg-surface px-[5px] py-0.5 text-[12px] leading-none font-medium text-secondary-ink', className)}
     >
       {label}
       {number}

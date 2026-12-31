@@ -62,18 +62,18 @@ function XPostCard({ url, id }: { url: string; id: string }) {
       <span className="flex items-start gap-2.5">
         <Avatar post={post} />
         <span className="flex min-w-0 flex-1 flex-col gap-px">
-          <span className="flex min-w-0 items-center gap-1 text-[14px] font-semibold text-ink">
+          <span className="flex min-w-0 items-center gap-1 text-[13px] font-medium text-ink">
             <span className="truncate">{post.author.name}</span>
             {post.author.isVerified && <BadgeCheck className="size-4 shrink-0 fill-[#1d9bf0] text-code-fill" />}
           </span>
-          <span className="truncate text-[12.5px] text-secondary-ink">{xPostByline(post, now)}</span>
+          <span className="truncate text-[12px] text-secondary-ink">{xPostByline(post, now)}</span>
         </span>
         <XMark />
       </span>
-      {post.text !== '' && <span className="line-clamp-12 text-[14.5px] whitespace-pre-wrap text-ink [overflow-wrap:anywhere]">{post.text}</span>}
+      {post.text !== '' && <span className="line-clamp-12 text-[15px] whitespace-pre-wrap text-ink [overflow-wrap:anywhere]">{post.text}</span>}
       {post.media.length > 0 && <PostPicture media={post.media[0]} more={post.media.length - 1} />}
       {(post.replies !== null || post.likes !== null) && (
-        <span className="flex gap-[18px] text-[12.5px] text-secondary-ink">
+        <span className="flex gap-[18px] text-[12px] text-secondary-ink">
           {post.replies !== null && <Count value={post.replies} icon={MessageCircle} />}
           {post.likes !== null && <Count value={post.likes} icon={Heart} />}
         </span>
@@ -96,7 +96,7 @@ function Count({ value, icon: Icon }: { value: number; icon: typeof Heart }) {
 /** X's letter, drawn as text: the app carries no X artwork. */
 function XMark() {
   return (
-    <span aria-hidden="true" className="text-[15px] font-semibold text-secondary-ink">
+    <span aria-hidden="true" className="text-[15px] font-medium text-secondary-ink">
       𝕏
     </span>
   )
@@ -106,7 +106,7 @@ function XMark() {
 function Avatar({ post }: { post: XPost }) {
   const [failed, setFailed] = useState(false)
   return (
-    <span aria-hidden="true" className="relative grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-selection text-[16px] font-semibold text-secondary-ink">
+    <span aria-hidden="true" className="relative grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-selection text-[15px] font-medium text-secondary-ink">
       {(Array.from(post.author.name)[0] ?? '').toUpperCase()}
       {post.author.picture && !failed && <img src={throughServer(post.author.picture)} alt="" onError={() => setFailed(true)} className="absolute inset-0 size-full object-cover" />}
     </span>
@@ -126,7 +126,7 @@ function PostPicture({ media, more }: { media: XPostMedia; more: number }) {
           <Play className="size-[18px] fill-current" />
         </span>
       )}
-      {more > 0 && <span className="absolute right-2 bottom-2 rounded-full bg-black/55 px-2 py-[3px] text-[12px] font-semibold text-white">+{more}</span>}
+      {more > 0 && <span className="absolute right-2 bottom-2 rounded-full bg-black/55 px-2 py-[3px] text-[12px] font-medium text-white">+{more}</span>}
     </span>
   )
 }
@@ -147,7 +147,7 @@ function WaitingCard({ url }: { url: string }) {
       </span>
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="text-[13px] font-medium text-ink">Post on X</span>
-        <span className="truncate text-[11.5px] text-secondary-ink">{url}</span>
+        <span className="truncate text-[12px] text-secondary-ink">{url}</span>
       </span>
     </a>
   )

@@ -1,7 +1,7 @@
 /** A Bot's page: who it is, this chat's settings, a row for each of its pages and what it does next. From its chat's name, or a flick to the left. */
 import { useHeaderHeight } from '@react-navigation/elements'
 import { useEffect, useState } from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { StyleSheet, Text, View } from 'react-native'
 import { separator } from '@/components/menu'
 import { arrangeRows, countWords, switchedOn } from '@/features/profile/ProfileRows'
 import { relativeTime } from '@/features/profile/ProfileParts'
@@ -14,6 +14,7 @@ import { useThread } from '@/model/react'
 import { routineTitle, soonestRoutines } from '@/model/routines/routine'
 import type { RoutineList } from '@/model/routines/RoutineList'
 import { gatewayVaults } from '@/model/vault/vaults'
+import { PlainButton } from '../Controls'
 import { botEntries } from '../bots/editBot'
 import { BotAvatar } from '../kit/Avatar'
 import { MoreMark } from '../kit/HeaderButton'
@@ -188,9 +189,9 @@ function About({ text }: { text: string }) {
           {text}
         </Text>
         {text.length > 120 && (
-          <Pressable onPress={() => setWhole(!isWhole)} hitSlop={8} accessibilityRole="button" accessibilityState={{ expanded: isWhole }}>
+          <PlainButton onPress={() => setWhole(!isWhole)} hitSlop={8} accessibilityRole="button" accessibilityState={{ expanded: isWhole }}>
             <Text style={{ color: theme.accent, fontSize: 15 }}>{isWhole ? 'Less' : 'More'}</Text>
-          </Pressable>
+          </PlainButton>
         )}
       </View>
     </Group>

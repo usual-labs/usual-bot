@@ -141,10 +141,10 @@ export function AppAdd({
               </div>
             }
           >
-            <p className="text-[15px] font-semibold text-ink">{title(entry)}</p>
+            <p className="text-[15px] font-medium text-ink">{title(entry)}</p>
             <p className="text-[13px] text-secondary-ink">{entry.description}</p>
             {(entry.url ?? entry.command) && (
-              <p className="text-[12.5px] break-all text-secondary-ink select-text">
+              <p className="text-[12px] break-all text-secondary-ink select-text">
                 {entry.url ? `Connects to ${entry.url}` : `Runs ${entry.command} on the gateway`}
               </p>
             )}
@@ -240,7 +240,7 @@ function KeyField({ label, name, value, set }: { label: string; name: string; va
         {label}
       </Label>
       <Input id={id} type="password" autoComplete="off" value={value} onChange={(event) => set(event.target.value)} />
-      <span className="font-mono text-[11.5px] text-secondary-ink" aria-hidden="true">
+      <span className="font-mono text-[12px] text-secondary-ink" aria-hidden="true">
         {name}
       </span>
     </div>
@@ -257,8 +257,8 @@ function CatalogRow({ entry, title, pick }: { entry: MCPCatalogEntry; title: str
       className="flex w-full items-center gap-3 rounded-lg px-1.5 py-2 text-left outline-none hover-fill focus-visible:bg-selection"
     >
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-[14px] text-ink">{title}</span>
-        <span className="line-clamp-2 text-[12.5px] text-secondary-ink">{entry.description}</span>
+        <span className="text-[13px] text-ink">{title}</span>
+        <span className="line-clamp-2 text-[12px] text-secondary-ink">{entry.description}</span>
         {needs && <span className="text-[12px] text-secondary-ink">{needs}</span>}
       </span>
       {entry.installed && <span className="text-[12px] text-secondary-ink">Added</span>}

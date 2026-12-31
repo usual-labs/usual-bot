@@ -62,7 +62,7 @@ export function FoldedRow({
 }
 
 export function Caption({ text }: { text: string }) {
-  return <p className="text-[12.5px] font-medium text-secondary-ink">{text}</p>
+  return <p className="text-[13px] font-medium text-secondary-ink">{text}</p>
 }
 
 /** A line in the middle of the chat with nothing behind it. `Notice.tsx` has the ones that open. */
@@ -73,7 +73,7 @@ export function NoticeLine({ text }: { text: string }) {
 /** What a Hermes command printed: terminal text, so monospaced and never wrapped (its columns line up); wide output scrolls sideways. */
 export function CommandOutput({ text }: { text: string }) {
   return (
-    <pre tabIndex={0} className="thin-scroll max-w-full overflow-x-auto rounded-[12px] bg-selection/60 p-3 font-mono text-[12.5px] text-ink outline-none select-text focus-visible:ring-[3px] focus-visible:ring-ring/50">
+    <pre tabIndex={0} className="thin-scroll max-w-full overflow-x-auto rounded-[12px] bg-selection/60 p-3 font-mono text-[13px] text-ink outline-none select-text focus-visible:ring-[3px] focus-visible:ring-ring/50">
       {text}
     </pre>
   )
@@ -90,10 +90,10 @@ export function ReportPeek({ text, style }: { text: string; style: 'code' | 'mar
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
       <div className={cn('min-w-0', faded && '[mask-image:linear-gradient(to_bottom,black_70%,transparent)]')}>
-        {style === 'code' ? <pre className="thin-scroll overflow-x-auto rounded-[12px] bg-code-fill p-3 font-mono text-[12.5px] text-ink select-text">{shown}</pre> : <MessageMarkdown text={shown} />}
+        {style === 'code' ? <pre className="thin-scroll overflow-x-auto rounded-[12px] bg-code-fill p-3 font-mono text-[13px] text-ink select-text">{shown}</pre> : <MessageMarkdown text={shown} />}
       </div>
       {folds && (
-        <button type="button" onClick={() => setAll(!all)} className="w-fit text-[12.5px] font-medium text-secondary-ink outline-none hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50">
+        <button type="button" onClick={() => setAll(!all)} className="w-fit text-[13px] font-medium text-secondary-ink outline-none hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50">
           {all ? 'Show Less' : `Show All ${lines} Lines`}
         </button>
       )}

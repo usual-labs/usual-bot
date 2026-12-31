@@ -64,7 +64,7 @@ export function CodeView({ text, name }: { text: string; name: string }) {
     }
   }, [text, language])
   return (
-    <pre className="min-h-full overflow-auto bg-code-fill p-4 font-mono text-[12.5px] leading-[1.55] text-code-ink select-text" style={palette} tabIndex={0} aria-label={name}>
+    <pre className="min-h-full overflow-auto bg-code-fill p-4 font-mono text-[13px] leading-[1.55] text-code-ink select-text" style={palette} tabIndex={0} aria-label={name}>
       <code>
         {lines
           ? lines.map((line, index) => (

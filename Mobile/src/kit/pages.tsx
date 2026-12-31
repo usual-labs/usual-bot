@@ -5,8 +5,9 @@
 import { StackActions, useNavigation } from '@react-navigation/native'
 import { createNativeStackNavigator, type NativeStackNavigationOptions, type NativeStackNavigationProp, type NativeStackScreenProps } from '@react-navigation/native-stack'
 import { createContext, type ReactNode, useContext, useEffect, useLayoutEffect, useMemo, useState } from 'react'
-import { Pressable, ScrollView, Text, useWindowDimensions } from 'react-native'
+import { ScrollView, Text, useWindowDimensions } from 'react-native'
 import { watch } from '@/model/watch/watch'
+import { PlainButton } from '../Controls'
 import { navigation } from '../navigation'
 import { Symbol } from '../Symbol'
 import { useTheme } from '../theme'
@@ -137,8 +138,8 @@ export function BarButton({ symbol, title, label, onPress, disabled = false, pro
   const theme = useTheme()
   const color = disabled ? theme.secondary : theme.ink
   return (
-    <Pressable onPress={onPress} disabled={disabled} hitSlop={10} accessibilityRole="button" accessibilityLabel={label ?? title} accessibilityState={{ disabled }} style={{ minWidth: 36, minHeight: 36, paddingHorizontal: title ? 8 : 0, alignItems: 'center', justifyContent: 'center' }}>
+    <PlainButton onPress={onPress} disabled={disabled} hitSlop={10} accessibilityRole="button" accessibilityLabel={label ?? title} accessibilityState={{ disabled }} style={{ minWidth: 36, minHeight: 36, paddingHorizontal: title ? 8 : 0, alignItems: 'center', justifyContent: 'center' }}>
       {symbol ? <Symbol name={symbol} size={20} color={color} /> : <Text style={{ color, fontSize: 17, fontWeight: prominent ? '600' : '400' }}>{title}</Text>}
-    </Pressable>
+    </PlainButton>
   )
 }

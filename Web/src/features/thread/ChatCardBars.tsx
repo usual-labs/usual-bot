@@ -72,7 +72,7 @@ export function ComputerAskCard({ gateway, contact, thread, isInChat = false }: 
   }
 
   return (
-    <section aria-label={`${agentName} needs you at its computer`} className={cn('flex flex-col gap-2.5 p-3', isInChat ? 'bot-side rounded-card phone:max-w-(--bubble-max) phone:bg-bubble wide:border wide:border-border' : 'rounded-[20px] bg-floating shadow-float')}>
+    <section aria-label={`${agentName} needs you at its computer`} className={cn('flex flex-col gap-2.5 p-3', isInChat ? 'bot-side rounded-chat-card phone:max-w-(--bubble-max) phone:bg-bubble wide:border wide:border-border' : 'rounded-chat-card bg-floating shadow-float')}>
       <div className="flex min-w-0 items-start gap-3">
         {still && (
           <button
@@ -86,7 +86,7 @@ export function ComputerAskCard({ gateway, contact, thread, isInChat = false }: 
           </button>
         )}
         <div className="flex min-w-0 flex-col gap-1">
-          <h3 className="flex items-center gap-2 text-[13.5px] font-medium text-ink">
+          <h3 className="flex items-center gap-2 text-[13px] font-medium text-ink">
             <Monitor className="size-4 shrink-0 text-needs-you-ink" aria-hidden="true" />
             {agentName} needs you at its computer
           </h3>

@@ -42,7 +42,7 @@ export function SectionHeader({
       aria-label={`${title}, ${sectionSpeech(block, isFolded)}`}
       className={cn(
         'group/heading flex min-h-[30px] w-full items-center gap-2 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
-        phone ? 'px-4 pt-4 pb-1' : 'rounded-[10px] px-2.5 hover:bg-selection/60'
+        phone ? 'px-4 pt-4 pb-1' : 'rounded-[10px] px-2.5 hover:bg-selection/60 active:bg-selection'
       )}
     >
       <span className={cn('truncate text-secondary-ink', phone ? 'text-[17px]' : 'text-[12px]')}>{title}</span>

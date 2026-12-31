@@ -41,7 +41,7 @@ function ActionButton({ action, name }: { action: BotAction; name: string }) {
             <Icon className="size-[17px]" strokeWidth={2} aria-hidden="true" />
             {working && <span aria-hidden="true" className="absolute -top-0.5 -right-[5px] size-2 rounded-full bg-online" />}
           </span>
-          <span className="max-w-full truncate px-1 text-[11px] leading-none font-medium">{action.title}</span>
+          <span className="max-w-full truncate px-1 text-[12px] leading-none font-medium">{action.title}</span>
         </button>
       </TooltipTrigger>
       <TooltipContent>{action.tip}</TooltipContent>

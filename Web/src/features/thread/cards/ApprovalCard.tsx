@@ -90,11 +90,11 @@ export function ApprovalCard({
       <CardTitle icon={icons[kind]}>{heading}</CardTitle>
       {/* A folder or site shows its path or host, which reads as one. */}
       {kind !== 'command' && command}
-      {words && <p className="text-[14px] text-ink">{words}</p>}
+      {words && <p className="text-[13px] text-ink">{words}</p>}
       {kind === 'command' && (
         <>
           {showsCommand && command}
-          <button type="button" onClick={() => setShowsCommand(!showsCommand)} aria-expanded={showsCommand} className="w-fit rounded-md text-[12.5px] text-secondary-ink outline-none hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50">
+          <button type="button" onClick={() => setShowsCommand(!showsCommand)} aria-expanded={showsCommand} className="w-fit rounded-md text-[12px] text-secondary-ink outline-none hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50">
             {showsCommand ? 'Hide Command' : 'Show Command'}
           </button>
         </>

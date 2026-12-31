@@ -14,6 +14,7 @@ import { dateText } from '@/features/thread/dateLabels'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { readAloudModel } from '@/model/voice/readAloud'
 import { watch } from '@/model/watch/watch'
+import { PlainButton } from '../Controls'
 import { openSheet } from '../kit/pages'
 import { PageScroll } from '../kit/rows'
 import { icon, symbolOf } from '../kit/symbols'
@@ -114,9 +115,9 @@ export function MessageSheet({ actions, held, more, close }: { actions: MessageA
           ))}
           {!showsAll && (
             <View style={styles.column}>
-              <Pressable onPress={() => setShowsAll(true)} accessibilityRole="button" accessibilityLabel="More Reactions" style={[styles.emoji, { backgroundColor: theme.group }]}>
+              <PlainButton onPress={() => setShowsAll(true)} accessibilityRole="button" accessibilityLabel="More Reactions" style={[styles.emoji, { backgroundColor: theme.group }]}>
                 <Symbol name="plus" size={20} color={theme.secondary} />
-              </Pressable>
+              </PlainButton>
             </View>
           )}
         </View>

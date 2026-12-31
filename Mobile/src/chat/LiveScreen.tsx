@@ -13,7 +13,7 @@ import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useModel } from '@/model/observable'
 import { useApp } from '@/model/react'
 import type { BotMachine } from '@/model/screen/setUpAsk'
-import { Button } from '../Controls'
+import { Button, PlainButton } from '../Controls'
 import { navigation } from '../navigation'
 import { phoneHub } from '../screen/ways'
 import { Symbol } from '../Symbol'
@@ -51,9 +51,9 @@ export function LiveScreen({ gateway, contact, thread, machine }: { gateway: Gat
           {title ?? ''}
         </Text>
         {(ask || hide) && (
-          <Pressable onPress={() => (ask ? thread.skipComputerAsk() : hide?.())} accessibilityRole="button" accessibilityLabel={ask ? 'Skip' : 'Hide'} accessibilityHint={`Puts this away. Nothing is sent to ${name}.`} hitSlop={14}>
+          <PlainButton onPress={() => (ask ? thread.skipComputerAsk() : hide?.())} accessibilityRole="button" accessibilityLabel={ask ? 'Skip' : 'Hide'} accessibilityHint={`Puts this away. Nothing is sent to ${name}.`} hitSlop={hideSlop}>
             <Symbol name="xmark" size={15} color={theme.secondary} />
-          </Pressable>
+          </PlainButton>
         )}
       </View>
       {ask && (
@@ -87,8 +87,11 @@ export function LiveScreen({ gateway, contact, thread, machine }: { gateway: Gat
   )
 }
 
+/** Makes the mark 44 points to a finger. Below, it stops where the picture starts, which takes taps of its own. */
+const hideSlop = { top: 16, bottom: 13, left: 15, right: 15 }
+
 const styles = StyleSheet.create({
-  card: { marginTop: 10, marginRight: sideRoom, borderWidth: 1, borderRadius: 22, borderCurve: 'continuous', padding: 12, gap: 10 },
+  card: { marginTop: 10, marginRight: sideRoom, borderWidth: 1, borderRadius: 28, borderCurve: 'continuous', padding: 12, gap: 10 },
   top: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 22, paddingHorizontal: 4 },
   asked: { gap: 2, paddingHorizontal: 4 },
   picture: { width: '100%', aspectRatio: 1.6, borderRadius: 12, borderWidth: 1, overflow: 'hidden', backgroundColor: '#000000', justifyContent: 'flex-end', padding: 7 },

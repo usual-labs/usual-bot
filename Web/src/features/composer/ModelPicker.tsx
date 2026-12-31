@@ -106,7 +106,7 @@ export function ModelButton({ asRow = false, ...props }: ModelButtonProps) {
           onClick={() => setOpen(true)}
           aria-label={`Model: ${short}`}
           aria-description="Shows the models you can switch this chat to"
-          className="flex min-h-11 w-full items-center gap-3 px-3.5 py-2.5 text-left text-[14px] text-ink outline-none hover-fill focus-visible:bg-ink/8 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
+          className="flex min-h-11 w-full items-center gap-3 px-3.5 py-2.5 text-left text-[13px] text-ink outline-none hover-fill focus-visible:bg-ink/8 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
         >
           <Cpu className="size-[17px] shrink-0 text-secondary-ink" strokeWidth={1.75} aria-hidden="true" />
           <span className="flex-1">Model</span>
@@ -168,7 +168,7 @@ export function ModelList({ thread, agentName, agentDefault, picking, dismiss, p
       >
         <Check className={cn('size-3.5 shrink-0', !selected && 'opacity-0')} aria-hidden="true" />
         <span className="min-w-0 flex-1 truncate">{shortModel(name)}</span>
-        {isBotDefault(agentDefault, name, provider) && <span className="shrink-0 truncate text-[11px] text-secondary-ink">{agentName}’s default</span>}
+        {isBotDefault(agentDefault, name, provider) && <span className="shrink-0 truncate text-[12px] text-secondary-ink">{agentName}’s default</span>}
       </button>
     )
   }
@@ -189,9 +189,9 @@ export function ModelList({ thread, agentName, agentDefault, picking, dismiss, p
           disabled={!folds}
           onClick={toggle}
           aria-expanded={folds ? isOpen : undefined}
-          className="flex w-full items-center gap-1 px-2 pt-2 pb-[3px] text-left text-[11px] text-secondary-ink outline-none enabled:hover:text-ink focus-visible:underline"
+          className="flex w-full items-center gap-1 px-2 pt-2 pb-[3px] text-left text-[12px] text-secondary-ink outline-none enabled:hover:text-ink focus-visible:underline"
         >
-          <span className="flex-1 font-semibold uppercase">{group.provider.name}</span>
+          <span className="flex-1 font-medium uppercase">{group.provider.name}</span>
           {folds && (
             <>
               <span>{group.models.length === 1 ? '1 model' : `${group.models.length} models`}</span>
@@ -228,9 +228,9 @@ export function ModelList({ thread, agentName, agentDefault, picking, dismiss, p
         )}
       </div>
       <div className="flex items-center gap-2 border-t border-border p-2.5">
-        <span className="flex-1 text-[11.5px] text-secondary-ink">Changes this chat only</span>
+        <span className="flex-1 text-[12px] text-secondary-ink">Changes this chat only</span>
         {isBotDefault(agentDefault, model.name, model.provider) ? (
-          <span className="flex items-center gap-1 truncate text-[11.5px] text-secondary-ink">
+          <span className="flex items-center gap-1 truncate text-[12px] text-secondary-ink">
             <BadgeCheck className="size-3.5" aria-hidden="true" />
             {agentName}’s Default
           </span>

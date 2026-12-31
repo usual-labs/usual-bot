@@ -144,7 +144,7 @@ export function DictationProblem({ dictation }: { dictation: Dictation }) {
   if (state.kind !== 'denied' && state.kind !== 'failed') return null
   const off = state.kind === 'denied' ? state.off : undefined
   return (
-    <div role="alert" className="flex items-center gap-2.5 px-2 text-[12.5px] leading-snug text-secondary-ink">
+    <div role="alert" className="flex items-center gap-2.5 px-2 text-[13px] leading-snug text-secondary-ink">
       <p className="min-w-0 flex-1 py-1">{state.message}</p>
       {off && macSpeech && (
         <Button type="button" size="sm" variant="outline" onClick={() => macSpeech?.openSettings(off)}>

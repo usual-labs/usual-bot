@@ -53,7 +53,7 @@ export function KeychainWait() {
     <div role="alertdialog" aria-labelledby="keychain-wait-title" aria-describedby="keychain-wait-line" className="desktop-drag fixed inset-0 z-50 grid place-items-center bg-window/95 px-6">
       <div className="flex max-w-[420px] flex-col items-center gap-3 text-center">
         <KeyRound aria-hidden="true" className="size-10 text-secondary-ink" />
-        <h1 id="keychain-wait-title" className="text-[22px] font-bold text-ink">
+        <h1 id="keychain-wait-title" className="text-[22px] font-semibold text-ink">
           {keychainWords.waitingTitle}
         </h1>
         <p id="keychain-wait-line" className="text-[15px] text-secondary-ink">
@@ -85,7 +85,7 @@ export function SavedSignInsLocked({ reason, onStartedOver }: { reason: SavedSig
       <div className="flex w-full max-w-[420px] flex-col items-center gap-5 text-center">
         <KeyRound aria-hidden="true" className="size-10 text-secondary-ink" />
         <div className="flex flex-col gap-1.5">
-          <h1 className="text-[22px] font-bold text-ink">{words.title}</h1>
+          <h1 className="text-[22px] font-semibold text-ink">{words.title}</h1>
           <p className="text-[15px] text-secondary-ink">{words.line}</p>
         </div>
         <div className="flex flex-col items-center gap-2">

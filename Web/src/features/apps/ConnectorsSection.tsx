@@ -62,13 +62,13 @@ function ConnectorRow({ connector, list }: { connector: Connector; list: Connect
             : (connector.statusReason ?? connector.summary)
   return (
     <div className="flex items-center gap-3 px-3.5 py-2.5">
-      <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-selection text-[13px] font-semibold text-ink" aria-hidden="true">
+      <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-selection text-[13px] font-medium text-ink" aria-hidden="true">
         {connector.name.charAt(0)}
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="truncate text-[14px] text-ink">{connector.name}</span>
+        <span className="truncate text-[13px] text-ink">{connector.name}</span>
         {/* A problem shows whole: it says what to do next. */}
-        {status && <span className={`text-[12.5px] ${isProblem ? 'text-danger' : 'line-clamp-2 text-secondary-ink'}`}>{status}</span>}
+        {status && <span className={`text-[12px] ${isProblem ? 'text-danger' : 'line-clamp-2 text-secondary-ink'}`}>{status}</span>}
       </span>
       {connecting?.kind === 'starting' || list.disconnecting.has(connector.slug) ? (
         <LoaderCircle

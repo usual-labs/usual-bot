@@ -74,7 +74,7 @@ function useStatusAction(thread: ChatThread, chat: string): (action: ChatStatusA
 function ActionButton({ action, disabled, onPress }: { action: ChatStatusAction; disabled?: boolean; onPress: () => void }) {
   const { title, spoken } = statusActionWords[action]
   return (
-    <button type="button" aria-label={spoken} disabled={disabled} onClick={onPress} className="shrink-0 rounded-full px-2 py-0.5 text-[13px] leading-5 font-semibold outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50">
+    <button type="button" aria-label={spoken} disabled={disabled} onClick={onPress} className="shrink-0 rounded-full px-2 py-0.5 text-[13px] leading-5 font-medium outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50">
       {title}
     </button>
   )

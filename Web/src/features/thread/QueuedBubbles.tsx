@@ -13,7 +13,7 @@ import type { ChatThread } from '@/model/chat/ChatThread'
 import { shownFileName } from '@/model/chat/pastedText'
 import { isSendingQueued, queuedFiles, type QueuedMessage } from '@/model/chat/queuedMessage'
 
-const textButton = 'rounded-md px-1 text-[12px] font-semibold text-ink outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-40 disabled:no-underline'
+const textButton = 'rounded-md px-1 text-[12px] font-medium text-ink outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-40 disabled:no-underline'
 
 export function QueuedBubbles({ thread }: { thread: ChatThread }) {
   return (
@@ -33,7 +33,7 @@ function Group({ thread, group: { title, why, isPaused, messages } }: { thread: 
     <section aria-label="Queued messages" className="flex flex-col items-end gap-1.5">
       <h3 className="flex max-w-full items-center gap-1.5 text-[12px]">
         <Icon className="size-3.5 shrink-0 text-secondary-ink" aria-hidden="true" />
-        <span className="shrink-0 font-semibold text-ink">{title}</span>
+        <span className="shrink-0 font-medium text-ink">{title}</span>
         <span className="truncate text-secondary-ink">{why}</span>
         {isPaused && (
           <button type="button" disabled={!thread.canSend} onClick={() => thread.resumeQueue()} aria-label="Resume the queued messages" aria-description="Sends them in this order" className={textButton}>

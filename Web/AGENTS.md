@@ -43,6 +43,8 @@ together is in [docs/agents/mac.md](../docs/agents/mac.md), how a gateway is tal
 
 - Colours only through the tokens in `src/styles.css` (`bg-pane`, `text-secondary-ink`, `bg-user-bubble`…), Lucide
   icons, no glass: what floats is solid `bg-floating` with `shadow-float`.
+- Text is 12 (a second line), 13 (rows, controls), 15 (messages, a card's title), 17 or 22 px (titles), and 10 only for a count in
+  a small badge. Semibold is for titles at 17 and 22, counts, unread names and a search's matches; the rest is medium.
 - The pointer comes from `src/styles.css`, never a class on a control. Hover is `hover-fill` (`row-fill` for a row whose
   main button has others beside it). In a row with a switch only the switch and `RowOpener`'s arrow are clickable:
   the words get no `<label>`, pointer or hover.

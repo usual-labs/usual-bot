@@ -12,7 +12,7 @@ export function CardSurface({ label, className, children }: { label?: string; cl
     // On a wide page an outline the column's width, so it isn't taken for the Bot's words. On a phone the bubbles' grey, short of the right edge as the Bot's messages are.
     <section
       aria-label={label}
-      className={cn('card-settle bot-side flex w-full flex-col gap-2.5 rounded-card p-4 phone:max-w-(--bubble-max) phone:bg-bubble wide:border wide:border-border', className)}
+      className={cn('card-settle bot-side flex w-full flex-col gap-2.5 rounded-chat-card p-4 phone:max-w-(--bubble-max) phone:bg-bubble wide:border wide:border-border', className)}
     >
       {children}
     </section>
@@ -22,8 +22,8 @@ export function CardSurface({ label, className, children }: { label?: string; cl
 /** The card's heading: an icon in the needs-you colour, then what the Bot wants. */
 export function CardTitle({ icon: Icon, children, tinted = true }: { icon: LucideIcon; children: ReactNode; tinted?: boolean }) {
   return (
-    <h3 className="flex items-start gap-2 text-[13.5px] font-medium text-ink">
-      <Icon className={cn('mt-0.5 size-4 shrink-0', tinted ? 'text-needs-you-ink' : 'text-secondary-ink')} aria-hidden="true" />
+    <h3 className="flex items-start gap-2 text-[15px] font-medium text-ink">
+      <Icon className={cn('mt-[3px] size-4 shrink-0', tinted ? 'text-needs-you-ink' : 'text-secondary-ink')} aria-hidden="true" />
       <span className="min-w-0">{children}</span>
     </h3>
   )
@@ -40,7 +40,7 @@ export function CardNote({ children, className }: { children: ReactNode; classNa
 
 /** A card's button: bordered, or filled in ink for what the card expects you to choose. */
 export function CardButton({ prominent = false, fill = false, className, ...props }: ComponentProps<typeof Button> & { prominent?: boolean; fill?: boolean }) {
-  return <Button type="button" variant={prominent ? 'default' : 'outline'} className={cn('h-9 rounded-full px-4 text-[13px]', fill && 'w-full', className)} {...props} />
+  return <Button type="button" variant={prominent ? 'default' : 'outline'} className={cn('h-9 rounded-[14px] px-4 text-[13px]', fill && 'w-full', className)} {...props} />
 }
 
 /** Skip and Send at the trailing end. */

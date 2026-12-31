@@ -192,7 +192,7 @@ function EveryBotsVoice({ gateway }: { gateway: GatewayModel }) {
         </Line>
       )}
       {voice.lastWrite && (
-        <div className="flex flex-col items-start gap-1.5 px-3.5 py-2.5 text-[13.5px]" role="alert">
+        <div className="flex flex-col items-start gap-1.5 px-3.5 py-2.5 text-[13px]" role="alert">
           <span className="text-ink">{voice.lastWrite.summary}</span>
           <Button type="button" variant="secondary" size="sm" disabled={!canWrite} onClick={() => void voice.tryAgain()}>
             Try Again
@@ -229,7 +229,7 @@ function EveryBotsVoice({ gateway }: { gateway: GatewayModel }) {
 function Differs({ bots, kind, disabled, onUse }: { bots: readonly VoiceBot[]; kind: Kind; disabled: boolean; onUse: () => void }) {
   if (!bots.length) return null
   return (
-    <div className="flex flex-col items-start gap-1.5 px-3.5 py-2.5 text-[13.5px] text-secondary-ink">
+    <div className="flex flex-col items-start gap-1.5 px-3.5 py-2.5 text-[13px] text-secondary-ink">
       <span>
         {namedBots(bots)} {bots.length === 1 ? 'uses' : 'use'} another {kind}.
       </span>
@@ -242,7 +242,7 @@ function Differs({ bots, kind, disabled, onUse }: { bots: readonly VoiceBot[]; k
 
 function Line({ children, live = false }: { children: ReactNode; live?: boolean }) {
   return (
-    <p className="px-3.5 py-2.5 text-[13.5px] leading-snug text-secondary-ink" role={live ? 'status' : undefined}>
+    <p className="px-3.5 py-2.5 text-[13px] leading-snug text-secondary-ink" role={live ? 'status' : undefined}>
       {children}
     </p>
   )

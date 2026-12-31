@@ -62,8 +62,8 @@ export function LibraryRow({ gateway, item, chat, namesChat = true, opening, act
           >
             <Thumbnail gateway={gateway} item={item} sessionId={chat.chatId ?? null} />
             <span className="flex min-w-0 flex-1 flex-col">
-              <span className="truncate text-[14px] font-medium text-ink">{name}</span>
-              <span className="truncate text-[12.5px] text-secondary-ink">{detail}</span>
+              <span className="truncate text-[13px] font-medium text-ink">{name}</span>
+              <span className="truncate text-[12px] text-secondary-ink">{detail}</span>
             </span>
             {opening && <LoaderCircle role="status" aria-label="Opening" className="size-4 shrink-0 animate-spin text-secondary-ink" />}
           </button>

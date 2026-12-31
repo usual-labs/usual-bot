@@ -91,7 +91,7 @@ export function PushToTalkPill({ talk, keyName, atBottom = false }: { talk: Push
       <div aria-hidden="true" className="flex w-[420px] max-w-full items-center gap-3 rounded-[42px] bg-floating px-[18px] py-3 shadow-float">
         <PillIcon kind={phase.kind} />
         <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
-          <p className="truncate text-[12px] font-semibold text-secondary-ink">{title}</p>
+          <p className="truncate text-[12px] font-medium text-secondary-ink">{title}</p>
           {note ? (
             <p className={phase.kind === 'sent' ? 'text-[13px] text-ink' : 'text-[13px] text-danger'}>{note}</p>
           ) : listening ? (
@@ -99,7 +99,7 @@ export function PushToTalkPill({ talk, keyName, atBottom = false }: { talk: Push
               <div className="relative flex min-h-[18px] items-center">
                 {talk.words === '' ? <Levels levels={talk.levels} /> : <Words words={talk.words} />}
               </div>
-              <p className="text-[11px] text-secondary-ink">{keyName === '' ? 'Let go to send · Esc cancels' : `Let go of ${keyName} to send · Esc cancels`}</p>
+              <p className="text-[12px] text-secondary-ink">{keyName === '' ? 'Let go to send · Esc cancels' : `Let go of ${keyName} to send · Esc cancels`}</p>
             </>
           ) : (
             <Words words={talk.words} />
@@ -143,7 +143,7 @@ function Words({ words }: { words: string }) {
   }, [words])
   return (
     <div ref={box} className={cn('max-h-20 w-full overflow-hidden', isLong && '[mask-image:linear-gradient(transparent,black_24px)]')}>
-      <p className="text-[14px] leading-5 break-words text-ink">{words}</p>
+      <p className="text-[13px] leading-5 break-words text-ink">{words}</p>
     </div>
   )
 }

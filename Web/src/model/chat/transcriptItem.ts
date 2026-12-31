@@ -10,6 +10,7 @@ import type { AnsweredApproval } from '@/model/chat/answeredApproval'
 import type { BotAnswer, BotAsk } from '@/model/chat/botTalk'
 import { stripInjectedContext } from '@/model/chat/injectedContext'
 import type { Helper, Todo } from '@/model/chat/liveActivity'
+import { withoutRewrittenTimes } from '@/model/chat/rewrittenTimes'
 
 /** What one transcript item shows. `kind` says which. */
 export type Content =
@@ -236,7 +237,7 @@ function callInside(row: unknown): { name: string; args: unknown; context?: stri
 }
 
 export function parseHistory(value: unknown): HistoryMessage[] {
-  return rows(value).map(parseHistoryMessage).filter((message): message is HistoryMessage => message !== null)
+  return withoutRewrittenTimes(rows(value).map(parseHistoryMessage).filter((message): message is HistoryMessage => message !== null))
 }
 
 /** A turn the gateway was still running when the app attached: what was asked and the reply streamed so far. */

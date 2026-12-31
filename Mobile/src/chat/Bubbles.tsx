@@ -17,6 +17,7 @@ import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { isVoiceNote, splitVoiceNote } from '@/model/chat/voiceNote'
 import { phraseRanges } from '@/model/search/findPhrase'
 import { ReadAloud } from '@/model/voice/readAloud'
+import { PlainButton } from '../Controls'
 import { FileTile, FileView } from '../files/FileView'
 import { PicturePile } from '../files/PicturePile'
 import { Files, type FileSource } from '../files/source'
@@ -130,11 +131,11 @@ function Quote({ text, item, follows }: { text: string; item: TranscriptItem | n
   const hold = useHold()
   const { finder } = usePlace()
   return (
-    <Pressable {...hold} disabled={item === null} onPress={() => finder.followQuote(text, item!.id)} accessibilityRole="button" accessibilityHint="Shows the quoted message" style={[styles.quote, { borderColor: `${theme.userInk}59` }, follows && styles.after]}>
+    <PlainButton {...hold} disabled={item === null} onPress={() => finder.followQuote(text, item!.id)} accessibilityRole="button" accessibilityHint="Shows the quoted message" style={[styles.quote, { borderColor: `${theme.userInk}59` }, follows && styles.after]}>
       <Text style={{ fontSize: 13, lineHeight: 18, color: `${theme.userInk}b3` }} numberOfLines={2}>
         {text}
       </Text>
-    </Pressable>
+    </PlainButton>
   )
 }
 

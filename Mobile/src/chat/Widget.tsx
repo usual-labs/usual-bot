@@ -1,6 +1,6 @@
 /** A page a Bot wrote, running in its message (`::preview{file="…"}`). It's as tall as the page is, within the web's limits. */
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, Linking, StyleSheet, Text, View } from 'react-native'
 import { widgetFrameHTML, widgetFramePolicy, type WidgetFrameMessage, type WidgetInit, widgetSandbox } from '@shared/widgetFrame'
 import { fileName } from '@/features/thread/mediaSource'
 import { isReplaced } from '@/features/thread/transcriptRows'
@@ -8,6 +8,7 @@ import { loadStep, type WidgetPhase, WidgetSession } from '@/features/thread/wid
 import { describeError } from '@/gateway/errors'
 import type { WidgetDirective } from '@/model/chat/widgetDirective'
 import { type WidgetAck, widgetMaxLength } from '@/model/chat/widgetIntent'
+import { PlainButton } from '../Controls'
 import { getFile, Files } from '../files/source'
 import { Symbol } from '../Symbol'
 import { useTheme } from '../theme'
@@ -89,7 +90,7 @@ export function Widget({ directive, item, author }: { directive: WidgetDirective
         <Text style={{ color: theme.ink, fontSize: 14, fontWeight: '600' }}>{name}</Text>
         <Text style={{ color: theme.secondary, fontSize: 14, lineHeight: 19 }}>{why}</Text>
         {phase.kind === 'failed' && !source?.isDemo && (
-          <Pressable
+          <PlainButton
             accessibilityRole="button"
             hitSlop={10}
             onPress={() => {
@@ -98,7 +99,7 @@ export function Widget({ directive, item, author }: { directive: WidgetDirective
             }}
           >
             <Text style={{ color: theme.ink, fontSize: 14, fontWeight: '600' }}>Try Again</Text>
-          </Pressable>
+          </PlainButton>
         )}
       </View>
     </View>

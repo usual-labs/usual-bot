@@ -52,8 +52,8 @@ function DayRow({ item: { group, routine }, when, name, isWrong, isDone = false,
     >
       <AgentAvatar contact={{ ...group.contact, activity: 'idle' }} size={24} showsStatus={false} />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className={cn('line-clamp-2 text-[14px]', isDone ? 'text-secondary-ink' : 'text-ink')}>{routineTitle(routine, group.list.profile)}</span>
-        <span className={cn('text-[12.5px]', isWrong ? 'text-danger' : 'text-secondary-ink')}>
+        <span className={cn('line-clamp-2 text-[13px]', isDone ? 'text-secondary-ink' : 'text-ink')}>{routineTitle(routine, group.list.profile)}</span>
+        <span className={cn('text-[12px]', isWrong ? 'text-danger' : 'text-secondary-ink')}>
           {group.contact.name} · {when}
         </span>
       </span>

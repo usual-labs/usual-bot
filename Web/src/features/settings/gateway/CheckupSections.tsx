@@ -53,8 +53,8 @@ export function CheckupSections({ gateway, summary }: { gateway: GatewayModel; s
     <>
       <PlainSection label={name}>
         <div className="flex flex-col gap-1 px-3.5 py-3">
-          <h3 className="line-clamp-2 text-[20px] font-semibold text-ink">{name}</h3>
-          {line && <p className="text-[14px] text-secondary-ink">{line}</p>}
+          <h3 className="line-clamp-2 text-[22px] font-semibold text-ink">{name}</h3>
+          {line && <p className="text-[13px] text-secondary-ink">{line}</p>}
         </div>
       </PlainSection>
       {!online ? (

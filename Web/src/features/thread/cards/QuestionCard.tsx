@@ -48,7 +48,7 @@ export function QuestionCard({
             <Choice key={choice} index={index} choice={choice} picked={false} onClick={() => onAnswer({ [question.id]: [choice] })} />
           ))}
         </CardSurface>
-        <p className="pl-4 text-[12.5px] text-secondary-ink">Or answer in the chat below</p>
+        <p className="pl-4 text-[12px] text-secondary-ink">Or answer in the chat below</p>
       </div>
     )
   }
@@ -91,7 +91,7 @@ export function QuestionCard({
 
 function QuestionTitle({ question }: { question: ClarifyQuestion }) {
   return (
-    <h3 className="message-text flex min-w-0 items-start gap-2 font-semibold text-ink">
+    <h3 className="message-text flex min-w-0 items-start gap-2 font-medium text-ink">
       <MessageCircleQuestion className="mt-1 size-4 shrink-0 text-needs-you-ink" aria-hidden="true" />
       <span className="min-w-0">{question.text}</span>
     </h3>
@@ -116,7 +116,7 @@ function QuestionForm({ question, picked, typed, onToggle, onType }: { question:
         rows={1}
         value={typed}
         placeholder={question.choices.length === 0 ? 'Your answer' : 'Or type your own answer'}
-        className="max-h-28 min-h-9 resize-none bg-pane text-[14px]"
+        className="max-h-28 min-h-9 resize-none bg-pane text-[13px]"
         onChange={(event) => onType(event.target.value)}
       />
     </fieldset>
@@ -139,7 +139,7 @@ function Choice({ index, choice, picked, multiple = false, onClick }: { index: n
     >
       <span
         aria-hidden="true"
-        className={cn('flex size-6 shrink-0 items-center justify-center rounded-full border border-border text-[12px] font-semibold', picked ? 'border-primary bg-primary text-primary-foreground' : 'bg-pane text-secondary-ink')}
+        className={cn('flex size-6 shrink-0 items-center justify-center rounded-full border border-border text-[12px] font-medium', picked ? 'border-primary bg-primary text-primary-foreground' : 'bg-pane text-secondary-ink')}
       >
         {letter(index)}
       </span>

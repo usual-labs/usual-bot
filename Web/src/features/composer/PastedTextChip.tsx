@@ -41,7 +41,7 @@ export function PastedTextChip({ attachment, save, putBack }: { attachment: Atta
         <AlignLeft className="size-4 shrink-0 text-secondary-ink" aria-hidden="true" />
         <span className="flex max-w-[200px] min-w-0 flex-col">
           <span className="truncate text-[13px] text-ink">{summary.firstLine || 'Pasted text'}</span>
-          <span className="truncate text-[11px] text-secondary-ink">Pasted text, {summary.size}</span>
+          <span className="truncate text-[12px] text-secondary-ink">Pasted text, {summary.size}</span>
         </span>
       </button>
       {text !== null && <PastedTextDialog key={String(open)} open={open} onOpenChange={setOpen} text={text} save={save} putBack={putBack} />}
@@ -64,7 +64,7 @@ function PastedTextDialog({ open, onOpenChange, text, save, putBack }: { open: b
           onChange={(event) => setEdited(event.target.value)}
           aria-label="Pasted text"
           spellCheck={false}
-          className="thin-scroll min-h-[280px] flex-1 resize-none rounded-lg border border-border bg-pane p-3 font-mono text-[12.5px] leading-snug text-ink outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className="thin-scroll min-h-[280px] flex-1 resize-none rounded-lg border border-border bg-pane p-3 font-mono text-[13px] leading-snug text-ink outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
         />
         <DialogFooter className="sm:justify-between">
           <Button

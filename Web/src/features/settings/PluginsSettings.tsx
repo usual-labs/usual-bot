@@ -71,7 +71,7 @@ function GatewayPlugins({ gateway }: { gateway: GatewayModel }) {
  */
 function CardRow({ icon: Icon, title, line, status, action }: { icon: LucideIcon; title: string; line: ReactNode; status: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex items-center gap-3 px-3.5 py-2.5 text-[14px]">
+    <div className="flex items-center gap-3 px-3.5 py-2.5 text-[13px]">
       <Icon aria-hidden="true" className="size-[18px] shrink-0 self-start text-secondary-ink" style={{ marginTop: 2 }} />
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <div className="flex flex-col gap-0.5">
