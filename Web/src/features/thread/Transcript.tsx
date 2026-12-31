@@ -291,9 +291,9 @@ export function Transcript({ items, load, lineLoads = 0, rows, counts = everyRow
         </div>
       </div>
       <ScrollEdge side="top" className="top-0 h-[calc(var(--chat-top)+16px)] [--blur:var(--chat-blur)] [--dim:var(--chat-dim)] [--fade:var(--chat-fade)]" />
-      {/* Above the fade at the message box (`ComposerFloor`). */}
+      {/* Above the fade at the message box (`ComposerFloor`): 16 px over the box or its bars, 12 px over the capsule there. */}
       {chrome.isAway && (
-        <div className={cn('pointer-events-none absolute inset-x-0 flex justify-center', hasCapsule ? 'bottom-12' : 'bottom-7')}>
+        <div className={cn('pointer-events-none absolute inset-x-0 flex justify-center', hasCapsule ? 'bottom-[calc(48px-var(--box-room))]' : 'bottom-[calc(16px-var(--box-room))]')}>
           {ask.isBelow ? (
             <NeedsYouPill onJump={() => ask.go() || toLatest(true)} />
           ) : newBelow.count > 0 ? (

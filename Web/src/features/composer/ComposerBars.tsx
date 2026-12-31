@@ -129,10 +129,10 @@ function BarStrip({ bars }: { bars: readonly ComposerBar[] }) {
 /**
  * The room above the box: in a wide window 28 px with no bar over the box and 8 px under bars, so the
  * conversation stays as close to them as before and only an empty space over the box grows; 8 px on a
- * phone.
+ * phone. As `--box-room` on what holds both, for the conversation's way down to sit as far from the box either way.
  */
 export function composerFrameRoom(phone: boolean): string {
-  return cn('pt-(--box-room)', phone ? '[--box-room:8px]' : '[--box-room:28px] has-[[data-composer-bar]:not(:empty)]:[--box-room:8px]')
+  return phone ? '[--box-room:8px]' : '[--box-room:28px] has-[[data-composer-bar]:not(:empty)]:[--box-room:8px]'
 }
 
 /**
