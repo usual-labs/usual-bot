@@ -197,7 +197,7 @@ function ChatBox({ gateway, thread, draft, contact, goal }: { gateway: GatewayMo
   return (
     <>
       <ChatDropZone enabled onDrop={(intake) => composer.take(intake)} />
-      <ReplyToWords composer={composer} drafts={gateway.drafts} author={agentName} />
+      <ReplyToWords composer={composer} drafts={gateway.drafts} chat={contact.id} />
       {composerAccessories().map((accessory) => accessory.watch && <accessory.watch key={`${accessory.id}-watch`} {...accessoryProps} />)}
       {/* Settings › Labs has them in the chat, its header and the chat list instead (`chatPlaces.ts`). */}
       <ComposerBars bars={clearBox ? [] : bars} phone={shell.isPhone} chatId={contact.id} />

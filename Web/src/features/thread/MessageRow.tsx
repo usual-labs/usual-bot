@@ -14,6 +14,7 @@ import { openOwnLink } from '@/features/shell/appLinks'
 import { useShell } from '@/features/shell/ShellContext'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { cn } from '@/lib/utils'
+import { isInWords } from '@/features/composer/selectionReply'
 import { FindMarkBar } from '@/features/thread/ChatFindBars'
 import { timeOf } from '@/features/thread/dateLabels'
 import { barMenu, MessageActionsContext, MessageMenuContext, type MenuState, messageMenu } from '@/features/thread/messageActions'
@@ -21,12 +22,12 @@ import { swipesToReply } from '@/features/thread/sidewaysSwipe'
 import { MessageBar } from '@/features/thread/MessageBar'
 import { ReactionPicker, Reactions } from '@/features/thread/Reactions'
 
-/** The words picked inside `element`, if the selection is there. */
+/** The message's words picked inside `element`, if the selection is there. */
 export function selectionIn(element: HTMLElement | null): string {
   const selection = typeof window === 'undefined' ? null : window.getSelection()
   if (!element || !selection || selection.isCollapsed || selection.rangeCount === 0) return ''
   const range = selection.getRangeAt(0)
-  return element.contains(range.commonAncestorContainer) ? selection.toString() : ''
+  return element.contains(range.commonAncestorContainer) && isInWords(selection.anchorNode) ? selection.toString() : ''
 }
 
 /** A link's own choices, over the message's. */

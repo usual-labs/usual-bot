@@ -117,7 +117,7 @@ function AudioMessage({ path, isVoice, transcript }: { path: string; isVoice: bo
             : `Play ${name}`
   return (
     <div role="group" aria-label={isVoice ? 'Voice memo' : `Audio ${name}`} className="flex w-full max-w-[420px] flex-col gap-1.5 rounded-[14px] bg-selection px-3 py-2.5">
-      <div className="flex items-center gap-2.5">
+      <div className="flex items-center gap-2.5 select-none">
         <button type="button" aria-label={label} title={phase.kind === 'failed' ? phase.message : label} onClick={toggle} className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground outline-none hover:bg-primary/90 focus-visible:ring-[3px] focus-visible:ring-ring/50">
           {phase.kind === 'loading' ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : phase.kind === 'failed' ? <RotateCw className="size-4" aria-hidden="true" /> : playing ? <Pause className="size-4" aria-hidden="true" /> : <Play className="size-4 translate-x-px" aria-hidden="true" />}
         </button>
@@ -156,7 +156,7 @@ function AudioMessage({ path, isVoice, transcript }: { path: string; isVoice: bo
           <button type="button" aria-expanded={showsTranscript} onClick={() => setShowsTranscript(!showsTranscript)} className="w-fit text-[12px] font-medium text-secondary-ink outline-none hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50">
             {showsTranscript ? 'Hide Transcript' : 'Show Transcript'}
           </button>
-          {showsTranscript && <p className="text-[13px] text-ink select-text">{transcript}</p>}
+          {showsTranscript && <p data-quote-words="" className="text-[13px] text-ink select-text">{transcript}</p>}
         </div>
       )}
       {phase.kind === 'ready' && (

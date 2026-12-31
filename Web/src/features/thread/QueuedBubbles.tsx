@@ -31,7 +31,7 @@ function Group({ thread, group: { title, why, isPaused, messages } }: { thread: 
   const more = messages.length - firstQueued
   return (
     <section aria-label="Queued messages" className="flex flex-col items-end gap-1.5">
-      <h3 className="flex max-w-full items-center gap-1.5 text-[12px]">
+      <h3 className="flex max-w-full items-center gap-1.5 text-[12px] select-none">
         <Icon className="size-3.5 shrink-0 text-secondary-ink" aria-hidden="true" />
         <span className="shrink-0 font-medium text-ink">{title}</span>
         <span className="truncate text-secondary-ink">{why}</span>
