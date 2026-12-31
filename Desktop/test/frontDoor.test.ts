@@ -93,6 +93,20 @@ describe('the front door', () => {
     await assert.rejects(say(`${base}/api/refused`, 'hello'), /403/)
   })
 
+  it('hands on the start of an answer that breaks off, so it isn’t taken for no answer', async () => {
+    const breaks = createServer((_request, response) => {
+      response.writeHead(200, { 'content-length': 100 }).flushHeaders()
+      setTimeout(() => response.destroy(), 20)
+    })
+    await new Promise<void>((resolve) => breaks.listen(0, '127.0.0.1', resolve))
+    const other = await openFrontDoor({ api: `http://127.0.0.1:${(breaks.address() as AddressInfo).port}`, page: null })
+    const answer = await fetch(`${other.origin}/api/app`)
+    assert.equal(answer.status, 200)
+    await assert.rejects(answer.text())
+    other.close()
+    stop(breaks)
+  })
+
   it('says so when the other server is down', async () => {
     door.page = 'http://127.0.0.1:9'
     const answer = await fetch(door.origin)

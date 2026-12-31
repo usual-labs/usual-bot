@@ -28,6 +28,8 @@ export async function openFrontDoor(options: { api: string; page: string | null;
     const passed = send(origin, incoming, isOwn)
     passed.on('response', (response) => {
       outgoing.writeHead(response.statusCode ?? 502, response.statusMessage, { ...response.headers, 'document-policy': stackPolicy })
+      // Before the body, so an answer that breaks off isn't taken for a server that never answered.
+      outgoing.flushHeaders()
       response.pipe(outgoing)
       response.on('error', () => outgoing.destroy())
     })
