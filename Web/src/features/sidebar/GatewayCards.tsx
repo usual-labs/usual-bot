@@ -103,7 +103,7 @@ function Card({ title, detail, isBare, icon: Icon, tone, hide, children }: { tit
       <div role="status" className="flex items-start gap-2">
         <Icon aria-hidden="true" className={cn('mt-0.5 size-3.5 shrink-0', tone)} />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <h2 className="text-[13px] font-semibold text-ink">{title}</h2>
+          <h2 className="text-[13px] font-medium text-ink">{title}</h2>
           <p className="text-[12px] text-secondary-ink">{detail}</p>
         </div>
         {hide && <IconButton label="Hide this warning" icon={X} look="plain" size={22} className="-mt-0.5 -mr-1" onClick={hide} />}

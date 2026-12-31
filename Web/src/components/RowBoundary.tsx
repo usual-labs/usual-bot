@@ -16,7 +16,7 @@ export class RowBoundary extends Component<{ children: ReactNode }, { failed: bo
   }
 
   override render() {
-    if (this.state.failed) return <p className="px-1 text-[12.5px] text-secondary-ink">This message couldn’t be shown.</p>
+    if (this.state.failed) return <p className="px-1 text-[12px] text-secondary-ink">This message couldn’t be shown.</p>
     return this.props.children
   }
 }

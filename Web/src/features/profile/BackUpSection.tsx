@@ -56,7 +56,7 @@ export function BackUpSection({ gateway, contact }: { gateway: GatewayModel; con
   return (
     <ProfileSection footer={<span aria-live="polite">{footer}</span>}>
       {packing ? (
-        <div className="flex h-11 items-center gap-2.5 px-3.5 text-[14px] text-secondary-ink" role="status">
+        <div className="flex h-11 items-center gap-2.5 px-3.5 text-[13px] text-secondary-ink" role="status">
           <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
           <span className="flex-1">Making a backup…</span>
           <Button

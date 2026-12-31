@@ -325,8 +325,8 @@ function AnswerHeader({ bot, bots, open }: { bot: PanelBot; bots: PanelBot[]; op
     <header className="flex items-center gap-3 border-b border-border py-3.5 pr-3.5 pl-5">
       <Face bot={bot} bots={bots} size={32} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <h1 className="truncate text-[15px] font-semibold text-ink">{bot.name}</h1>
-        {bot.about && <p className="truncate text-[12.5px] text-secondary-ink">{bot.about}</p>}
+        <h1 className="truncate text-[15px] font-medium text-ink">{bot.name}</h1>
+        {bot.about && <p className="truncate text-[12px] text-secondary-ink">{bot.about}</p>}
       </div>
       <Button variant="outline" size="sm" className="rounded-full" onClick={open}>
         Open Chat <Kbd aria-hidden="true">⌘↵</Kbd>
@@ -339,7 +339,7 @@ function AnswerHeader({ bot, bots, open }: { bot: PanelBot; bots: PanelBot[]; op
 function SendStatus({ name, status, problem, takeBack }: { name: string; status: PanelSending | null; problem: string | null; takeBack: () => void }) {
   if (status?.state === 'opening') {
     return (
-      <div role="status" className="flex items-center gap-2 px-[26px] pb-3 text-[12.5px] text-secondary-ink">
+      <div role="status" className="flex items-center gap-2 px-[26px] pb-3 text-[12px] text-secondary-ink">
         <LoaderCircle aria-hidden="true" className="size-3.5 animate-spin" />
         <span className="min-w-0 flex-1">Opening {name}’s chat. Sends when it’s ready.</span>
         <Button variant="ghost" size="xs" onClick={takeBack}>
@@ -348,7 +348,7 @@ function SendStatus({ name, status, problem, takeBack }: { name: string; status:
       </div>
     )
   }
-  return problem ? <p className="px-[26px] pb-3 text-[12.5px] text-secondary-ink">{problem}</p> : null
+  return problem ? <p className="px-[26px] pb-3 text-[12px] text-secondary-ink">{problem}</p> : null
 }
 
 /** What the keys do, and a click on one does the same. The keyboard stays in the message box. */

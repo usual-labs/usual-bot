@@ -15,7 +15,7 @@ export { SettingsPicker, SettingsRow, SettingsSection }
 export function SettingsToggle({ label, checked, onChange, disabled, note }: { label: string; checked: boolean; onChange: (on: boolean) => void; disabled?: boolean; note?: ReactNode }) {
   const id = useId()
   return (
-    <div className={cn('flex min-h-11 items-center gap-3 px-3.5 py-2 text-[14px] text-ink', disabled && 'opacity-60')}>
+    <div className={cn('flex min-h-11 items-center gap-3 px-3.5 py-2 text-[13px] text-ink', disabled && 'opacity-60')}>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span id={id}>{label}</span>
         {note && (
@@ -59,7 +59,7 @@ export function SettingsNote({ children, tone = 'secondary', role }: { children:
 /** A row that opens a page somewhere else: `Link` in a Form. */
 export function SettingsLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <a href={href} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-3 px-3.5 py-2 text-[14px] text-ink outline-none hover-fill focus-visible:bg-selection">
+    <a href={href} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-3 px-3.5 py-2 text-[13px] text-ink outline-none hover-fill focus-visible:bg-selection">
       <span className="min-w-0 flex-1">{children}</span>
       <ExternalLink aria-hidden="true" className="size-3.5 text-secondary-ink" />
       <span className="sr-only">({`opens ${newTab}`})</span>

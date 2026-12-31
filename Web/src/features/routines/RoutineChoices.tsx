@@ -174,13 +174,13 @@ export function RoutineOptions({
       <div className="flex flex-col gap-3">
         {features.stopAfter && !isOneOff && (
           <div className="flex flex-col gap-2">
-            <div className="flex items-center justify-between gap-3 text-[14px] text-ink">
+            <div className="flex items-center justify-between gap-3 text-[13px] text-ink">
               <span id={ids.stops}>Stop after a number of runs</span>
               {/* On, it starts at the count it had, or 5. */}
               <Switch aria-labelledby={ids.stops} checked={times !== null} onCheckedChange={(on) => onChange({ ...draft, repeatTimes: on ? (routine?.repeatTimes ?? 5) : null })} />
             </div>
             {times !== null && (
-              <div className="flex items-center gap-2 text-[14px]">
+              <div className="flex items-center gap-2 text-[13px]">
                 <Label htmlFor={ids.times} className="font-normal">
                   After
                 </Label>
@@ -193,7 +193,7 @@ export function RoutineOptions({
         )}
         {features.continuity && (
           <div className="flex flex-col gap-1">
-            <div className="flex items-center justify-between gap-3 text-[14px] text-ink">
+            <div className="flex items-center justify-between gap-3 text-[13px] text-ink">
               <span id={ids.continuity}>Each run sees the last one’s output</span>
               <Switch aria-labelledby={ids.continuity} checked={draft.continuity} onCheckedChange={(on) => onChange({ ...draft, continuity: on })} />
             </div>

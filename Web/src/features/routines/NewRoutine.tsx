@@ -122,8 +122,8 @@ function ChoiceRow({ icon: Icon, title, summary, open }: { icon: LucideIcon; tit
         <Icon className="size-4" />
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="text-[14px] font-medium text-ink">{title}</span>
-        <span className="line-clamp-2 text-[12.5px] text-secondary-ink sm:line-clamp-1">{summary}</span>
+        <span className="text-[13px] font-medium text-ink">{title}</span>
+        <span className="line-clamp-2 text-[12px] text-secondary-ink sm:line-clamp-1">{summary}</span>
       </span>
       <ChevronRight className="size-3.5 text-secondary-ink" aria-hidden="true" />
     </button>
@@ -202,7 +202,7 @@ function TemplateForm({
       {/* A cron expression the app can't put in words says nothing useful here. */}
       {words && words !== expression && (
         <SheetSection>
-          <p className="flex justify-between gap-3 text-[14px]">
+          <p className="flex justify-between gap-3 text-[13px]">
             <span className="text-ink">When</span>
             <span className="text-secondary-ink">{words}</span>
           </p>

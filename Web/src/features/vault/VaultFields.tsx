@@ -53,7 +53,7 @@ export function VaultSecureField({
         data-lpignore="true"
         data-bwignore=""
         onChange={(event) => onChange(event.target.value)}
-        className={cn('text-[14px]', className)}
+        className={cn('text-[13px]', className)}
       />
     </>
   )
@@ -94,7 +94,7 @@ export function VaultTextField({
         data-1p-ignore=""
         data-lpignore="true"
         onChange={(event) => onChange(event.target.value)}
-        className={cn('text-[14px]', className)}
+        className={cn('text-[13px]', className)}
       />
     </>
   )

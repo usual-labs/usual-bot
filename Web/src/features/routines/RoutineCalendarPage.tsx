@@ -105,7 +105,7 @@ export function RoutineCalendarPage({ gateway: shared, isPhone }: { gateway: Gat
         {isPhone ? (
           <IconButton label="Chats" tip="Back to Chats" icon={ChevronLeft} size={44} onClick={() => navigation.closeRoutines()} />
         ) : (
-          <h1 id="routines-title" className="text-[15px] font-semibold text-ink">
+          <h1 id="routines-title" className="text-[15px] font-medium text-ink">
             Routines
           </h1>
         )}
@@ -153,7 +153,7 @@ export function RoutineCalendarPage({ gateway: shared, isPhone }: { gateway: Gat
               openRoutine={from?.list.routine(chat.result.routineId) ? () => setSheet({ kind: 'routine', contactId: from.contact.id, id: chat.result.routineId }) : undefined}
             />
           ) : (
-            <p className="grid flex-1 place-items-center text-[13.5px] text-secondary-ink">{inbox.results.length > 0 && 'Choose a result to read it.'}</p>
+            <p className="grid flex-1 place-items-center text-[13px] text-secondary-ink">{inbox.results.length > 0 && 'Choose a result to read it.'}</p>
           )}
         </div>
       ) : (
@@ -211,7 +211,7 @@ function WhoseRoutine({ groups, choose, cancel }: { groups: RoutineGroup[]; choo
       <SheetSection title="Which Bot runs it?">
         <div className="flex flex-col gap-1">
           {groups.map(({ contact }) => (
-            <button key={contact.id} type="button" onClick={() => choose(contact.id)} className="flex w-full items-center gap-3 rounded-lg px-1.5 py-1.5 text-left text-[14px] text-ink outline-none hover-fill focus-visible:bg-selection">
+            <button key={contact.id} type="button" onClick={() => choose(contact.id)} className="flex w-full items-center gap-3 rounded-lg px-1.5 py-1.5 text-left text-[13px] text-ink outline-none hover-fill focus-visible:bg-selection">
               <AgentAvatar contact={{ ...contact, activity: 'idle' }} size={28} showsStatus={false} />
               <span className="truncate">{contact.name}</span>
             </button>

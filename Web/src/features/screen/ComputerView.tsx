@@ -109,7 +109,7 @@ export function ComputerView({ contact, screen, thread, isOnline, onClose }: { c
         <Message text={status.supported ? `${name}’s computer isn’t set up on the gateway.` : `${name} has no computer to show.`} />
       ) : status && !status.running ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
-          <h3 className="text-[15px] font-semibold text-ink">The computer is off</h3>
+          <h3 className="text-[15px] font-medium text-ink">The computer is off</h3>
           <p className="max-w-sm text-[13px] text-secondary-ink">{status.blocker ?? `Turn it on to watch ${name} and take over when it needs you.`}</p>
           <Button type="button" disabled={screen.isBusy || !!status.blocker || !isOnline} onClick={() => void screen.start()}>
             Turn On

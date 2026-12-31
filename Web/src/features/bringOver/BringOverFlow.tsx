@@ -161,7 +161,7 @@ function Sources({ progress, close }: { progress: BringOverProgress; close: () =
               className="flex h-full w-full items-center gap-2.5 rounded-2xl border border-border bg-surface p-3 text-left outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50"
             >
               {/* Names only, never logos. */}
-              <span aria-hidden="true" className="flex size-[30px] shrink-0 items-center justify-center rounded-lg bg-secondary-ink text-[14px] font-bold text-surface">
+              <span aria-hidden="true" className="flex size-[30px] shrink-0 items-center justify-center rounded-lg bg-secondary-ink text-[13px] font-medium text-surface">
                 {sourceName(source).charAt(0)}
               </span>
               {/* A long name wraps on a phone; the Mac shrinks it instead. */}
@@ -176,7 +176,7 @@ function Sources({ progress, close }: { progress: BringOverProgress; close: () =
         className="flex w-full items-center gap-2 rounded-xl border border-border bg-surface px-3.5 py-2.5 text-left outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50"
       >
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="text-[14px] text-ink">Something else</span>
+          <span className="text-[13px] text-ink">Something else</span>
           <span className="text-[13px] text-secondary-ink">Your old bot writes down what it knows</span>
         </span>
         <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-secondary-ink" />

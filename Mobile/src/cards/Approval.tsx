@@ -3,12 +3,12 @@
  * command does in plain words and keeps it behind Show Command, with the wider allows under More.
  */
 import { useState } from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { StyleSheet, Text, View } from 'react-native'
 import { approvalExplanation, approvalTitles, isWider } from '@/features/thread/cards/cardWords'
 import { approvalHeading, type ApprovalKind, plainDescription } from '@/model/chat/approvalWords'
 import type { ApprovalChoice } from '@/model/chat/prompts'
 import { watch } from '@/model/watch/watch'
-import { Button, ButtonFace } from '../Controls'
+import { Button, ButtonFace, PlainButton } from '../Controls'
 import { Menu } from '../kit/Menu'
 import { useTheme } from '../theme'
 import { Card, CodeBox, Reconnecting, Side, Words } from './Card'
@@ -20,6 +20,9 @@ export interface ApprovalShown {
   kind?: ApprovalKind
   readWrite?: boolean
 }
+
+/** Makes a line of small text 44 points tall to a finger. Below, it stops where the answers start. */
+const showSlop = { top: 16, bottom: 12, left: 10, right: 10 }
 
 const symbols: Record<ApprovalKind, string> = { command: 'terminal', folder: 'folder', site: 'globe' }
 
@@ -45,9 +48,9 @@ export function Approval({ approval, name, disabled, onAnswer }: { approval: App
       {kind === 'command' && (
         <>
           {showsCommand && <CodeBox>{approval.command}</CodeBox>}
-          <Pressable onPress={() => setShowsCommand(!showsCommand)} accessibilityRole="button" accessibilityState={{ expanded: showsCommand }} hitSlop={10} style={styles.show}>
+          <PlainButton onPress={() => setShowsCommand(!showsCommand)} accessibilityRole="button" accessibilityState={{ expanded: showsCommand }} hitSlop={showSlop} style={styles.show}>
             <Text style={{ color: theme.secondary, fontSize: 14 }}>{showsCommand ? 'Hide Command' : 'Show Command'}</Text>
-          </Pressable>
+          </PlainButton>
         </>
       )}
       <Side>{(['deny', 'once'] as const).filter((choice) => approval.choices.includes(choice)).map((choice) => button(choice))}</Side>

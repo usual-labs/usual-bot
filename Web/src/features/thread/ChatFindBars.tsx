@@ -45,7 +45,7 @@ export function ChatFindingBars({ gateway, contactId, isRoom }: { gateway: Gatew
         {finder.isFinding && <FindBar finder={finder} isRoom={isRoom} partial={!finder.hasAll()} />}
         {finder.back !== null && <BackFromQuote finder={finder} />}
         {finder.notice && (
-          <p role="status" className="overlay-in pointer-events-auto rounded-full bg-floating px-3 py-1.5 text-[12.5px] text-secondary-ink shadow-float">
+          <p role="status" className="overlay-in pointer-events-auto rounded-full bg-floating px-3 py-1.5 text-[13px] text-secondary-ink shadow-float">
             {finder.notice}
           </p>
         )}
@@ -125,7 +125,7 @@ function FindBar({ finder, isRoom, partial }: { finder: ChatFinder; isRoom: bool
           Done
         </button>
       </div>
-      {partial && <p className="rounded-full bg-floating/90 px-2.5 py-0.5 text-[11.5px] text-secondary-ink">Finds only the messages loaded on this Mac.</p>}
+      {partial && <p className="rounded-full bg-floating/90 px-2.5 py-0.5 text-[12px] text-secondary-ink">Finds only the messages loaded on this Mac.</p>}
     </div>
   )
 }
@@ -134,7 +134,7 @@ function FindBar({ finder, isRoom, partial }: { finder: ChatFinder; isRoom: bool
 function BackFromQuote({ finder }: { finder: ChatFinder }) {
   return (
     <div role="group" aria-label={finder.backLabel} className="overlay-in pointer-events-auto flex h-[30px] items-center rounded-full bg-floating text-ink shadow-float">
-      <button type="button" onClick={() => finder.goBack()} className="flex h-full items-center gap-1.5 rounded-l-full pr-1 pl-3 text-[12.5px] font-medium outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50">
+      <button type="button" onClick={() => finder.goBack()} className="flex h-full items-center gap-1.5 rounded-l-full pr-1 pl-3 text-[13px] font-medium outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50">
         <CornerLeftDown className="size-3.5" aria-hidden="true" />
         {finder.backLabel}
       </button>
@@ -165,8 +165,8 @@ function PinnedBar({ finder, pins, unpin }: { finder: ChatFinder; pins: PinnedMe
       >
         <Pin className="size-3 shrink-0 fill-found-border text-found-border" aria-hidden="true" />
         <span className="flex min-w-0 flex-col">
-          <span className="text-[11px] font-semibold text-secondary-ink">{heading}</span>
-          <span className="truncate text-[12.5px] text-ink">
+          <span className="text-[12px] font-medium text-secondary-ink">{heading}</span>
+          <span className="truncate text-[13px] text-ink">
             {pin.author}: {pin.excerpt}
           </span>
         </span>

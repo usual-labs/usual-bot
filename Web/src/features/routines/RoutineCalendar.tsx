@@ -74,7 +74,7 @@ function WeekGrid({ calendar, now, open, create }: { calendar: ReturnType<typeof
         return (
           <h3 key={day.start} aria-label={dayTitle(day.start, now)} className={cn('flex items-baseline gap-1.5 px-2.5 pt-1.5 pb-2 text-[13px] font-normal', isToday ? 'text-new-line' : 'text-ink')}>
             {isToday ? 'Today' : date.toLocaleDateString(undefined, { weekday: 'short' })}
-            <span className="text-[16px] font-semibold tabular-nums">{date.getDate()}</span>
+            <span className="text-[15px] font-medium tabular-nums">{date.getDate()}</span>
           </h3>
         )
       })}
@@ -141,8 +141,8 @@ function RunBlock({ run, open }: { run: CalendarRun; open: () => void }) {
     >
       <AgentAvatar contact={{ ...group.contact, activity: 'idle' }} size={22} showsStatus={false} />
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className={cn('line-clamp-2 text-[12.5px] leading-snug [overflow-wrap:anywhere]', run.wentWrong ? 'text-danger' : run.state !== 'done' && 'text-ink')}>{title}</span>
-        <span className={cn('text-[11.5px] tabular-nums', run.wentWrong ? 'text-danger' : 'text-secondary-ink')}>{runWords(run)}</span>
+        <span className={cn('line-clamp-2 text-[12px] leading-snug [overflow-wrap:anywhere]', run.wentWrong ? 'text-danger' : run.state !== 'done' && 'text-ink')}>{title}</span>
+        <span className={cn('text-[12px] tabular-nums', run.wentWrong ? 'text-danger' : 'text-secondary-ink')}>{runWords(run)}</span>
       </span>
     </button>
   )
@@ -187,7 +187,7 @@ function AllDayBar({ item, open, style }: { item: AllDayRoutine; open: () => voi
       aria-label={[title, group.contact.name, often, news].filter(Boolean).join(', ')}
       aria-description="Shows the routine"
       style={style}
-      className={cn(blockLook, 'mr-0.5 px-2 py-1 text-[12.5px]')}
+      className={cn(blockLook, 'mr-0.5 px-2 py-1 text-[12px]')}
     >
       <AgentAvatar contact={{ ...group.contact, activity: 'idle' }} size={18} showsStatus={false} />
       <span className={cn('truncate', lastWentWrong(routine) && !line.running ? 'text-danger' : 'text-ink')}>{title}</span>

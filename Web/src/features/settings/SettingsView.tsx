@@ -117,7 +117,7 @@ function SettingsWindow({ page }: { page: SettingsPage }) {
         <TabsPrimitive.List aria-label="Settings" className="thin-scroll flex min-h-0 flex-1 flex-col overflow-y-auto">
           {settingsGroups.map(({ group, pages }) => (
             <div key={group} role="presentation" className="flex flex-col gap-px pb-2">
-              <div role="presentation" className="flex h-6 items-end px-2 pb-0.5 text-[11.5px] text-secondary-ink">
+              <div role="presentation" className="flex h-6 items-end px-2 pb-0.5 text-[12px] text-secondary-ink">
                 <GroupLabel group={group} />
               </div>
               {pages.map((id) => {
@@ -127,7 +127,7 @@ function SettingsWindow({ page }: { page: SettingsPage }) {
                     key={id}
                     value={id}
                     onClick={() => setQuery('')}
-                    className="flex h-8 items-center gap-2.5 rounded-md px-2 text-left text-[13.5px] text-ink outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50 data-[state=active]:bg-selection data-[state=active]:font-medium"
+                    className="flex h-8 items-center gap-2.5 rounded-md px-2 text-left text-[13px] text-ink outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50 data-[state=active]:bg-selection data-[state=active]:font-medium"
                   >
                     <Icon aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
                     <span className="min-w-0 flex-1 truncate">{settingsTitles[id]}</span>
@@ -155,7 +155,7 @@ function SettingsWindow({ page }: { page: SettingsPage }) {
          * A row of its own above the page, a little taller than the close button: the scroll bar starts
          * under the button, and the line comes once the big title has scrolled away.
          */}
-        <div aria-hidden="true" className={cn('flex h-14 shrink-0 items-center justify-center border-b px-14 text-[13.5px] font-medium text-ink transition-colors', scrolled && !searching ? 'border-border' : 'border-transparent text-transparent')}>
+        <div aria-hidden="true" className={cn('flex h-14 shrink-0 items-center justify-center border-b px-14 text-[13px] font-medium text-ink transition-colors', scrolled && !searching ? 'border-border' : 'border-transparent text-transparent')}>
           {searching ? '' : settingsTitles[page]}
         </div>
         <div ref={scroller} onScroll={(event) => setScrolled(event.currentTarget.scrollTop > 28)} className="thin-scroll relative min-h-0 flex-1 overflow-y-auto">
@@ -177,7 +177,7 @@ function SettingsWindow({ page }: { page: SettingsPage }) {
                 <TabsPrimitive.Content key={id} value={id} className="mx-auto w-full max-w-[600px] px-6 pb-8 outline-none">
                   {id === page && (
                     <>
-                      <h2 className="mb-4 text-[20px] font-semibold text-ink">{settingsTitles[id]}</h2>
+                      <h2 className="mb-4 text-[22px] font-semibold text-ink">{settingsTitles[id]}</h2>
                       {id === 'usage' ? <div className="-mx-4">{content(id, false)}</div> : content(id, false)}
                     </>
                   )}
@@ -218,7 +218,7 @@ function PhoneList() {
                 trailing={inUse && worthDoing > 0 ? <WorthDoingMark count={worthDoing} /> : inUse ? (app.gateways.length > 1 ? <Check aria-label="In use" className="size-4 text-ink" /> : <ChevronRight aria-hidden="true" className="size-4 text-secondary-ink" />) : hasNews ? <NewsDot /> : null}
               >
                 <span className="truncate text-[17px] font-medium text-ink">{gatewayName(saved)}</span>
-                <span className="line-clamp-2 text-[14px] text-secondary-ink">
+                <span className="line-clamp-2 text-[13px] text-secondary-ink">
                   {inUse && gateway ? connectionStatus(gateway) : !saved.signedIn ? 'Signed out. Tap to sign in again.' : hasNews ? 'New notifications' : 'Tap to switch'}
                 </span>
               </PhoneRow>
@@ -234,7 +234,7 @@ function PhoneList() {
             }
           >
             <span className="text-ink">Add Gateway</span>
-            {app.isDemo && <span className="text-[14px] text-secondary-ink">The demo’s gateways are made up.</span>}
+            {app.isDemo && <span className="text-[13px] text-secondary-ink">The demo’s gateways are made up.</span>}
           </PhoneRow>
         </PhoneGroup>
         {settingsGroups.map(({ group, pages }) => {
@@ -286,7 +286,7 @@ function PhoneRow({ children, leading, trailing, onClick, disabled, hint }: { ch
       onClick={onClick}
       disabled={disabled}
       aria-description={hint}
-      className="flex min-h-[52px] w-full items-center gap-3.5 px-3 py-1.5 text-left text-[16px] outline-none hover-fill focus-visible:bg-selection disabled:opacity-60"
+      className="flex min-h-[52px] w-full items-center gap-3.5 px-3 py-1.5 text-left text-[15px] outline-none hover-fill focus-visible:bg-selection disabled:opacity-60"
     >
       {leading}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">{children}</span>
@@ -310,7 +310,7 @@ function PhonePage({ page }: { page: SettingsPage }) {
           <button
             type="button"
             onClick={back}
-            className="flex h-11 items-center gap-0.5 rounded-full pr-3 pl-1 text-[16px] text-ink outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className="flex h-11 items-center gap-0.5 rounded-full pr-3 pl-1 text-[15px] text-ink outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
             <ChevronLeft aria-hidden="true" className="size-5" />
             Settings

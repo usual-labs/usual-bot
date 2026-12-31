@@ -134,11 +134,11 @@ export function DraftEditor({
               if (event.altKey && onQueue) onQueue()
               else onSend()
             }}
-            className={cn('thin-scroll min-h-0 flex-1 resize-none bg-transparent text-ink outline-none', phone ? 'px-4 py-2 text-[18px]' : 'px-4 py-2 text-[15px] leading-[1.45]')}
+            className={cn('thin-scroll min-h-0 flex-1 resize-none bg-transparent text-ink outline-none', phone ? 'px-4 py-2 text-[17px]' : 'px-4 py-2 text-[15px] leading-[1.45]')}
           />
           <div className={cn('flex items-center justify-between', phone ? 'px-4 pb-2' : 'px-3 pb-2.5')}>
             {attach ?? <span />}
-            {!phone && <span className="text-[11px] text-secondary-ink">{apple ? 'Esc closes · ⌘Return sends' : 'Esc closes · Ctrl+Enter sends'}</span>}
+            {!phone && <span className="text-[12px] text-secondary-ink">{apple ? 'Esc closes · ⌘Return sends' : 'Esc closes · Ctrl+Enter sends'}</span>}
             {mic ?? <span />}
           </div>
         </DialogPrimitive.Content>

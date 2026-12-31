@@ -13,6 +13,7 @@ import { doubleTapScale, zoomRange } from '@/features/pictures/chatPictures'
 import { describeError } from '@/gateway/errors'
 import { safeWords, watch } from '@/model/watch/watch'
 import { native } from '../../modules/phone-parts'
+import { PlainButton } from '../Controls'
 import type { Screens } from '../screens'
 import { Symbol } from '../Symbol'
 import { galleryOf, type ShownPicture } from './gallery'
@@ -177,9 +178,9 @@ const Page = memo(function Page({ picture, width, height, side, onZoom, onClose 
         ) : (
           <View style={styles.failed}>
             <Text style={styles.problem}>{problem}</Text>
-            <Pressable onPress={() => setAttempt(attempt + 1)} accessibilityRole="button" hitSlop={8} style={styles.again}>
+            <PlainButton onPress={() => setAttempt(attempt + 1)} accessibilityRole="button" hitSlop={8} style={styles.again}>
               <Text style={styles.name}>Try Again</Text>
-            </Pressable>
+            </PlainButton>
           </View>
         )}
         {problem === null && !isShown && <ActivityIndicator color="#ffffff" style={StyleSheet.absoluteFill} />}

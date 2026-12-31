@@ -229,7 +229,7 @@ export function NamePill({
     >
       <ContactAvatar contact={quiet ? { ...contact, activity: 'idle' } : contact} members={members} size={phone ? 32 : isOneLine ? 30 : 34} />
       <span className="flex min-w-0 flex-col items-stretch">
-        <span role="heading" aria-level={1} className={cn('truncate font-semibold text-ink', phone ? 'text-[17px] leading-5' : 'text-[18px] leading-6')}>
+        <span role="heading" aria-level={1} className={cn('truncate text-[17px] font-semibold text-ink', phone ? 'leading-5' : 'leading-6')}>
           {contact.name}
         </span>
         {line && <NameLineView line={line} kind={contact.kind} phone={phone} />}

@@ -245,7 +245,7 @@ function DeleteBotSheet({ edit, close }: { edit: BotEdit; close: () => void }) {
       busy={deleting ? 'Deleting…' : null}
     >
       <SheetSection>
-        <div className="flex flex-col gap-2 text-[13.5px] text-secondary-ink">
+        <div className="flex flex-col gap-2 text-[13px] text-secondary-ink">
           <p>
             This deletes {contact.name}’s Hermes profile from the gateway, with everything in it: its chats, routines, skills, memory, vault, keys and apps. It goes
             from every app, and it can’t be undone.

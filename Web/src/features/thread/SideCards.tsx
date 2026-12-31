@@ -22,7 +22,7 @@ export function SideQuestionCard({ question, isInChat = false, onDismiss }: { qu
   return (
     <section aria-label="Side question" className={cn('flex flex-col gap-2 rounded-[18px] px-4 py-3', isInChat ? 'bot-side border-[1.5px] border-dashed border-secondary-ink/60 phone:max-w-(--bubble-max)' : glass)}>
       <div className="flex items-baseline gap-2">
-        <span className="shrink-0 text-[12px] font-semibold text-secondary-ink">Side question</span>
+        <span className="shrink-0 text-[12px] font-medium text-secondary-ink">Side question</span>
         <span className="min-w-0 flex-1 truncate text-[13px] text-ink">{question.question}</span>
         <IconButton label="Dismiss" icon={X} look="plain" size={22} className="self-center" onClick={onDismiss} />
       </div>
@@ -84,7 +84,7 @@ export function GoalBar({ thread, goal, phase, agentName, opened = false }: { th
           <span aria-hidden="true" className="flex w-4 shrink-0 justify-center">
             <GoalMark phase={phase} />
           </span>
-          <span className="shrink-0 text-[13px] font-semibold text-ink">{goalTitle(phase)}</span>
+          <span className="shrink-0 text-[13px] font-medium text-ink">{goalTitle(phase)}</span>
           {/* Open, the details below say both in full. */}
           {!open && <span className="min-w-0 flex-1 truncate text-[13px] text-secondary-ink">{goal.text}</span>}
           {open && <span className="flex-1" />}
@@ -95,9 +95,9 @@ export function GoalBar({ thread, goal, phase, agentName, opened = false }: { th
       </div>
       {open && (
         <div className="flex flex-col gap-2 pr-2 pb-0.5">
-          <p className="text-[13.5px] text-ink select-text">{goal.text}</p>
+          <p className="text-[13px] text-ink select-text">{goal.text}</p>
           {goalDetails(goal, phase, agentName, offline).map((line) => (
-            <p key={line} className="text-[12.5px] text-secondary-ink">
+            <p key={line} className="text-[12px] text-secondary-ink">
               {line}
             </p>
           ))}

@@ -17,7 +17,7 @@ export function LoadEarlier({ loading, failed = false, onLoad }: { loading: bool
         className="group/earlier flex h-7 items-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 phone:h-11"
       >
         {/* Resting and loading share one width: both labels stay in the layout. */}
-        <span className="grid h-[22px] items-center rounded-full border border-border bg-bubble px-3 text-[11px] font-semibold text-ink group-hover/earlier:bg-selection group-active/earlier:opacity-55 phone:h-[30px] phone:text-[13px]">
+        <span className="grid h-[22px] items-center rounded-full border border-border bg-bubble px-3 text-[12px] font-medium text-ink group-hover/earlier:bg-selection group-active/earlier:opacity-55 phone:h-[30px] phone:text-[13px]">
           <span className={cn('col-start-1 row-start-1 flex items-center justify-center gap-1.5', loading && 'invisible')}>
             {failed ? <RotateCw className="size-3" strokeWidth={2.5} aria-hidden="true" /> : <ArrowUp className="size-3" strokeWidth={2.5} aria-hidden="true" />}
             {failed ? 'Couldn’t load them. Try again' : 'Load earlier messages'}

@@ -73,7 +73,7 @@ function CommandRow({ item }: { item: Extract<Suggestion, { kind: 'command' }> }
       <Icon className="size-3.5 shrink-0 text-secondary-ink" aria-hidden="true" />
       <span className="sr-only">{command.kind === 'skill' ? 'Skill' : 'Command'}</span>
       {/* The name stays whole; the description gives way. */}
-      <span className="shrink-0 text-[13.5px] font-semibold text-ink">{command.name}</span>
+      <span className="shrink-0 text-[13px] font-medium text-ink">{command.name}</span>
       <span className="min-w-0 truncate text-[13px] text-secondary-ink">{command.description}</span>
     </>
   )
@@ -85,7 +85,7 @@ function MentionRow({ item }: { item: Extract<Suggestion, { kind: 'mention' }> }
     <>
       {mention.contact && <AgentAvatar contact={mention.contact} size={22} showsStatus={false} />}
       <span className="sr-only">Mention</span>
-      <span className="shrink-0 text-[13.5px] font-semibold text-ink">{mention.name}</span>
+      <span className="shrink-0 text-[13px] font-medium text-ink">{mention.name}</span>
       <span className="min-w-0 truncate text-[13px] text-secondary-ink">@{mention.id}</span>
     </>
   )

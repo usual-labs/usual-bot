@@ -1,6 +1,7 @@
 /** More rows for settings-style pages: a list on its way, a switch beside what opens, a fact, a bar. */
 import { type ReactNode, useState } from 'react'
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native'
+import { PlainButton } from '../Controls'
 import { Symbol } from '../Symbol'
 import { useTheme } from '../theme'
 import { Menu, type MenuEntry } from './Menu'
@@ -90,9 +91,9 @@ export function Segments<T extends string>({ label, value, options, onChange }: 
       {options.map((option) => {
         const isOn = option.value === value
         return (
-          <Pressable key={option.value} onPress={() => onChange(option.value)} accessibilityRole="tab" accessibilityState={{ selected: isOn }} style={[styles.segment, isOn && { backgroundColor: theme.group }]}>
+          <PlainButton key={option.value} onPress={() => onChange(option.value)} accessibilityRole="tab" accessibilityState={{ selected: isOn }} style={[styles.segment, isOn && { backgroundColor: theme.group }]}>
             <Text style={{ color: theme.ink, fontSize: 14, fontWeight: isOn ? '600' : '400', textAlign: 'center' }}>{option.label}</Text>
-          </Pressable>
+          </PlainButton>
         )
       })}
     </View>

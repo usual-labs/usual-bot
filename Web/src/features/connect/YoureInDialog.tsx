@@ -53,8 +53,8 @@ function YoureIn({ gateway, close }: { gateway: GatewayModel; close: () => void 
             ))}
           </div>
         )}
-        <DialogTitle className="text-[28px] font-bold text-ink">You’re in</DialogTitle>
-        <DialogDescription className={gateway.contacts.length ? 'text-[14px] text-secondary-ink' : 'sr-only'}>
+        <DialogTitle className="text-[22px] font-semibold text-ink">You’re in</DialogTitle>
+        <DialogDescription className={gateway.contacts.length ? 'text-[13px] text-secondary-ink' : 'sr-only'}>
           {gateway.contacts.length ? `${bots.length} ${bots.length === 1 ? 'Bot' : 'Bots'} on ${name}` : `Signed in to ${name}`}
         </DialogDescription>
       </div>

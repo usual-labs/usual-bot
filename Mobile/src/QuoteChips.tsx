@@ -1,7 +1,8 @@
 import { type ComponentRef, useEffect, useRef, useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { ScrollView, StyleSheet, Text, View } from 'react-native'
 import { quoteReply } from '@/features/composer/quotes'
 import type { DraftQuote } from '@/model/drafts'
+import { PlainButton } from './Controls'
 import { Symbol } from './Symbol'
 import { useTheme } from './theme'
 
@@ -35,9 +36,9 @@ export function QuoteChips({ quotes, asked, onChange }: { quotes: DraftQuote[]; 
               </Text>
             )}
           </View>
-          <Pressable onPress={() => onChange(quotes.filter((other) => other !== quote))} accessibilityRole="button" accessibilityLabel={`Don’t reply to ${quote.author}`} hitSlop={{ top: 5, bottom: 5, left: 10, right: 8 }} style={styles.drop}>
+          <PlainButton onPress={() => onChange(quotes.filter((other) => other !== quote))} accessibilityRole="button" accessibilityLabel={`Don’t reply to ${quote.author}`} hitSlop={{ top: 5, bottom: 5, left: 10, right: 8 }} style={styles.drop}>
             <Symbol name="xmark" size={11} color={theme.secondary} />
-          </Pressable>
+          </PlainButton>
         </View>
       ))}
     </ScrollView>

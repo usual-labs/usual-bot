@@ -6,7 +6,7 @@
 import { useIsFocused } from '@react-navigation/native'
 import type { NativeStackScreenProps } from '@react-navigation/native-stack'
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native'
+import { FlatList, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { emptyListText, linkStatusText, offersTryAgain } from '@/gateway/linkStatus'
 import { contactMatches } from '@/features/sidebar/chatOrder'
@@ -20,7 +20,7 @@ import { useModel } from '@/model/observable'
 import { useActiveGateway, useSections } from '@/model/react'
 import { type SidebarBlock, unassignedBlockId } from '@/model/sidebar/blocks'
 import { findUnreadJump, unreadFilterShows, unreadJumpSpeech, unreadOnly, useUnreadOnly } from '@/model/sidebar/unread'
-import { Button } from '../Controls'
+import { Button, PlainButton } from '../Controls'
 import { UnreadBadge } from '../kit/Avatar'
 import { sayProblem } from '../kit/dialogs'
 import { heldForMenu, Menu } from '../kit/Menu'
@@ -161,7 +161,7 @@ function Chats({ gateway, query }: { gateway: GatewayModel; query: string }) {
       />
       <View style={[styles.foot, { bottom: insets.bottom + searchBar }]} pointerEvents="box-none">
         {jump && (
-          <Pressable
+          <PlainButton
             onPress={() => list.current?.scrollToIndex({ index: items.findIndex(({ key }) => key === jump.target), viewPosition: 0.5, animated: true })}
             accessibilityRole="button"
             accessibilityLabel={unreadJumpSpeech(jump)}
@@ -169,7 +169,7 @@ function Chats({ gateway, query }: { gateway: GatewayModel; query: string }) {
           >
             <Symbol name={jump.isBelow ? 'arrow.down' : 'arrow.up'} size={13} color="#ffffff" />
             <Text style={styles.pillWords}>{jump.count} unread</Text>
-          </Pressable>
+          </PlainButton>
         )}
       </View>
     </View>
@@ -179,14 +179,14 @@ function Chats({ gateway, query }: { gateway: GatewayModel; query: string }) {
 function Heading({ gateway, block, title, isFolded, toggle }: { gateway: GatewayModel; block: SidebarBlock; title: string; isFolded: boolean; toggle: () => void }) {
   const theme = useTheme()
   const row = (
-    <Pressable {...(block.section && heldForMenu)} onPress={toggle} accessibilityRole="button" accessibilityLabel={`${title}, ${sectionSpeech(block, isFolded)}`} accessibilityState={{ expanded: !isFolded }} style={[styles.heading, { backgroundColor: theme.pane }]}>
+    <PlainButton {...(block.section && heldForMenu)} onPress={toggle} accessibilityRole="button" accessibilityLabel={`${title}, ${sectionSpeech(block, isFolded)}`} accessibilityState={{ expanded: !isFolded }} style={[styles.heading, { backgroundColor: theme.pane }]}>
       <Text style={{ color: theme.secondary, fontSize: 17 }} numberOfLines={1}>
         {title}
       </Text>
       <Symbol name={isFolded ? 'chevron.right' : 'chevron.down'} size={13} color={theme.secondary} />
       <View style={styles.space} />
       {isFolded && (block.needsYou ? <View style={[styles.needsYou, { backgroundColor: theme.needsYouInk }]} /> : <UnreadBadge count={block.unreadCount} isMarked={block.hasMarkedUnread} />)}
-    </Pressable>
+    </PlainButton>
   )
   return block.section ? (
     <Menu entries={sectionMenu(gateway, block.section)} holds onPress={toggle}>
@@ -203,9 +203,9 @@ function FilterBar() {
     <View style={styles.bar}>
       <Symbol name="line.3.horizontal.decrease" size={15} color={theme.secondary} />
       <Text style={{ flex: 1, color: theme.secondary, fontSize: 15 }}>Unread only</Text>
-      <Pressable onPress={() => unreadOnly.set(false)} hitSlop={10} accessibilityRole="button">
+      <PlainButton onPress={() => unreadOnly.set(false)} hitSlop={10} accessibilityRole="button">
         <Text style={{ color: theme.ink, fontSize: 15, fontWeight: '600' }}>Show All</Text>
-      </Pressable>
+      </PlainButton>
     </View>
   )
 }
@@ -242,7 +242,7 @@ function SettingsButton({ gateway, onPress }: { gateway: GatewayModel | null; on
   const worthDoing = useWorthDoingCount(gateway)
   const color = !state || state.kind === 'online' ? theme.online : state.kind === 'connecting' ? theme.needsYouInk : theme.danger
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel="Settings" accessibilityValue={{ text: [state && linkStatusText(state), worthDoing > 0 && `${worthDoing} thing${worthDoing === 1 ? '' : 's'} worth doing`].filter(Boolean).join(', ') }} hitSlop={8} style={styles.top}>
+    <PlainButton onPress={onPress} accessibilityRole="button" accessibilityLabel="Settings" accessibilityValue={{ text: [state && linkStatusText(state), worthDoing > 0 && `${worthDoing} thing${worthDoing === 1 ? '' : 's'} worth doing`].filter(Boolean).join(', ') }} hitSlop={8} style={styles.top}>
       <Symbol name="gearshape" size={22} color={theme.ink} />
       <View style={[styles.link, { backgroundColor: color, borderColor: theme.pane }]} />
       {worthDoing > 0 && (
@@ -252,7 +252,7 @@ function SettingsButton({ gateway, onPress }: { gateway: GatewayModel | null; on
           </Text>
         </View>
       )}
-    </Pressable>
+    </PlainButton>
   )
 }
 

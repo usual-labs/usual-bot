@@ -34,20 +34,20 @@ export function RunPage({ list, routine, run, agentName, back }: { list: Routine
   return (
     // A transcript, not a form: only Back.
     <SheetForm title={routine.name} back={{ label: `Back to ${routine.name}`, perform: back }}>
-      <p className={cn('text-[12.5px]', runWentWrong(run) ? 'text-danger' : 'text-secondary-ink')}>
+      <p className={cn('text-[12px]', runWentWrong(run) ? 'text-danger' : 'text-secondary-ink')}>
         {runWhen(run)} · {runStatusWords(run.status)}
       </p>
       {/* Why it failed, didn't start or was stopped, when the gateway says. */}
-      {run.reason && <p className={cn('text-[13.5px] select-text', runWentWrong(run) ? 'text-danger' : 'text-ink')}>{runOutcome(run)}</p>}
+      {run.reason && <p className={cn('text-[13px] select-text', runWentWrong(run) ? 'text-danger' : 'text-ink')}>{runOutcome(run)}</p>}
       {run.isScriptOnly ? (
         <>
           {run.preview && <Bubble role="assistant" text={run.preview} />}
-          <p className="text-[12.5px] text-secondary-ink">A script ran. This is the start of what it printed.</p>
+          <p className="text-[12px] text-secondary-ink">A script ran. This is the start of what it printed.</p>
         </>
       ) : messages ? (
         <div className="flex flex-col gap-2.5">
           {messages.length === 0 && (
-            <p className="text-[13.5px] text-secondary-ink">{emptyNote(run)}</p>
+            <p className="text-[13px] text-secondary-ink">{emptyNote(run)}</p>
           )}
           {messages.map((message, index) => (
             <Bubble key={index} role={message.role} text={message.text ?? ''} toolName={message.toolName} agentName={agentName} />

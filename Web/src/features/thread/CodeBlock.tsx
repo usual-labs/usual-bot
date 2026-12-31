@@ -98,7 +98,7 @@ export function CodeBlock({ code, language, alternative }: { code: string; langu
       {showsTree && tree ? (
         <JSONTreeView root={tree} />
       ) : (
-      <pre tabIndex={0} aria-label={language ? `${language} code` : 'Code'} className="thin-scroll overflow-x-auto px-3 pb-3 font-mono text-[12.5px] leading-[1.55] text-code-ink outline-none select-text focus-visible:ring-[3px] focus-visible:ring-ring/50">
+      <pre tabIndex={0} aria-label={language ? `${language} code` : 'Code'} className="thin-scroll overflow-x-auto px-3 pb-3 font-mono text-[13px] leading-[1.55] text-code-ink outline-none select-text focus-visible:ring-[3px] focus-visible:ring-ring/50">
         <code>
           {lines
             ? lines.map((line, index) => (

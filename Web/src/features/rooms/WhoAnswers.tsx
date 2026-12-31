@@ -71,7 +71,7 @@ export function WhoAnswersSection({
 function Row({ id, label, children }: { id: string; label: string; children: React.ReactNode }) {
   return (
     <div className="flex min-h-9 items-center justify-between gap-3">
-      <label htmlFor={id} className="text-[14px] text-ink">
+      <label htmlFor={id} className="text-[13px] text-ink">
         {label}
       </label>
       {children}
@@ -142,7 +142,7 @@ export function RoomSettingsSheet({
           title={<label htmlFor={ids.notes}>Notes</label>}
           footer="Facts every Bot should keep in mind, from the next message on."
         >
-          <Textarea id={ids.notes} value={draft.notes} rows={4} className="min-h-24 text-[14px]" onChange={(event) => setDraft({ ...draft, notes: event.target.value })} />
+          <Textarea id={ids.notes} value={draft.notes} rows={4} className="min-h-24 text-[13px]" onChange={(event) => setDraft({ ...draft, notes: event.target.value })} />
         </SheetSection>
       </fieldset>
       {shownProblem && (

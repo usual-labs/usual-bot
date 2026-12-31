@@ -67,7 +67,7 @@ export function QueuedMessages({ thread }: { thread: ChatThread }) {
       onClick={() => thread.resumeQueue()}
       aria-label="Resume the queued messages"
       aria-description="Sends them in this order"
-      className="mr-2 rounded-md px-1 text-[12px] font-semibold text-ink outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-40 disabled:no-underline"
+      className="mr-2 rounded-md px-1 text-[12px] font-medium text-ink outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-40 disabled:no-underline"
     >
       Resume
     </button>
@@ -105,7 +105,7 @@ export function QueuedMessages({ thread }: { thread: ChatThread }) {
 
 function Heading({ children }: { children: string }) {
   return (
-    <h3 role="heading" aria-level={3} className="flex-1 text-[12px] font-semibold text-secondary-ink">
+    <h3 role="heading" aria-level={3} className="flex-1 text-[12px] font-medium text-secondary-ink">
       {children}
     </h3>
   )

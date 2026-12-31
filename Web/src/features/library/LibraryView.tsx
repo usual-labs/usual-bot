@@ -88,7 +88,7 @@ function LibraryView({ gateway, close }: { gateway: GatewayModel; close: () => v
         className="flex h-[min(600px,calc(100dvh-2rem))] flex-col gap-0 overflow-hidden rounded-card bg-floating p-0 shadow-float sm:max-w-[620px] max-sm:h-[100dvh] max-sm:max-w-none max-sm:rounded-none"
       >
         <header className="flex items-center gap-2 border-b border-border px-4 py-3">
-          <DialogTitle className="flex-1 text-[15px] font-semibold text-ink">Library</DialogTitle>
+          <DialogTitle className="flex-1 text-[15px] font-medium text-ink">Library</DialogTitle>
           <DialogDescription className="sr-only">Files, images and links from your chats and rooms</DialogDescription>
           <Button type="button" size="sm" onClick={dismiss}>
             Done
@@ -120,7 +120,7 @@ function LibraryView({ gateway, close }: { gateway: GatewayModel; close: () => v
           </div>
         </div>
         <div className="thin-scroll min-h-0 flex-1 overflow-y-auto">
-          {note && <p className="px-4 pt-3 text-[12.5px] text-secondary-ink">{note}</p>}
+          {note && <p className="px-4 pt-3 text-[12px] text-secondary-ink">{note}</p>}
           {!held ? (
             <div role="status" aria-label="Loading the library" className="flex justify-center py-10">
               <LoaderCircle className="size-4 animate-spin text-secondary-ink" aria-hidden="true" />
@@ -138,7 +138,7 @@ function LibraryView({ gateway, close }: { gateway: GatewayModel; close: () => v
           )}
         </div>
         {problem && (
-          <div role="alert" className="flex items-center gap-2 border-t border-border px-4 py-2 text-[12.5px] text-ink">
+          <div role="alert" className="flex items-center gap-2 border-t border-border px-4 py-2 text-[12px] text-ink">
             <span className="flex-1">{problem}</span>
             <IconButton label="Dismiss" icon={X} size={24} onClick={dismissProblem} />
           </div>
@@ -166,7 +166,7 @@ function Empty({ listed, searching, query }: { listed: boolean; searching: boole
   return (
     <div role="status" className="flex flex-col items-center gap-1.5 px-8 py-14 text-center">
       <LibraryBig className="mb-1 size-7 text-secondary-ink" aria-hidden="true" />
-      <p className="text-[15px] font-semibold text-ink">{title}</p>
+      <p className="text-[15px] font-medium text-ink">{title}</p>
       <p className="text-[13px] text-secondary-ink">{text}</p>
     </div>
   )

@@ -1,6 +1,7 @@
 /** What a chat or a room waits on you for: the frame its cards share, and what's in them. */
 import type { ReactNode } from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { StyleSheet, Text, View } from 'react-native'
+import { PlainButton } from '../Controls'
 import { Symbol } from '../Symbol'
 import { useTheme } from '../theme'
 
@@ -14,9 +15,9 @@ export function Card({ title, symbol, isCalm = false, dismiss, children }: { tit
           {title}
         </Text>
         {dismiss && (
-          <Pressable onPress={dismiss.run} accessibilityRole="button" accessibilityLabel={dismiss.label} hitSlop={12}>
+          <PlainButton onPress={dismiss.run} accessibilityRole="button" accessibilityLabel={dismiss.label} hitSlop={15}>
             <Symbol name="xmark" size={15} color={theme.secondary} />
-          </Pressable>
+          </PlainButton>
         )}
       </View>
       {children}
@@ -49,7 +50,8 @@ export const Side = ({ children }: { children: ReactNode }) => <View style={styl
 export const Reconnecting = () => <Words tone="secondary">Reconnecting to the gateway. You can answer once it’s back.</Words>
 
 const styles = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: 22, borderCurve: 'continuous', padding: 16, gap: 12, marginTop: 12 },
+  // About the buttons' 14 and the space round them, so the two corners curve together.
+  card: { borderWidth: 1, borderRadius: 28, borderCurve: 'continuous', padding: 16, gap: 12, marginTop: 12 },
   top: { flexDirection: 'row', alignItems: 'flex-start', gap: 9 },
   title: { flex: 1, fontSize: 17, lineHeight: 22, fontWeight: '600', marginTop: -2 },
   words: { fontSize: 16, lineHeight: 22 },

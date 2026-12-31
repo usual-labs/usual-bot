@@ -123,7 +123,7 @@ function Heading({ title, line, back, mark = false }: { title: string; line: str
         </Button>
       )}
       {mark && <img src={hermesMark} alt="" className="mb-3 size-20 rounded-full bg-artwork-fill p-2 shadow-float" />}
-      <h1 className="text-[26px] font-bold text-ink">{title}</h1>
+      <h1 className="text-[22px] font-semibold text-ink">{title}</h1>
       <p className="text-[15px] text-secondary-ink">{line}</p>
     </header>
   )
@@ -143,7 +143,7 @@ const rowClass = 'flex min-h-[60px] w-full items-center gap-3 px-4 py-2.5 text-l
 function RowText({ title, line }: { title: string; line: string }) {
   return (
     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-      <span className="text-[15.5px] font-medium text-ink">{title}</span>
+      <span className="text-[15px] font-medium text-ink">{title}</span>
       <span className="text-[13px] text-secondary-ink">{line}</span>
     </span>
   )
@@ -215,7 +215,7 @@ function GetHermesView({ back, connectHere, enterAddress }: { back: () => void; 
         </div>
         <button
           type="button"
-          className={cn(rowClass, 'min-h-11 text-[13.5px] text-ink')}
+          className={cn(rowClass, 'min-h-11 text-[13px] text-ink')}
           onClick={() =>
             void navigator.clipboard?.writeText(firstRunLinks.installCommand).then(
               () => setCopied(true),
@@ -243,7 +243,7 @@ function GetHermesView({ back, connectHere, enterAddress }: { back: () => void; 
           }}
         />
       </Group>
-      <p className="text-center text-[12.5px] text-secondary-ink">
+      <p className="text-center text-[12px] text-secondary-ink">
         Usual Bot connects to Hermes from this Mac, so it needs to reach it: on this Mac, your network or Tailscale.
       </p>
       <Independent />
@@ -288,7 +288,7 @@ function LookingHere({ connect }: { connect: (address: string) => void }) {
 
 function StepNumber({ value }: { value: number }) {
   return (
-    <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-full bg-selection text-[12.5px] font-semibold text-ink">
+    <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-full bg-selection text-[12px] font-medium text-ink">
       {value}
     </span>
   )

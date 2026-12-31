@@ -68,7 +68,7 @@ function Line({ icon, words, more, children }: { icon: ReactNode; words: string;
         {words}
       </span>
       {children}
-      {more && <span className="w-full text-center text-[12.5px]">{more}</span>}
+      {more && <span className="w-full text-center text-[12px]">{more}</span>}
     </div>
   )
 }

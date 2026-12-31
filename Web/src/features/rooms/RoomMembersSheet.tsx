@@ -93,10 +93,10 @@ export function RoomMembersSheet({
                   className="flex min-h-11 w-full items-center gap-2.5 px-3 py-1.5 text-left outline-none hover-fill focus-visible:bg-selection disabled:opacity-50"
                 >
                   <AgentAvatar contact={{ ...agent, activity: 'idle' }} size={28} />
-                  <span className={cn('min-w-0 truncate text-[14px]', memberColorClass)} style={memberColorStyle(memberColor(agent))}>
+                  <span className={cn('min-w-0 truncate text-[13px]', memberColorClass)} style={memberColorStyle(memberColor(agent))}>
                     {agent.name}
                   </span>
-                  {isLead && <span className="shrink-0 rounded-full bg-bubble px-1.5 py-0.5 text-[11px] font-medium text-secondary-ink">Lead</span>}
+                  {isLead && <span className="shrink-0 rounded-full bg-bubble px-1.5 py-0.5 text-[12px] font-medium text-secondary-ink">Lead</span>}
                   <span className="flex-1" />
                   {isPicked ? (
                     <span className="grid size-[18px] place-items-center rounded-full bg-ink text-window" aria-hidden="true">

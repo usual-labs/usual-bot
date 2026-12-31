@@ -40,7 +40,7 @@ export function AvatarBadge({ contact, large = false }: { contact: Contact; larg
           {contact.activity === 'working' && <span className="working-pulse bg-online" />}
           <span
             className={cn(
-              'relative inline-flex items-center justify-center rounded-full border-window bg-primary px-1 text-[10.5px] leading-none font-semibold text-primary-foreground tabular-nums',
+              'relative inline-flex items-center justify-center rounded-full border-window bg-primary px-1 text-[10px] leading-none font-semibold text-primary-foreground tabular-nums',
               large ? 'h-5 min-w-5 border-[3px]' : 'h-[18px] min-w-[18px] border-2'
             )}
           >
@@ -64,7 +64,7 @@ export function ContactIndicator({ needsYou, unreadCount, isMarkedUnread = false
     return (
       <span
         aria-label={`${unreadCount} unread`}
-        className={cn('inline-flex shrink-0 items-center justify-center rounded-full bg-primary leading-none font-semibold text-primary-foreground tabular-nums', small ? 'h-4 min-w-4 px-[5px] text-[10px]' : 'h-5 min-w-5 px-1.5 text-[11.5px]')}
+        className={cn('inline-flex shrink-0 items-center justify-center rounded-full bg-primary leading-none font-semibold text-primary-foreground tabular-nums', small ? 'h-4 min-w-4 px-[5px] text-[10px]' : 'h-5 min-w-5 px-1.5 text-[12px]')}
       >
         {unreadCount}
       </span>

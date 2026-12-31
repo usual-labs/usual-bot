@@ -58,7 +58,7 @@ export function ShellTab({ gateway, contact, id }: { gateway: GatewayModel; cont
 
   return (
     <section aria-label={`${contact.name}’s terminal`} className="flex h-full flex-col bg-terminal-background text-terminal-ink" data-slot="bot-terminal">
-      <header className="flex min-h-8 shrink-0 items-center gap-1.5 border-b border-terminal-divider bg-terminal-bar px-2.5 text-[11px]">
+      <header className="flex min-h-8 shrink-0 items-center gap-1.5 border-b border-terminal-divider bg-terminal-bar px-2.5 text-[12px]">
         {terminal?.place && (
           <span className="min-w-0 truncate font-mono text-terminal-secondary-ink [direction:rtl]" title={describePlace(terminal.place)}>
             <bdi>{describePlace(terminal.place)}</bdi>
@@ -107,7 +107,7 @@ function Shell({ terminal, botName, isOnline, takesKeys, start }: { terminal: Sh
           <div className="min-h-0 flex-1">
             <ShellScreen terminal={terminal} takesKeys={takesKeys} />
           </div>
-          <div className="flex items-center gap-2 bg-terminal-bar px-2.5 py-1.5 text-[11px]">
+          <div className="flex items-center gap-2 bg-terminal-bar px-2.5 py-1.5 text-[12px]">
             <span className="flex-1 text-terminal-secondary-ink" role="status">
               {connection.code === null ? 'The shell ended.' : `The shell ended (exit ${connection.code}).`}
             </span>

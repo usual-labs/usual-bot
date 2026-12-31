@@ -4,7 +4,7 @@
  * and goes: the capsule floats over the chat's last bit of room, and the row keeps its place at rest.
  */
 import { type ReactNode, useEffect } from 'react'
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native'
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withTiming } from 'react-native-reanimated'
 import { isInAnExchange, useChatStatus } from '@/features/status/useChatStatus'
 import type { ChatThread } from '@/model/chat/ChatThread'
@@ -12,6 +12,7 @@ import { type ChatStatusAction, type ChatStatusKind, isGoalGoing, statusActionWo
 import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useLabs } from '@/model/settings/labs'
+import { PlainButton } from '../Controls'
 import { useUnreachable } from '../composer/bars/useUnreachable'
 import { BotAvatar } from '../kit/Avatar'
 import { openProfile } from '../profile/BotProfile'
@@ -107,11 +108,11 @@ function StatusWords({ kind, words, detail }: { kind: ChatStatusKind; words: str
 function Action({ action, color, disabled = false, onPress }: { action: ChatStatusAction; color: string; disabled?: boolean; onPress: () => void }) {
   const { title, spoken } = statusActionWords[action]
   return (
-    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={spoken} accessibilityState={{ disabled }} hitSlop={{ top: 8, bottom: 8, right: 8 }} style={styles.action}>
+    <PlainButton onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={spoken} accessibilityState={{ disabled }} hitSlop={{ top: 8, bottom: 8, right: 8 }} style={styles.action}>
       <Text maxFontSizeMultiplier={mostLarge} style={{ color, fontSize: 14, fontWeight: '600', opacity: disabled ? 0.4 : 1 }}>
         {title}
       </Text>
-    </Pressable>
+    </PlainButton>
   )
 }
 
@@ -141,9 +142,9 @@ export function StatusCapsule({ gateway, contact, thread, showsGoal, toggleGoal,
   }
   return (
     <View testID="status-capsule" style={[styles.capsule, { backgroundColor: isAsking ? theme.needsYouFill : theme.floating, borderColor: isAsking ? theme.needsYouInk : theme.border }]}>
-      <Pressable onPress={!hasGoal ? undefined : clearBox ? () => openRunning(thread, contact.name) : toggleGoal} disabled={!hasGoal} accessible accessibilityRole={hasGoal ? 'button' : 'text'} accessibilityLabel={spoken} accessibilityHint={hasGoal ? (clearBox ? 'Shows the goal' : 'Shows or hides the goal') : undefined} accessibilityState={hasGoal && !clearBox ? { expanded: showsGoal } : undefined} style={styles.said}>
+      <PlainButton onPress={!hasGoal ? undefined : clearBox ? () => openRunning(thread, contact.name) : toggleGoal} disabled={!hasGoal} accessible accessibilityRole={hasGoal ? 'button' : 'text'} accessibilityLabel={spoken} accessibilityHint={hasGoal ? (clearBox ? 'Shows the goal' : 'Shows or hides the goal') : undefined} accessibilityState={hasGoal && !clearBox ? { expanded: showsGoal } : undefined} style={styles.said}>
         <StatusWords kind={kind} words={status.words} detail={detail} />
-      </Pressable>
+      </PlainButton>
       {action && <Action action={action} color={isAsking ? theme.needsYouInk : theme.ink} disabled={action === 'stopGoal' && !thread.canChangeGoal} onPress={run} />}
     </View>
   )

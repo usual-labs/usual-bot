@@ -13,7 +13,7 @@ export function VoiceNoteChip({ attachment, recorder }: { attachment: Attachment
       <AudioLines className="size-4 shrink-0 text-secondary-ink" aria-hidden="true" />
       <span className="flex max-w-[220px] min-w-0 flex-col">
         <span className="truncate text-[13px] text-ink">{title}</span>
-        {line && <span className="line-clamp-2 text-[11px] text-secondary-ink">{line}</span>}
+        {line && <span className="line-clamp-2 text-[12px] text-secondary-ink">{line}</span>}
       </span>
     </span>
   )

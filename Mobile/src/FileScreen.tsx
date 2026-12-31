@@ -2,11 +2,12 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack'
 import { Directory, File, Paths } from 'expo-file-system'
 import { useVideoPlayer, VideoView } from 'expo-video'
 import { useEffect, useLayoutEffect, useState } from 'react'
-import { ActivityIndicator, Pressable, Share, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, Share, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { extensionOf, fileKind } from '@/features/files/fileKind'
 import { safeWords, stopwatch, watch } from '@/model/watch/watch'
 import { useHeaderHeight } from '@react-navigation/elements'
+import { PlainButton } from './Controls'
 import { PageView } from './PageView'
 import { download } from './phone/api'
 import type { GatewayFile, Screens } from './screens'
@@ -48,9 +49,9 @@ export function FileScreen({ route, navigation }: NativeStackScreenProps<Screens
     navigation.setOptions({
       headerRight: () =>
         uri === null ? null : (
-          <Pressable onPress={() => void Share.share({ url: uri })} accessibilityRole="button" accessibilityLabel="Share" hitSlop={8} style={styles.share}>
+          <PlainButton onPress={() => void Share.share({ url: uri })} accessibilityRole="button" accessibilityLabel="Share" hitSlop={8} style={styles.share}>
             <Symbol name="square.and.arrow.up" size={22} color={theme.ink} />
-          </Pressable>
+          </PlainButton>
         )
     })
   }, [navigation, uri, theme])

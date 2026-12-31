@@ -23,7 +23,7 @@ export function SettingsSection({ title, heading = title, footer, children }: { 
 
 export function SettingsRow({ label, children, className }: { label: ReactNode; children?: ReactNode; className?: string }) {
   return (
-    <div className={cn('flex min-h-11 items-center gap-3 px-3.5 py-2 text-[14px] text-ink', className)}>
+    <div className={cn('flex min-h-11 items-center gap-3 px-3.5 py-2 text-[13px] text-ink', className)}>
       <span className="min-w-0 flex-1">{label}</span>
       {children}
     </div>

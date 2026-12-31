@@ -10,6 +10,7 @@ import { isPasted, pasteSummary, shownFileName } from '@/model/chat/pastedText'
 import { isVoiceNote } from '@/model/chat/voiceNote'
 import { noteClock, transcriptLine, type VoiceNoteRecorder } from '@/model/voice/voiceNoteRecorder'
 import { MarkupView } from '../../modules/phone-parts'
+import { PlainButton } from '../Controls'
 import { showPictures } from '../files/gallery'
 import { clock } from '../files/Playable'
 import { Ring } from '../kit/more'
@@ -64,11 +65,11 @@ function VideoPicture({ picture, spoken, pill, isReady = false, children }: { pi
 function Corner({ symbol, label, hint, low = false, disabled, onPress }: { symbol: string; label: string; hint?: string; low?: boolean; disabled?: boolean; onPress: () => void }) {
   const theme = useTheme()
   return (
-    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint} hitSlop={6} style={[styles.corner, low ? { bottom: 0 } : { top: 0 }]}>
+    <PlainButton onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint} hitSlop={6} style={[styles.corner, low ? { bottom: 0 } : { top: 0 }]}>
       <View style={[styles.dot, { backgroundColor: theme.ink }]}>
         <Symbol name={symbol} size={9} color={theme.pane} />
       </View>
-    </Pressable>
+    </PlainButton>
   )
 }
 
@@ -102,7 +103,7 @@ function Tile({ file, isSending, notes, actions }: { file: PhoneAttachment; isSe
   }
   return (
     <View style={[styles.file, { backgroundColor: theme.chip, opacity: isSending ? 0.5 : 1 }]}>
-      <Pressable onPress={open} disabled={isSending} accessibilityRole="button" accessibilityLabel={`${title}. ${about}`} accessibilityHint="Opens it" style={styles.open}>
+      <PlainButton onPress={open} disabled={isSending} accessibilityRole="button" accessibilityLabel={`${title}. ${about}`} accessibilityHint="Opens it" style={styles.open}>
         {isPicture ? <Image source={file.uri} style={styles.small} contentFit="cover" accessible={false} /> : <Symbol name={isPaste ? 'doc.plaintext' : isNote ? 'waveform' : kind === 'video' ? 'film' : 'doc'} size={22} color={theme.secondary} />}
         <View style={styles.words}>
           <Text numberOfLines={1} style={{ color: theme.ink, fontSize: 14 }}>
@@ -112,10 +113,10 @@ function Tile({ file, isSending, notes, actions }: { file: PhoneAttachment; isSe
             {about}
           </Text>
         </View>
-      </Pressable>
-      <Pressable onPress={() => actions.remove(file)} disabled={isSending} accessibilityRole="button" accessibilityLabel={`Remove ${title}`} hitSlop={8}>
+      </PlainButton>
+      <PlainButton onPress={() => actions.remove(file)} disabled={isSending} accessibilityRole="button" accessibilityLabel={`Remove ${title}`} hitSlop={8}>
         <Symbol name="xmark.circle.fill" size={20} color={theme.secondary} />
-      </Pressable>
+      </PlainButton>
     </View>
   )
 }

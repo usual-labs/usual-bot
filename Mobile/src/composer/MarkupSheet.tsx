@@ -4,13 +4,14 @@
  */
 import { useHeaderHeight } from '@react-navigation/elements'
 import { type ComponentRef, useEffect, useRef, useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller'
 import Animated, { useAnimatedStyle } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Markup, markedName, spokenPicture } from '@/model/chat/markup'
 import { watch } from '@/model/watch/watch'
 import { markup as drawer, MarkupView } from '../../modules/phone-parts'
+import { PlainButton } from '../Controls'
 import { sayProblem } from '../kit/dialogs'
 import { BarButton, openSheet, useBar } from '../kit/pages'
 import { Symbol } from '../Symbol'
@@ -122,10 +123,10 @@ function MarkupPage({ file, done, close }: { file: PhoneAttachment; done: (marke
 function Tool({ symbol, label, isOn, disabled = false, onPress }: { symbol: string; label: string; /** Which one your finger does; none for a button. */ isOn?: boolean; disabled?: boolean; onPress: () => void }) {
   const theme = useTheme()
   return (
-    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled, selected: isOn }} hitSlop={4} style={[styles.tool, { backgroundColor: isOn ? theme.ink : theme.chip, opacity: disabled ? 0.4 : 1 }]}>
+    <PlainButton onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled, selected: isOn }} hitSlop={4} style={[styles.tool, { backgroundColor: isOn ? theme.ink : theme.chip, opacity: disabled ? 0.4 : 1 }]}>
       <Symbol name={symbol} size={16} color={isOn ? theme.pane : theme.ink} />
       {isOn !== undefined && <Text style={{ color: isOn ? theme.pane : theme.ink, fontSize: 15 }}>{label}</Text>}
-    </Pressable>
+    </PlainButton>
   )
 }
 

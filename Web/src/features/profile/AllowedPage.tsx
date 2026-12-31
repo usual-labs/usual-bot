@@ -50,8 +50,8 @@ export function AllowedPage({ gateway, contact }: ProfilePageProps) {
           {thread.allowedInChat.length === 0 && <ProfileNote>None yet. Allow in This Chat on a card adds one here.</ProfileNote>}
           {thread.allowedInChat.map((command) => (
             <div key={command} className="flex flex-col gap-0.5 px-3.5 py-2.5">
-              <span className="line-clamp-2 font-mono text-[13.5px] break-all text-ink">{command}</span>
-              <span className="text-[12.5px] text-secondary-ink">And commands like it</span>
+              <span className="line-clamp-2 font-mono text-[13px] break-all text-ink">{command}</span>
+              <span className="text-[12px] text-secondary-ink">And commands like it</span>
             </div>
           ))}
         </ProfileSection>
@@ -79,8 +79,8 @@ export function AllowedPage({ gateway, contact }: ProfilePageProps) {
             {list.rules.map((rule) => (
               <div key={rule} className="flex items-baseline gap-3 px-3.5 py-2.5">
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="line-clamp-3 font-mono text-[13.5px] break-all text-ink">{rule}</span>
-                  <span className="text-[12.5px] text-secondary-ink">{ruleCovers(rule)}</span>
+                  <span className="line-clamp-3 font-mono text-[13px] break-all text-ink">{rule}</span>
+                  <span className="text-[12px] text-secondary-ink">{ruleCovers(rule)}</span>
                 </span>
                 <button
                   type="button"

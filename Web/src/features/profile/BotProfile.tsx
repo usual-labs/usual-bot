@@ -56,7 +56,7 @@ export function BotProfile(props: BotProfileProps) {
   const contact = gateway?.contacts.find((item) => item.id === props.contactId && item.kind === 'agent') ?? null
   if (!gateway || !contact) {
     return (
-      <div className="grid h-full place-items-center p-6 text-center text-[13.5px] text-secondary-ink">
+      <div className="grid h-full place-items-center p-6 text-center text-[13px] text-secondary-ink">
         <p>{gateway ? 'This Bot isn’t on the gateway any more, or it’s hidden.' : 'This gateway isn’t the one in use.'}</p>
       </div>
     )
@@ -203,7 +203,7 @@ function Overview({
       {phone ? (
         <div className="flex flex-col items-center gap-1 pt-2 text-center">
           <div className="pb-2">{avatar(96)}</div>
-          <h2 className="line-clamp-2 text-[26px] font-bold text-ink">{contact.name}</h2>
+          <h2 className="line-clamp-2 text-[22px] font-semibold text-ink">{contact.name}</h2>
           <StatusLine gateway={gateway} contact={contact} />
         </div>
       ) : (
@@ -211,7 +211,7 @@ function Overview({
           <div className="flex items-center gap-3">
             {avatar(56)}
             <div className="flex min-w-0 flex-col gap-0.5">
-              <h2 className="line-clamp-2 text-[20px] font-semibold text-ink">{contact.name}</h2>
+              <h2 className="line-clamp-2 text-[22px] font-semibold text-ink">{contact.name}</h2>
               <StatusLine gateway={gateway} contact={contact} />
             </div>
           </div>
@@ -285,7 +285,7 @@ function About({ text, limit, ink = false }: { text: string; limit: number; ink?
   const [whole, setWhole] = useState(false)
   return (
     <div className="flex flex-col items-start gap-0.5">
-      <p className={cn('text-[13.5px] whitespace-pre-wrap select-text', ink ? 'text-ink' : 'text-secondary-ink', !whole && 'line-clamp-3')}>{text}</p>
+      <p className={cn('text-[13px] whitespace-pre-wrap select-text', ink ? 'text-ink' : 'text-secondary-ink', !whole && 'line-clamp-3')}>{text}</p>
       {text.length > limit && (
         <button type="button" className="text-[13px] text-new-line hover:underline" aria-expanded={whole} onClick={() => setWhole(!whole)}>
           {whole ? 'Less' : 'More'}

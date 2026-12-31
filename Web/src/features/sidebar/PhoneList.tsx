@@ -91,7 +91,7 @@ export function PhoneList({ gateway, selected }: { gateway: GatewayModel; select
             onKeyDown={(event) => {
               if (event.key === 'Escape') setQuery('')
             }}
-            className="min-w-0 flex-1 bg-transparent text-[16px] text-ink outline-none placeholder:text-secondary-ink [&::-webkit-search-cancel-button]:hidden"
+            className="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-secondary-ink [&::-webkit-search-cancel-button]:hidden"
           />
           {query && (
             <button type="button" aria-label="Clear Search" onClick={() => setQuery('')} className="text-secondary-ink hover:text-ink">

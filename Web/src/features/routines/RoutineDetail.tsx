@@ -137,7 +137,7 @@ function Overview({
                   <br />
                 </>
               )}
-              <span className="text-[12.5px]">Nothing was charged. Fix it in Hermes; it tries again next run.</span>
+              <span className="text-[12px]">Nothing was charged. Fix it in Hermes; it tries again next run.</span>
             </Fact>
           ) : routine.lastRunFailed ? (
             <Fact label="Last run failed" tone="danger">
@@ -177,7 +177,7 @@ function Overview({
             Delete
           </Button>
         </div>
-        <div aria-live="polite" className="text-[12.5px]">
+        <div aria-live="polite" className="text-[12px]">
           {list.stopping.has(routine.id) ? (
             <p className="flex items-center gap-2 text-secondary-ink">
               <LoaderCircle className="size-3.5 shrink-0 animate-spin" aria-hidden="true" />
@@ -209,7 +209,7 @@ function Overview({
       </SheetSection>
       <SheetSection title="Runs">
         {next && (
-          <p className="flex items-center gap-2 text-[13.5px] text-secondary-ink">
+          <p className="flex items-center gap-2 text-[13px] text-secondary-ink">
             <Clock className="size-3.5 shrink-0" aria-hidden="true" />
             {next}
           </p>
@@ -227,7 +227,7 @@ function Overview({
             </Button>
           </div>
         )}
-        {runs?.length === 0 && <p className="text-[13.5px] text-secondary-ink">It hasn’t run yet.</p>}
+        {runs?.length === 0 && <p className="text-[13px] text-secondary-ink">It hasn’t run yet.</p>}
         {runs && runs.length > 0 && (
           <div className="flex flex-col divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface">
             {runs.map((run) => (

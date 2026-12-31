@@ -195,12 +195,12 @@ export function MarkupDialog({
             Clear
           </Button>
         </div>
-        {renderFailed && <p className="text-[12.5px] text-secondary-ink">Couldn’t add the marks. Try Done again, or Cancel to send it without them.</p>}
+        {renderFailed && <p className="text-[12px] text-secondary-ink">Couldn’t add the marks. Try Done again, or Cancel to send it without them.</p>}
         {markup.pins.length > 0 && (
           <ol className="thin-scroll flex max-h-[180px] flex-col gap-2 overflow-y-auto border-t border-border pt-3">
             {markup.pins.map((pin, index) => (
               <li key={pin.id} className="flex items-center gap-2.5">
-                <span className="grid size-[22px] shrink-0 place-items-center rounded-full text-[12px] font-bold text-white" style={{ background: markupInk }} aria-hidden="true">
+                <span className="grid size-[22px] shrink-0 place-items-center rounded-full text-[12px] font-medium text-white" style={{ background: markupInk }} aria-hidden="true">
                   {index + 1}
                 </span>
                 <input

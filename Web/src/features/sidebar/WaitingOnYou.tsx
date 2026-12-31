@@ -47,7 +47,7 @@ export function WaitingEntryRow({ gateway, layout, openChat }: { gateway: Gatewa
   if (!count) return null
   const open = () => shell.showDialog((close) => <WaitingSheet gateway={gateway} openChat={openChat} close={close} />)
   const badge = (
-    <span className={cn('inline-flex items-center justify-center rounded-full bg-needs-you-ink font-semibold text-window', layout === 'rail' ? 'h-[18px] min-w-[18px] px-1 text-[10.5px]' : 'h-[22px] min-w-[22px] px-[7px] text-[13px]')}>{count}</span>
+    <span className={cn('inline-flex items-center justify-center rounded-full bg-needs-you-ink font-semibold text-window', layout === 'rail' ? 'h-[18px] min-w-[18px] px-1 text-[10px]' : 'h-[22px] min-w-[22px] px-[7px] text-[13px]')}>{count}</span>
   )
   if (layout === 'rail') {
     return (
@@ -167,8 +167,8 @@ function WaitingRowView({ row, online, open }: { row: WaitingRow; online: boolea
   )
   const text = (
     <span className="flex min-w-0 flex-1 flex-col">
-      <span className="text-[13.5px] text-ink">{row.title}</span>
-      {row.detail && <span className="truncate text-[12.5px] text-secondary-ink">{row.detail}</span>}
+      <span className="text-[13px] text-ink">{row.title}</span>
+      {row.detail && <span className="truncate text-[12px] text-secondary-ink">{row.detail}</span>}
     </span>
   )
   const avatar = <ContactAvatar contact={row.avatar ?? row.contact} members={[]} size={isPhone ? 32 : 28} showsStatus={false} />
