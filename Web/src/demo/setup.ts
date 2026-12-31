@@ -1,11 +1,13 @@
 /**
  * The demo's voices, plugin states, and the Home main Bot's answer to Ask Hermes's "Connect email".
  *
- * Query switch: `?demo-sandbox` (the main Bot runs commands in Docker, so Ask Hermes shows the command to run).
+ * Query switches: `?demo-update=` (`UpdateStep`: the update screen after the app started again), `?demo-sandbox` (the main Bot runs commands in Docker, so Ask Hermes shows the command to run).
  */
 import { registerDemo } from '@/demo/registry'
+import { showDemoUpdate } from '@/demo/updating'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import { type DemoPluginState, gatewayCheckup } from '@/model/checkup/GatewayCheckup'
+import { type UpdateStep, updateSteps } from '@/model/checkup/updateWait'
 import { demoMainBotSends } from '@/model/mainBot'
 import { allBotsVoice, voiceBots } from '@/model/voice/allBotsVoice'
 
@@ -24,6 +26,8 @@ registerDemo((model, context) => {
   const plugin = context.flags.get('demo-plugin')
   if (plugin !== null) gatewayCheckup(model).showDemoPlugin(plugin as DemoPluginState)
   else if (context.flags.has('demo-plugin-update')) gatewayCheckup(model).showDemoPlugin('update')
+  const step = context.flags.get('demo-update')
+  if (step !== null && step in updateSteps) showDemoUpdate(model, step as UpdateStep)
   // The Home main Bot runs commands on the gateway's computer, or in Docker.
   if (model.contacts.some((contact) => contact.id === 'default')) {
     model.thread('default').terminalBackend = context.flags.has('demo-sandbox') ? 'docker' : 'local'

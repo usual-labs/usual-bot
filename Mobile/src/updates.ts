@@ -5,10 +5,14 @@
  */
 import * as Updates from 'expo-updates'
 import { useEffect } from 'react'
-import { AppState, Keyboard } from 'react-native'
+import { AppState, Appearance, Image, Keyboard } from 'react-native'
+import type { AppModel } from '@/model/AppModel'
+import { noteUpdateUsed } from '@/model/checkup/updateWait'
+import { useApp } from '@/model/react'
 import { safeWords, stopwatch, watch } from '@/model/watch/watch'
 import { sayBetas } from './betas'
 import { calls } from './call/current'
+import { herPictures, herSize } from './Her'
 import { navigation } from './navigation'
 import { idleSeconds } from './phone/idle'
 import { type Theme, useTheme } from './theme'
@@ -83,6 +87,7 @@ const stillSeconds = 2
 export function useAskToUpdate(isFree: boolean) {
   const id = useNewScreens()
   const isGoingBack = useIsGoingBack()
+  const app = useApp()
   const theme = useTheme()
   useEffect(() => {
     void look()
@@ -96,20 +101,23 @@ export function useAskToUpdate(isFree: boolean) {
       clearInterval(timer)
       if (isGoingBack) {
         // It can't now: the next start does.
-        changeOver(theme).catch((error: unknown) => watch('problem.update', { words: safeWords(error) }))
+        changeOver(app, theme).catch((error: unknown) => watch('problem.update', { words: safeWords(error) }))
         return
       }
       watch('update.asked')
       openUpdate()
     }, 500)
     return () => clearInterval(timer)
-  }, [id, isFree, isGoingBack, theme])
+  }, [id, isFree, isGoingBack, app, theme])
 }
 
-/** Starts the app again on the new screens. Rejects when it can't. */
-export async function changeOver(theme: Theme) {
+/** Starts the app again on the new screens, with a picture of her there meanwhile. Rejects when it can't. */
+export async function changeOver(app: AppModel, theme: Theme) {
   watch('update.use')
-  await Updates.reloadAsync({ reloadScreenOptions: { backgroundColor: theme.pane, fade: true, spinner: { enabled: true, color: theme.secondary } } })
+  noteUpdateUsed(app)
+  const uri = Image.resolveAssetSource(herPictures.parcel[Appearance.getColorScheme() === 'dark' ? 'dark' : 'light'])?.uri
+  // Its size as it's to be shown: the picture's own is in pixels.
+  await Updates.reloadAsync({ reloadScreenOptions: { backgroundColor: theme.pane, fade: true, image: { url: uri, width: herSize, height: herSize, scale: 1 }, imageResizeMode: 'contain', spinner: { enabled: false } } })
 }
 
 /** Which screens these are, for telling whether a change has arrived. */

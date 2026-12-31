@@ -12,7 +12,8 @@ import { GatewayModel } from '@/model/gateway/GatewayModel'
 import { OfflineCache } from '@/model/offline/OfflineCache'
 import { UsualPlugin } from '@/model/plugin'
 import { readAloudModel } from '@/model/voice/readAloud'
-import { FakeLink, fakeHTTP, fakeSharedStore, profile, TestThread } from './fakes'
+import { FakeHermes } from './fakeHermes'
+import { fakeSharedStore, TestThread } from './fakes'
 
 const mine = 'c'.repeat(40)
 const [ours, ourRef] = [UsualPlugin.version, UsualPlugin.ref]
@@ -27,60 +28,6 @@ afterEach(() => {
   stops.splice(0).forEach((stop) => stop())
   Object.assign(UsualPlugin, { version: ours, ref: ourRef })
 })
-
-/** A Hermes with the plugin at `version`, which an app that keeps it up to date put there unless `pinned` is null. */
-class FakeHermes {
-  version: string
-  /** What's on disk, which runs from the next restart. */
-  installed: string
-  pinned: string | null
-  running: number | null = 0
-  process = 1
-  isDown = false
-  installs: Array<Record<string, unknown>> = []
-  restarts = 0
-  refuses: string | null = null
-  link = new FakeLink()
-  onInstall = () => {}
-
-  constructor({ version = '1.1.0', pinned = 'a'.repeat(40) }: { version?: string; pinned?: string | null } = {}) {
-    this.version = this.installed = version
-    this.pinned = pinned
-    this.link.answers = {
-      'profiles.list': () => ({ profiles: [profile('default')] }),
-      'plugins.manage': (params) => {
-        if (params.action === 'list') return { plugins: [{ name: 'usual-bot', status: 'enabled', version: this.installed, ...(this.pinned && { pinned_sha: this.pinned }) }] }
-        if (params.action !== 'install') return { ok: true }
-        if (this.refuses) throw new Error(this.refuses)
-        this.installs.push(params)
-        this.installed = '1.2.0'
-        this.pinned = String(params.ref)
-        this.onInstall()
-        return { ok: true, restart_required: false }
-      }
-    }
-  }
-
-  http = fakeHTTP({
-    'GET /api/plugins/usual-bot/settings': () => ({ version: this.version, devices: [], process: `p${this.process}` }),
-    'GET /api/hermes/update/active-work': () => {
-      if (this.running === null) throw new Error('No such route')
-      return { count: this.running }
-    },
-    'POST /api/gateway/restart': () => {
-      this.restarts++
-      this.isDown = true
-      return { ok: true }
-    },
-    'GET /api/status': () => {
-      if (!this.isDown) return { gateway_running: true }
-      this.isDown = false
-      this.process++
-      this.version = this.installed
-      return { gateway_running: false }
-    }
-  })
-}
 
 async function keep(hermes: FakeHermes, times = {}) {
   const model = new GatewayModel({
@@ -110,7 +57,7 @@ describe('keeping the plugin up to date', () => {
     const hermes = new FakeHermes()
     hermes.running = 1
     const { model, checkup } = await keep(hermes)
-    await vi.waitFor(() => expect(model.plugin.keeping).toEqual({ kind: 'waiting' }))
+    await vi.waitFor(() => expect(model.plugin.keeping).toMatchObject({ kind: 'waiting' }))
     await looksOnce(hermes)
     expect(hermes.installs).toEqual([])
     // Nothing for you to do, so no row asks.
@@ -133,7 +80,7 @@ describe('keeping the plugin up to date', () => {
     await looksOnce(hermes, 1)
     hermes.running = 0
     await looksOnce(hermes)
-    expect(model.plugin.keeping).toEqual({ kind: 'waiting' })
+    expect(model.plugin.keeping).toMatchObject({ kind: 'waiting' })
     expect(hermes.installs).toEqual([])
   })
 

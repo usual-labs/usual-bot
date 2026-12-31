@@ -186,6 +186,9 @@ what a page can't do on a Mac. How to work in it: [Desktop/AGENTS.md](../../Desk
   key or pointer (`powerMonitor`), no Usual Bot window in front, and no call or dictation on, which each window
   reports (`desktop:busy`, `lib/macBusy.ts`), since a call goes on without a key being pressed. Off, an update
   goes in when you quit or choose Restart to Update, as before.
+- **A ready update asks over the whole window** (`features/updating/UpdateScreen.tsx`), as on the iPhone; the maintainer chose
+  that over a card. So it waits for 30 quiet seconds, which Check for Updates skips. The app is closed as Squirrel
+  replaces it, and nothing can be drawn then.
 - **A build from a checkout says 0.0.0 and doesn't update itself.**
 - **A download needs a Developer ID certificate**, which only the Apple team's Account Holder can make.
   `scripts/disk-image.mjs` has Apple check the app and the disk image. `syspolicy_check
