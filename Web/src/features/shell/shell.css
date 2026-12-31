@@ -11,6 +11,7 @@
  * takes at the top of what scrolls under it, 0 where it doesn't float.
  */
 .chat-under-header {
+  --avatar-edge: var(--pane);
   --chat-top: 72px;
   /*
    * Behind the name the words are a blur, not covered: a darker fade there was turned down. Any sharper, one at

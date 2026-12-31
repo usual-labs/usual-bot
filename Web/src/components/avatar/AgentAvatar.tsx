@@ -124,7 +124,8 @@ export function RoomAvatar({ members, size = 44, activity = 'idle', pictureOf }:
       )}
       {second && (
         <span className="absolute flex" style={{ left: offset, top: offset }}>
-          <span className="absolute -inset-[2px] rounded-full bg-window" />
+          {/* The gap between the two is the page's own colour: `--avatar-edge` where that isn't the window's. */}
+          <span className="absolute -inset-[2px] rounded-full bg-[var(--avatar-edge,var(--window))]" />
           <AgentAvatar contact={{ ...second, activity: 'idle' }} size={memberSize} picture={pictureOf?.(second.id)} />
           <StatusDot activity={activity} avatar={memberSize} />
         </span>
