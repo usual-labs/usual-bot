@@ -6,6 +6,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { KeyboardProvider } from 'react-native-keyboard-controller'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import type { AppModel } from '@/model/AppModel'
+import { followOpenedTabs } from '@/model/pane/openedTabs'
 import { AppProvider, useApp } from '@/model/react'
 import { watch } from '@/model/watch/watch'
 import { runningApp, startDemo, stopApp } from './src/brain'
@@ -98,6 +99,9 @@ function Main({ onDemo }: { onDemo: (shows: boolean) => void }) {
   useEffect(() => crashReports.opened(), [])
   useEffect(() => followChatRequests(app), [app])
   useEffect(() => (app.isDemo ? undefined : hearLinks(app)), [app])
+  // A Bot that opens something in the side pane hears that you're on the iPhone, which has none.
+  const gateway = app.active
+  useEffect(() => (gateway ? followOpenedTabs(gateway, { kind: 'phone' }) : undefined), [gateway])
   // Whatever is on screen: a call goes on while you change gateways.
   const call = <CallHost isShown={({ gatewayId, chat }) => gatewayId === app.active?.id && chat === onScreen.chat} onOpen={({ gatewayId, chat, bot }) => openChatOf(app, gatewayId, chat, bot)} />
   const screens = app.showsConnect ? (

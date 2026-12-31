@@ -99,7 +99,7 @@ export function siteSwitches(artifact: Artifact): ArtifactSwitch[] {
 /** The artifacts a room's members showed there, the newest first. `profileOf`: a member's, by its ID in the room. */
 export function roomArtifacts(items: readonly TranscriptItem[], profileOf: (member: string) => string | null): Array<{ profile: string; id: string }> {
   const seen = new Set<string>()
-  return items.toReversed().flatMap(({ content }) => {
+  return [...items].reverse().flatMap(({ content }) => {
     if (content.kind !== 'member') return []
     const ids = shownArtifacts(content.text)
     const profile = ids.length > 0 ? profileOf(content.id) : null

@@ -6,6 +6,7 @@ const here = (file) => path.join(__dirname, 'src', file)
 const web = path.join(__dirname, '..', 'Web')
 const server = path.join(web, 'server') + path.sep
 const vendor = path.join(web, 'vendor') + path.sep
+const shared = path.join(web, 'shared') + path.sep
 const webSource = path.join(web, 'src') + path.sep
 
 const files = {
@@ -39,5 +40,5 @@ exports.standIn = (name, from) => {
   return files[name] ?? (from.startsWith(webSource) && webOnly.test(name) ? here('stubs/web.js') : undefined)
 }
 
-/** Hermes's client and the server name their TypeScript files as they'd be once built. */
-exports.namesBuiltFile = (name, from) => name.startsWith('.') && name.endsWith('.js') && (from.startsWith(vendor) || from.startsWith(server))
+/** Hermes's client, the server and what it shares with the page name their TypeScript files as they'd be once built. */
+exports.namesBuiltFile = (name, from) => name.startsWith('.') && name.endsWith('.js') && [vendor, server, shared].some((folder) => from.startsWith(folder))

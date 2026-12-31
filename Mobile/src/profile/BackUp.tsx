@@ -77,7 +77,7 @@ export function BackUp({ gateway, contact }: { gateway: GatewayModel; contact: C
       setProblem(`The backup wasn’t made. ${describeError(error)}`)
     }
   }
-  const about = unavailable ?? (isMainBot(contact) ? 'Its settings, memory, skills and routines. Hermes leaves out keys and chats.' : 'Its settings, memory, skills, routines and chats. Hermes leaves out keys.')
+  const about = unavailable ?? (isMainBot(contact) ? 'Its settings, memory, skills, routines and artifacts. Hermes leaves out keys and chats.' : 'Its settings, memory, skills, routines, artifacts and chats. Hermes leaves out keys.')
   return (
     <Group footer={problem ? <Foot tone="danger">{problem}</Foot> : about}>
       {isPacking ? (

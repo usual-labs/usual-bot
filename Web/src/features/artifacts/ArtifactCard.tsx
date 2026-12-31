@@ -1,32 +1,23 @@
 /** An artifact's card in a chat or a room: what it's called, how it is now, and a click opens it in the side pane. */
 import { ChevronRight, LoaderCircle } from 'lucide-react'
-import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, type ReactNode, useContext, useMemo, useState } from 'react'
 import { ContextMenuEntries } from '@/components/menu'
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from '@/components/ui/context-menu'
-import { ArtifactMenu, askToFix } from '@/features/artifacts/artifactActions'
+import { ArtifactMenu, useAskToFix } from '@/features/artifacts/artifactActions'
 import { artifactIcon } from '@/features/artifacts/artifactIcons'
+import { type CardOf, type CardPlace, namedCards, useArtifactCard } from '@/features/artifacts/useArtifactCard'
 import { useShellNavigation } from '@/features/shell/navigation'
 import type { ShownCard } from '@/features/thread/transcriptRows'
 import { cn } from '@/lib/utils'
 import { nameFromId } from '@/model/artifacts/artifact'
 import { shownArtifacts } from '@/model/artifacts/artifactDirective'
-import { artifactsOf } from '@/model/artifacts/Artifacts'
-import { cardOf, ownerIn } from '@/model/artifacts/shown'
 import { artifactWords, cardWords, pageWords } from '@/model/artifacts/words'
 import { type Contact, profileOf } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
-import { useModel } from '@/model/observable'
 import { artifactIn } from '@/model/pane/tabs'
 import type { RoomThread } from '@/model/rooms/RoomThread'
 
-/** The conversation the cards are in. */
-interface Place {
-  gateway: GatewayModel
-  contact: Contact
-  room: RoomThread | null
-}
-
-const PlaceContext = createContext<Place | null>(null)
+const PlaceContext = createContext<CardPlace | null>(null)
 
 /** A conversation, for the cards in it. Elsewhere, such as the ⌥Space panel, artifacts are only named. `room`: when it's one. */
 export function ArtifactsIn({ gateway, contact, room = null, children }: { gateway: GatewayModel; contact: Contact; room?: RoomThread | null; children: ReactNode }) {
@@ -54,31 +45,21 @@ export function CardsBelow({ cards, date = null }: { cards: readonly ShownCard[]
 /** The cards a message's own `::artifact` lines name. `author`: the room member who wrote it. */
 export function NamedCards({ text, date, author = null }: { text: string; date: number | null; author?: string | null }) {
   const place = useContext(PlaceContext)
-  const ids = shownArtifacts(text)
-  if (!place || ids.length === 0) return null
-  const profile = author === null ? profileOf(place.contact) : (place.room?.state.anyMember(author)?.profile ?? null)
-  if (profile === null) return null
-  return [...new Set(ids)].map((id) => <Card key={id} place={place} profile={profile} card={{ id, name: '', icon: null, isBusy: false }} date={date} />)
+  const named = place && namedCards(place, text, author)
+  return named?.cards.map((card) => <Card key={card.id} place={place!} profile={named.profile} card={card} date={date} />)
 }
 
-/** `icon` and `name` are what its message said of it, when it did. */
-function Card({ place: { gateway, contact }, profile, card, date }: { place: Place; profile: string; card: Omit<ShownCard, 'icon'> & { icon: ShownCard['icon'] | null }; date: number | null }) {
-  const { id, isBusy } = card
+function Card({ place, profile, card, date }: { place: CardPlace; profile: string; card: CardOf; date: number | null }) {
+  const { gateway, contact } = place
+  const { id } = card
   const navigation = useShellNavigation()
-  const owner = ownerIn(gateway, contact, profile)
-  const bot = useModel(artifactsOf(gateway).of(profile))
-  const [arrives] = useState(isBusy)
-  useEffect(() => bot.watch(), [bot])
-  useEffect(() => {
-    if (id !== null) bot.want(id, date)
-  }, [bot, id, date])
-
-  const shown = cardOf(bot, { id: id ?? '', name: card.name || undefined, icon: card.icon ?? undefined }, { date, owner: owner.name, isRoom: contact.kind === 'room', isBusy })
+  const { owner, bot, shown, artifact } = useArtifactCard(place, profile, card, date)
+  const askToFix = useAskToFix({ gateway, contact, owner })
+  const [arrives] = useState(card.isBusy)
   if (!shown) return null
   const frame = 'max-w-full w-[300px] rounded-[16px] border'
   if (shown.kind === 'deleted') return <p className={cn(frame, 'm-0 border-dashed border-border px-3.5 py-3 text-[13px] text-secondary-ink')}>{shown.words}</p>
 
-  const artifact = id === null ? null : bot.get(id)
   const Icon = artifactIcon[shown.icon]
   const words = (
     <>
@@ -118,7 +99,7 @@ function Card({ place: { gateway, contact }, profile, card, date }: { place: Pla
           type="button"
           aria-label={pageWords.askToFix(owner.name)}
           title={pageWords.askToFix(owner.name)}
-          onClick={() => askToFix(gateway, contact, owner, navigation, { id, name: shown.name }, bot.brokenBy(id))}
+          onClick={() => askToFix({ id, name: shown.name }, bot.brokenBy(id))}
           className="relative shrink-0 rounded-[8px] px-2 py-1 text-[13px] font-medium text-new-line outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
           {artifactWords.fix}

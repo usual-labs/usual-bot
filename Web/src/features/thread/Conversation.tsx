@@ -61,7 +61,7 @@ import { startSideChat } from '@/features/sideChats/startSideChat'
 import { isOwnWindow } from '@/lib/ownWindow'
 import { isSideChatId } from '@/model/sideChats/sideChat'
 import { useExportShortcut } from '@/features/thread/ExportChatSheet'
-import { cardsByRow, cardsIndex, isHidden, joins, liveCards, type Row, shownItem, spokenTexts, startedByWork, transcriptRows, unansweredFailures, widgetSuccession } from '@/features/thread/transcriptRows'
+import { cardsByRow, cardsIndex, isHidden, joins, liveCards, type Row, shownItem, spokenTexts, startedByWork, startsRow, transcriptRows, unansweredFailures, widgetSuccession } from '@/features/thread/transcriptRows'
 
 export function Conversation({ gateway, contact, thread, openFile }: { gateway: GatewayModel; contact: Contact; thread: ChatThread; openFile: (file: ShownFile) => void }) {
   const route = useShellRoute()
@@ -142,10 +142,7 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
   const keptFailures = useMemo(() => unansweredFailures(items, running), [items, running])
   const datedItems = useMemo(() => items.filter((item) => !isHidden(item, keptFailures)), [items, keptFailures])
   /** What makes a row, for how much of the chat is built: a folded exchange is one, and hidden tool lines none. */
-  const counts = useMemo<WindowRows>(
-    () => ({ exchanges, shown: (index) => { const inside = exchanges.find((exchange) => exchange.start <= index && index < exchange.end); return inside ? inside.start === index : !isHidden(items[index], keptFailures) } }),
-    [exchanges, items, keptFailures]
-  )
+  const counts = useMemo<WindowRows>(() => ({ exchanges, shown: startsRow(items, exchanges, keptFailures) }), [exchanges, items, keptFailures])
   const { madeArtifacts, live, turnStartIndex } = thread.state
   const making = liveCards(madeArtifacts, usePassed(live.artifacts.writingSince, 1500))
   const turnStart = items.length - thread.state.items.length + turnStartIndex

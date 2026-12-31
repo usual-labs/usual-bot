@@ -6,8 +6,10 @@
 import type { MemberColor } from '@/features/rooms/memberColor'
 import { dateLabels } from '@/features/thread/dateLabels'
 import { outboxWords } from '@/features/thread/outboxWords'
-import { cardsIndex, isHidden, isToolActivity, shownItem, spokenTexts, startedByWork, transcriptRows, unansweredFailures, type WorkingWords } from '@/features/thread/transcriptRows'
+import { cardsByRow, cardsIndex, isHidden, isToolActivity, shownItem, type ShownCard, spokenTexts, startedByWork, startsRow, transcriptRows, unansweredFailures, type WorkingWords } from '@/features/thread/transcriptRows'
 import type { ChatEnd } from '@/features/thread/useChatEnd'
+import type { Artifact } from '@/model/artifacts/artifact'
+import { type RunLine, runLines } from '@/model/artifacts/shown'
 import { allExchanges, type BotExchange } from '@/model/chat/botTalk'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import type { QueuedMessage } from '@/model/chat/queuedMessage'
@@ -34,7 +36,13 @@ export interface Author {
   profile: string | null
 }
 
-export interface ItemRow {
+/** What's drawn with a message: the cards of the artifacts its turn made, and what routines did to the Bot's artifacts before the next one. */
+interface With {
+  cards: readonly ShownCard[]
+  runs: readonly RunLine[]
+}
+
+export interface ItemRow extends With {
   kind: 'item'
   key: string
   item: TranscriptItem
@@ -57,11 +65,13 @@ export interface ItemRow {
 export type ChatRow =
   | ItemRow
   /** Another Bot's message and everything done for it, in one line. */
-  | { kind: 'exchange'; key: string; exchange: BotExchange; items: readonly TranscriptItem[]; date: string | undefined; isRunning: boolean }
+  | ({ kind: 'exchange'; key: string; exchange: BotExchange; items: readonly TranscriptItem[]; date: string | undefined; isRunning: boolean } & With)
   /** The NEW line, over the first message you hadn't read, with that one's date. A row of its own: the list opens with it in the middle. */
   | { kind: 'new'; key: string; date: string | undefined }
   /** Yours, not with the gateway yet: what you send goes behind these, so they have to show. */
   | { kind: 'unsent'; key: string; message: QueuedMessage; failed: boolean; words: string }
+  /** The artifacts the running turn is making, before it has said anything. */
+  | { kind: 'making'; key: 'making'; cards: readonly ShownCard[] }
   /** What waits on you. */
   | { kind: 'cards'; key: 'cards' }
   /** The last reply didn't finish: what happened, where its notice would be. */
@@ -92,7 +102,8 @@ function joining(items: readonly TranscriptItem[], dates: ReadonlyMap<number, st
   const found = new Map<number, { above: boolean; below: boolean }>()
   let before: TranscriptItem | null = null
   for (const item of items) {
-    if (isHidden(item, kept)) continue
+    // A card between two of them parts them.
+    if (item.content.kind !== 'artifact' && isHidden(item, kept)) continue
     if (item.content.kind === 'assistant') {
       const above = before?.content.kind === 'assistant' && !dates.has(item.id)
       if (above) found.get(before!.id)!.below = true
@@ -113,18 +124,29 @@ export interface ChatSaid extends Said {
   isRunning: boolean
   /** The turn running is one for another Bot. */
   isForABot: boolean
+  /** The artifacts the running turn is making (`liveCards`), and which item it starts at. */
+  making?: readonly ShownCard[]
+  turnStart?: number
+  /** The Bot's, for what its routines did to them. */
+  artifacts?: readonly Artifact[]
 }
 
 /** A Bot's chat: what's been said, with a place for its cards. */
-export function chatSaid({ items, load, newLine, cardsAt, failure, times, isRunning, isForABot }: ChatSaid): ChatRow[] {
+export function chatSaid({ items, load, newLine, cardsAt, failure, times, isRunning, isForABot, making = none, turnStart, artifacts = none }: ChatSaid): ChatRow[] {
   const kept = unansweredFailures(items, isRunning)
   const dates = dateLabels(items.filter((item) => !isHidden(item, kept)))
   const joined = joining(items, dates, kept)
-  return transcriptRows(items, cardsAt, 0, allExchanges(items), kept).flatMap((row): ChatRow[] => {
+  const exchanges = allExchanges(items)
+  const isStart = startsRow(items, exchanges, kept)
+  const cards = cardsByRow(items, exchanges, kept, making, turnStart)
+  const runs = runLines(items, artifacts, (_, index) => isStart(index))
+  const beside = (id: number, index: number): With => ({ cards: cards.get(id) ?? none, runs: runs.get(index) ?? none })
+  return transcriptRows(items, cardsAt, 0, exchanges, kept).flatMap((row): ChatRow[] => {
     if (row.kind === 'cards') return [{ kind: 'cards', key: 'cards' }]
+    if (row.kind === 'live') return cards.has(null) ? [{ kind: 'making', key: 'making', cards: cards.get(null)! }] : []
     if (row.kind === 'exchange') {
       const inside = items.slice(row.exchange.start, row.exchange.end)
-      return withLine(inside.some((item) => item.id === newLine), { kind: 'exchange', key: `${load}:${row.id}`, exchange: row.exchange, items: inside, date: dates.get(row.id), isRunning: isForABot && row.exchange.end === items.length })
+      return withLine(inside.some((item) => item.id === newLine), { kind: 'exchange', key: `${load}:${row.id}`, exchange: row.exchange, items: inside, date: dates.get(row.id), isRunning: isForABot && row.exchange.end === items.length, ...beside(row.id, row.exchange.start) })
     }
     if (row.kind !== 'item') return []
     const date = dates.get(row.id)
@@ -133,11 +155,11 @@ export function chatSaid({ items, load, newLine, cardsAt, failure, times, isRunn
     const { above, below } = joined.get(row.id) ?? apart
     const time = times[row.id]
     const showsTime = time !== undefined && isWorthALine(time)
-    return withLine(row.id === newLine, { kind: 'item', key: `${load}:${row.id}`, item, date, joinsAbove: above, joinsBelow: below, author: null, answers: null, files: none, time: showsTime ? time : null, afterWork: showsTime && startedByWork(items, row.index), spoken: spokenTexts(item, items, row.index) })
+    return withLine(row.id === newLine, { kind: 'item', key: `${load}:${row.id}`, item, date, joinsAbove: above, joinsBelow: below, author: null, answers: null, files: none, time: showsTime ? time : null, afterWork: showsTime && startedByWork(items, row.index), spoken: spokenTexts(item, items, row.index), ...beside(row.id, row.index) })
   })
 }
 
-const none: readonly RoomFile[] = []
+const none: readonly never[] = []
 
 /** The row, after the NEW line when that goes over it. */
 function withLine(isNew: boolean, row: Extract<ChatRow, { kind: 'item' | 'exchange' }>): ChatRow[] {
@@ -195,7 +217,9 @@ export function roomSaid({ items, load, newLine }: Said, room: RoomThread, autho
       files: room.state.files.get(item.id) ?? none,
       time: null,
       afterWork: false,
-      spoken: {}
+      spoken: {},
+      cards: none,
+      runs: none
     })
   })
 }
@@ -223,7 +247,13 @@ export function holds(row: ChatRow, item: number): boolean {
 
 /** Whether two rows look the same: what's said is worked out again with each message, and only one of its rows is new. */
 export function sameRow(a: ChatRow, b: ChatRow): boolean {
-  return a === b || sameFields(a, b, (one, other) => isPlain(one) && isPlain(other) && sameFields(one, other, () => false))
+  return a === b || sameFields(a, b, isAlike)
+}
+
+/** A row's cards and lines are listed anew each time, and are the same ones while they say the same. */
+function isAlike(one: unknown, other: unknown): boolean {
+  if (Array.isArray(one) && Array.isArray(other)) return one.length === other.length && one.every((each, index) => each === other[index] || (isPlain(each) && isPlain(other[index]) && sameFields(each, other[index], () => false)))
+  return isPlain(one) && isPlain(other) && sameFields(one, other, () => false)
 }
 
 const isPlain = (value: unknown): value is object => typeof value === 'object' && value !== null && Object.getPrototypeOf(value) === Object.prototype

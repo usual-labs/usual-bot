@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
+import type { Artifact } from '@/model/artifacts/artifact'
 import { artifactsOf } from '@/model/artifacts/Artifacts'
+import { type Contact, profileOf } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 
 /**
@@ -22,3 +24,13 @@ export function useArtifactsOf(gateway: GatewayModel, profiles: readonly string[
     return () => stops.forEach((stop) => stop())
   }, [bots, follows])
 }
+
+/** `bot`'s, for the lines its routines leave in its chat; none with no `bot`. The chat isn't drawn again for each change to an artifact's data. */
+export function useArtifactList(gateway: GatewayModel, bot: Contact | null): readonly Artifact[] {
+  const artifacts = bot && artifactsOf(gateway).of(profileOf(bot))
+  useEffect(() => artifacts?.watch(), [artifacts])
+  return useSyncExternalStore(artifacts?.subscribe ?? never, () => artifacts?.list ?? none)
+}
+
+const none: readonly Artifact[] = []
+const never = () => () => undefined

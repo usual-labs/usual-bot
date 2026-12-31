@@ -7,7 +7,8 @@
  */
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import type { MenuEntry } from '@/components/menu'
-import { pinEntry } from '@/features/artifacts/artifactActions'
+import { pin } from '@/features/artifacts/artifactActions'
+import { pinEntry } from '@/features/artifacts/artifactMenu'
 import { PaneStrip, type PaneStripProps, tabIds } from '@/features/pane/PaneStrip'
 import { paneWidth } from '@/features/pane/paneWidth'
 import { TabContent } from '@/features/pane/TabContent'
@@ -125,7 +126,7 @@ function Strip({ gateway, ...props }: Omit<PaneStripProps, 'working' | 'addition
   const isPinned = (tab: PaneTab) => own(tab)?.isPinned === true
   const extras = (tab: PaneTab): MenuEntry[] => {
     const artifact = own(tab)
-    return artifact ? [pinEntry(gateway, contact, artifactsOf(gateway).of(profileOf(contact)), artifact)] : []
+    return artifact ? [pinEntry(artifact, () => pin(gateway, contact, artifactsOf(gateway).of(profileOf(contact)), artifact))] : []
   }
   return <PaneStrip {...props} working={working} additions={additions} names={names} isPinned={isPinned} extras={extras} closeOthers={(key) => panesOf(gateway).closeOthers(contact.id, key, isPinned)} />
 }

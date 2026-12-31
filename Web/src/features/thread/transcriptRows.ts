@@ -80,6 +80,12 @@ export function isHidden(item: TranscriptItem, kept: ReadonlySet<number> = noneK
   return item.content.kind === 'artifact' || (isToolActivity(item) && !kept.has(item.id))
 }
 
+/** Which items start a row; an exchange with another Bot has one, at its first. */
+export const startsRow = (items: readonly TranscriptItem[], exchanges: readonly BotExchange[], kept: ReadonlySet<number>) => (index: number): boolean => {
+  const inside = exchanges.find(({ start, end }) => start <= index && index < end)
+  return inside ? inside.start === index : !isHidden(items[index], kept)
+}
+
 /** An artifact's card. `id` is `null` for one that's still being written and has no name yet. */
 export interface ShownCard {
   id: string | null

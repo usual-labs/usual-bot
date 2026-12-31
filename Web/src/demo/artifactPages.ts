@@ -40,14 +40,35 @@ h2 span{font-weight:400}
 .card{display:block;width:100%;margin-bottom:8px;padding:10px 11px;text-align:left;cursor:pointer;background:var(--card);border:1px solid var(--border);border-radius:12px;overflow-wrap:anywhere}
 .card:hover{border-color:var(--muted-foreground)}
 .card span{display:block;margin-top:2px;font-size:12.5px}
-footer{margin-top:14px;font-size:12.5px}`,
-  `<main id="board"></main>
+footer{margin-top:14px;font-size:12.5px}
+nav{display:none}
+@media (max-width:440px){
+nav{display:flex;gap:6px;margin-bottom:14px}
+nav button{flex:1;min-height:44px;border:0;border-radius:99px;background:none;color:var(--muted-foreground);font-size:15px}
+nav button[aria-pressed=true]{background:var(--border);color:inherit;font-weight:600}
+#board{display:block}
+#board h2,#board section:not(.shown){display:none}
+.card{margin-bottom:10px;padding:14px 16px;border-radius:16px;font-size:16px}
+.card span,footer{font-size:14px}
+}`,
+  `<nav id="stages"></nav>
+<main id="board"></main>
 <footer class="quiet">Press a card to move it on.</footer>`,
-  `async function load() {
+  `const stages = ["To do", "Doing", "Done"];
+let shown = 0;
+async function load() {
   const cards = await artifact.query("${boardSQL.read}");
-  $("board").replaceChildren(...["To do", "Doing", "Done"].map((name, place) => {
+  // A narrow screen shows one stage at a time.
+  $("stages").replaceChildren(...stages.map((name, place) => {
+    const button = made("button", name + " " + cards.filter((card) => card.place === place).length);
+    button.setAttribute("aria-pressed", place === shown);
+    button.onclick = () => { shown = place; load(); };
+    return button;
+  }));
+  $("board").replaceChildren(...stages.map((name, place) => {
     const mine = cards.filter((card) => card.place === place);
     const column = document.createElement("section");
+    if (place === shown) column.className = "shown";
     column.setAttribute("aria-label", name);
     const title = made("h2", name);
     title.append(made("span", mine.length, "quiet"));

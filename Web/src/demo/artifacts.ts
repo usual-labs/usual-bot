@@ -75,7 +75,7 @@ const readingList = (now: number): DemoArtifact => ({
   about: artifact('reading-list', 'Reading list', 'list', now),
   page: readingPage,
   rows: papers.map(([title, about], index) => ({ id: index + 1, title, about, done: 0 })),
-  reads: { [readingSQL.read]: (rows) => rows.toSorted((left, right) => Number(left.done) - Number(right.done) || Number(left.id) - Number(right.id)) },
+  reads: { [readingSQL.read]: (rows) => [...rows].sort((left, right) => Number(left.done) - Number(right.done) || Number(left.id) - Number(right.id)) },
   writes: { [readingSQL.finish]: (row, done) => (row.done = done) }
 })
 

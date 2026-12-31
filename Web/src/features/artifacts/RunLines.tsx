@@ -1,29 +1,21 @@
 /** What a Bot's routines did to its artifacts: a grey line each, between two messages. A click opens the artifact. */
-import { useEffect, useMemo, useSyncExternalStore } from 'react'
+import { useMemo } from 'react'
 import { artifactIcon } from '@/features/artifacts/artifactIcons'
+import { useArtifactList } from '@/features/artifacts/useArtifactsOf'
 import { useShellNavigation } from '@/features/shell/navigation'
 import type { WindowRows } from '@/model/chat/transcriptWindow'
-import type { Artifact } from '@/model/artifacts/artifact'
-import { artifactsOf } from '@/model/artifacts/Artifacts'
 import { type RunLine, runLines } from '@/model/artifacts/shown'
 import { runWords } from '@/model/artifacts/words'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
-import { type Contact, profileOf } from '@/model/contact'
+import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { artifactTab } from '@/model/pane/tabs'
 
-const none: readonly Artifact[] = []
-
 /** The lines of `bot`'s chat, by the index of the item each follows; none with no `bot`. `rows`: which items have a row. */
 export function useRunLines(gateway: GatewayModel, bot: Contact | null, items: readonly TranscriptItem[], rows: WindowRows): ReadonlyMap<number, readonly RunLine[]> {
-  const artifacts = bot && artifactsOf(gateway).of(profileOf(bot))
-  // Its list alone: the chat isn't drawn again for each change to an artifact's data.
-  const list = useSyncExternalStore(artifacts?.subscribe ?? never, () => artifacts?.list ?? none)
-  useEffect(() => artifacts?.watch(), [artifacts])
+  const list = useArtifactList(gateway, bot)
   return useMemo(() => runLines(items, list, (_, index) => rows.shown?.(index) ?? true), [items, list, rows])
 }
-
-const never = () => () => undefined
 
 export function RunLines({ lines }: { lines: readonly RunLine[] | undefined }) {
   const navigation = useShellNavigation()

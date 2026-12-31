@@ -3,26 +3,26 @@
  * fills the rest. In the page's place it says what it is instead: being made, deleted, or stopped working.
  */
 import { CircleAlert, Ellipsis, Globe, LoaderCircle, Pin, Trash2, WifiOff, Wrench } from 'lucide-react'
-import { useEffect, useMemo, useRef } from 'react'
+import { useRef } from 'react'
 import { AgentAvatar } from '@/components/avatar/AgentAvatar'
 import { IconButton } from '@/components/IconButton'
 import { DropdownMenuEntries } from '@/components/menu'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { useMinutes } from '@/components/useMinutes'
-import { ArtifactMenu, askToFix, choose, pin } from '@/features/artifacts/artifactActions'
+import { ArtifactMenu, pin, sayFailed, useAskToFix } from '@/features/artifacts/artifactActions'
+import { choose } from '@/features/artifacts/artifactMenu'
 import { ArtifactFrames } from '@/features/artifacts/ArtifactFrames'
 import { useTakesTilePicture } from '@/features/artifacts/tilePictures'
+import { useArtifactPage } from '@/features/artifacts/useArtifactPage'
 import { TabLoading, TabNote } from '@/features/pane/TabNote'
 import { useOwnWindowChat } from '@/features/pane/useOwnWindowChat'
-import { useShellNavigation } from '@/features/shell/navigation'
 import { isOwnWindow } from '@/lib/ownWindow'
 import { cn } from '@/lib/utils'
-import { type Artifact, type ArtifactSite, nameFromId } from '@/model/artifacts/artifact'
-import { ArtifactPage } from '@/model/artifacts/ArtifactPage'
-import { artifactsOf } from '@/model/artifacts/Artifacts'
+import type { Artifact, ArtifactSite } from '@/model/artifacts/artifact'
+import type { ArtifactPage } from '@/model/artifacts/ArtifactPage'
 import type { BotArtifacts } from '@/model/artifacts/BotArtifacts'
-import { type ArtifactOwner, ownerIn } from '@/model/artifacts/shown'
+import type { ArtifactOwner } from '@/model/artifacts/shown'
 import { artifactWords, barWords, pageWords } from '@/model/artifacts/words'
 import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
@@ -30,23 +30,13 @@ import { useModel } from '@/model/observable'
 import { panesOf } from '@/model/pane/panes'
 import { type ArtifactTab as Tab, tabKey } from '@/model/pane/tabs'
 
+const openLink = (url: string) => void window.open(url, '_blank', 'noopener,noreferrer')
+
 export function ArtifactTab({ gateway, contact, tab }: { gateway: GatewayModel; contact: Contact; tab: Tab }) {
-  const { id } = tab
-  const owner = ownerIn(gateway, contact, tab.profile)
-  const bot = artifactsOf(gateway).of(owner.profile)
-  // A room's member has no chat here for the page to write to.
+  const { owner, bot, page, name } = useArtifactPage(gateway, contact, tab.profile, tab.id, openLink)
   const { isChats } = owner
-  const contactId = contact.id
-  const page = useModel(
-    useMemo(
-      () => new ArtifactPage(bot, id, { send: isChats ? (prompt) => gateway.thread(contactId).sendFromWidget(prompt) : null, open: (url) => void window.open(url, '_blank', 'noopener,noreferrer') }),
-      [bot, id, isChats, gateway, contactId]
-    )
-  )
-  useEffect(() => page.start(), [page])
   useOwnWindowChat(gateway, contact, isChats)
   const { artifact, phase } = page
-  const name = artifact?.name ?? bot.deleted.get(id) ?? nameFromId(id)
   const isRunning = phase.kind === 'running'
   const box = useRef<HTMLDivElement>(null)
   useTakesTilePicture(page, box, !gateway.isDemo)
@@ -59,7 +49,7 @@ export function ArtifactTab({ gateway, contact, tab }: { gateway: GatewayModel; 
           {pageWords.offline(page.keptFrom)}
         </p>
       )}
-      {isRunning && artifact && page.siteAsked && page.keptFrom === null && <SiteAsked name={name} owner={owner} site={page.siteAsked} answer={(allowed) => choose(bot, artifact, { site: { host: page.siteAsked!.host, allowed } })} />}
+      {isRunning && artifact && page.siteAsked && page.keptFrom === null && <SiteAsked name={name} owner={owner} site={page.siteAsked} answer={(allowed) => choose(bot, artifact, { site: { host: page.siteAsked!.host, allowed } }, sayFailed)} />}
       <div ref={box} className="relative min-h-0 flex-1">
         {isRunning && <ArtifactFrames page={page} name={name} canSend={isChats} />}
         {page.isBroken && artifact ? (
@@ -83,7 +73,7 @@ interface BarProps {
 
 function Bar({ gateway, contact, owner, bot, page, artifact }: BarProps) {
   useMinutes()
-  const navigation = useShellNavigation()
+  const askToFix = useAskToFix({ gateway, contact, owner })
   // Something in it failed and the rest still shows. In the words' place, so the page stays where it is.
   const isHurt = page.failure !== null && !page.failure.isBlank
   return (
@@ -98,7 +88,7 @@ function Bar({ gateway, contact, owner, bot, page, artifact }: BarProps) {
               type="button"
               aria-label={pageWords.askToFix(owner.name)}
               title={pageWords.askToFix(owner.name)}
-              onClick={() => askToFix(gateway, contact, owner, navigation, artifact, page.failure)}
+              onClick={() => askToFix(artifact, page.failure)}
               className="shrink-0 rounded-[6px] px-1.5 py-1 font-medium text-new-line outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50"
             >
               {artifactWords.fix}
@@ -160,14 +150,14 @@ function SiteAsked({ name, owner, site, answer }: { name: string; owner: Artifac
 
 /** Over the page, which may draw something after all. */
 function Broken({ gateway, contact, owner, bot, page, artifact }: BarProps) {
-  const navigation = useShellNavigation()
+  const askToFix = useAskToFix({ gateway, contact, owner })
   const isAsked = bot.isAskedToFix(artifact.id)
   return (
     <TabNote icon={Wrench} title={pageWords.broken(artifact.name)} text={pageWords.brokenNote(owner.name)}>
       <Button type="button" variant="outline" size="sm" className="rounded-full px-3.5" onClick={() => page.retry()}>
         {artifactWords.tryAgain}
       </Button>
-      <Button type="button" size="sm" className="rounded-full px-3.5" disabled={isAsked} onClick={() => askToFix(gateway, contact, owner, navigation, artifact, page.failure)}>
+      <Button type="button" size="sm" className="rounded-full px-3.5" disabled={isAsked} onClick={() => askToFix(artifact, page.failure)}>
         {isAsked ? pageWords.askedToFix(owner.name) : pageWords.askToFix(owner.name)}
       </Button>
     </TabNote>

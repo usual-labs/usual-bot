@@ -172,6 +172,9 @@ export function Line({ content }: { content: Exclude<Content, { kind: Bubbles }>
           <Text style={{ color: theme.ink, fontSize: 16, lineHeight: 22 }}>{content.text}</Text>
         </View>
       )
+    // Drawn with the message before it.
+    case 'artifact':
+      return null
     default:
       // A new kind of line has to be drawn here before this compiles.
       return content satisfies never

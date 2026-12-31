@@ -28,6 +28,8 @@ export function partsOf(text: string): Part[] {
   const shown = new Set(blocks.flatMap((block) => (block.kind === 'media' ? [block.path] : [])))
   const parts = blocks.flatMap((block): Part[] => {
     if (block.kind === 'widget') return [block]
+    // Its card is under the message.
+    if (block.kind === 'artifact') return []
     if (block.kind === 'media') return [{ kind: 'file', path: block.path, voice: block.voice }]
     const named = namedFiles(block.text).filter((path) => !shown.has(path))
     for (const path of named) shown.add(path)
@@ -72,6 +74,8 @@ export const Reply = memo(function Reply({ text, item = null, author = null, sai
         <PicturePile key={index} paths={part.paths} />
       ) : null
     )
+  // An artifact's card is all there is.
+  if (segments.length === 0) return null
   if (segments.length === 1 && segments[0]!.kind === 'bare') return drawn(segments[0]!.parts)
   return (
     // Its parts are as wide as the widest of them.
