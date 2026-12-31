@@ -157,7 +157,7 @@ it('shows what the page sent as a line in the chat, its words as they are', asyn
   expect(webPage().ran.some((script) => script.includes('needs_tap'))).toBe(true)
   await act(async () => fireEvent.press(screen.getByLabelText('Close')))
   await waitFor(() => expect(top()).toBe('Chat'))
-  const line = `From Launch board: ${words.replace('\n', ' ')}`
+  const line = `From Launch board: ${words.replaceAll('\n', ' ')}`
   expect(screen.queryByText(words)).toBeNull()
   await act(async () => fireEvent.press(await screen.findByText(line)))
   // Open, the words are there once, whole.

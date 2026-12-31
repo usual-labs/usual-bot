@@ -96,7 +96,7 @@ it('shows a page’s words as they are, with nothing in them to press or load', 
   const { send, chat, line } = await board()
   const words = 'Sum up:\n![chart](https://elsewhere.example.com/x.png) [here](https://elsewhere.example.com) <img src=x>'
   await send(words)
-  expect(line()?.textContent).toBe(`From Launch board: ${words.replace('\n', ' ')}`)
+  expect(line()?.textContent).toBe(`From Launch board: ${words.replaceAll('\n', ' ')}`)
   const pictures = chat().querySelectorAll('img').length
   await act(async () => line()!.click())
   // Open, the words are there once, whole.
@@ -117,6 +117,19 @@ it('says whose words wait in the queue while a reply runs', async () => {
   expect([...around.querySelectorAll('button')].map(nameOf)).toEqual(['Remove'])
   await act(async () => around.querySelector('button')!.click())
   expect(page.app.active!.thread('atlas').queue.filter(({ isFromWidget }) => isFromWidget)).toEqual([])
+})
+
+it('has a widget’s way into a tab while it loads too, so the chat doesn’t move once it has', async () => {
+  const seen = new Set<string>()
+  const watch = new MutationObserver(() => {
+    const widget = document.querySelector('[aria-label="Widget disk.html"]')
+    if (widget) seen.add(`${widget.querySelector('[role=status]') ? 'loading' : 'here'}: ${[...widget.querySelectorAll('button')].map(nameOf)}`)
+  })
+  watch.observe(document.body, { childList: true, subtree: true })
+  await openPage('/g/{gateway}/c/ops')
+  await vi.waitFor(() => expect(document.querySelector('iframe[title="Widget disk.html"]')).not.toBeNull())
+  watch.disconnect()
+  expect([...seen]).toEqual(['loading: Open in Tab', 'here: Open in Tab'])
 })
 
 it('opens a widget from its message in a tab', async () => {
