@@ -15,7 +15,7 @@ let databases = 0
 beforeEach(() => window.localStorage.clear())
 afterEach(() => stops.splice(0).forEach((stop) => stop()))
 
-const listed = (id: string, madeAt = 1000) => ({ id, name: 'Launch board', icon: 'board', made_at: madeAt, updated_at: madeAt, page_revision: 1, data_revision: 'd', sites: [], runs: [] })
+const listed = (id: string) => ({ id, name: 'Launch board', icon: 'board', made_at: 1000, updated_at: 1000, page_revision: 1, data_revision: 'd', sites: [], runs: [] })
 
 /** Scout's chat on screen, with a turn you just started. */
 async function chat(host: Partial<Extract<PaneHost, { kind: 'pane' }>> | { kind: 'phone' } = {}, list: { artifacts?: unknown[]; tabs?: unknown[] } = {}) {
@@ -60,7 +60,7 @@ const board = 'artifact::launch-board'
 describe('a tab a Bot opens', () => {
   it('comes into view when you just asked for it, and the Bot hears so', async () => {
     const { call, pane, answered } = await chat()
-    call('make_artifact', { id: 'launch-board', page: '<p>' })
+    call('make_artifact', { id: 'launch-board', page: '<p>', open: true })
     await vi.waitFor(() => expect(answered).toEqual([{ kind: 'artifact', target: 'launch-board', outcome: 'open' }]))
     expect(pane()).toEqual({ isOpen: true, chosen: board, tabs: [board], unseen: undefined })
   })
@@ -80,22 +80,25 @@ describe('a tab a Bot opens', () => {
     expect(pane()).toEqual({ isOpen: false, chosen: 'space', tabs: ['file::/work/spec.md'], unseen: ['file::/work/spec.md'] })
   })
 
-  it('opens a new artifact unless told not to, and one that’s changed only when told to', async () => {
-    const { call, pane } = await chat({}, { artifacts: [listed('known'), listed('just-saved', Date.now() / 1000)] })
-    call('make_artifact', { id: 'quiet-one', page: '<p>', open: false })
-    call('make_artifact', { id: 'known', edits: [] })
+  it('opens an artifact when the call says so, one that’s new and one that’s changed alike', async () => {
+    const { call, pane } = await chat({}, { artifacts: [listed('known')] })
+    for (const id of ['new-one', 'known']) {
+      call('make_artifact', { id, open: false })
+      call('make_artifact', { id })
+    }
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(pane().tabs).toEqual([])
-    call('make_artifact', { id: 'just-saved', page: '<p>' })
-    call('make_artifact', { id: 'known', edits: [], open: true })
-    await vi.waitFor(() => expect(pane().tabs.toSorted()).toEqual(['artifact::just-saved', 'artifact::known']))
+    call('make_artifact', { id: 'new-one', open: true })
+    // As some models write it: Hermes puts it right for its tool, after it said the tool starts.
+    call('make_artifact', { id: 'known', open: 'True' })
+    expect(pane().tabs.toSorted()).toEqual(['artifact::known', 'artifact::new-one'])
   })
 
   it('passes over other sessions, other tools and what isn’t a tab', async () => {
     const { call, pane } = await chat()
-    call('make_artifact', { id: 'launch-board' }, 'someone-else')
+    call('make_artifact', { id: 'launch-board', open: true }, 'someone-else')
     call('terminal', { command: 'ls' })
-    call('make_artifact', { id: 'Not An ID' })
+    call('make_artifact', { id: 'Not An ID', open: true })
     call('open_in_side_pane', { what: 'poster' })
     call('open_in_side_pane', { what: 'file' })
     await new Promise((resolve) => setTimeout(resolve, 20))

@@ -3,12 +3,12 @@ import { GatewayRPCError } from '@/gateway/channel'
 import { describeError } from '@/gateway/errors'
 import { at, field, int, nonBlank, str, uuid } from '@/gateway/json'
 import type { Link } from '@/gateway/link'
+import { readPagePrompt } from '@/model/artifacts/pagePrompt'
 import { parseBotDeliveries, waitingAsks } from '@/model/chat/botTalk'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import { modelLevels, type ModelSwitch, nearestLevel, parseChatModelProvider, parseChatUsage, parseReasoning, type ReasoningLevel, shownReasoning, tokens } from '@/model/chat/chatModel'
 import { goalCommands, controlsGoal, goalWhileReplying, sameGoal } from '@/model/chat/goal'
-import { hiddenKind } from '@/model/chat/gatewayTurn'
-import { queuedMessage, widgetPrefix, wordsAfter } from '@/model/chat/queuedMessage'
+import { queuedMessage, queuedSubmitParams, widgetPrefix, wordsAfter } from '@/model/chat/queuedMessage'
 import { parseCommands, type SlashCommand } from '@/model/chat/slashCommand'
 import { type ChatModelProvider } from '@/model/chat/chatModel'
 import { undelivered, type WidgetAck, widgetSent } from '@/model/chat/widgetIntent'
@@ -340,10 +340,11 @@ export class ThreadCommands {
   // MARK: - Widgets
 
   /**
-   * Sends a widget's prompt (`window.hermes.send`) as a hidden turn, as Hermes's desktop app does.
-   * It answers once the gateway has it, so a widget can say "saved" only when it was. While a reply
-   * runs it waits in the gateway's queue, shown as "From a widget"; it's never steered into the
-   * reply. Offline it's refused at once: sent later, it would answer a click from long before.
+   * Sends a widget's prompt (`window.hermes.send`) as a hidden turn, as Hermes's desktop app does, and what an
+   * artifact's page sends, which the chat shows as a line (`pagePrompt.ts`). It answers once the gateway has it,
+   * so a page can say "saved" only when it was. While a reply runs it waits in the gateway's queue, which says
+   * whose it is (`queuedFrom`); it's never steered into the reply. Offline it's refused at once: sent later, it
+   * would answer a click from long before.
    */
   async sendFromWidget(this: ChatThread, prompt: string): Promise<WidgetAck> {
     if (this.isDemo && this.canSend) {
@@ -358,25 +359,28 @@ export class ThreadCommands {
     const sessionId = this.sessionId
     const link = this.context.link()
     if (!this.canSend || sessionId === null || !link) return undelivered('offline', 'Usual Bot isn’t connected to your gateway right now.')
-    this.state.noteHidden(prompt)
+    const page = readPagePrompt(prompt)
+    if (!page) this.state.noteHidden(prompt)
+    const item = queuedMessage(widgetPrefix + uuid(), prompt, { isFromWidget: true })
     if (this.state.isRunning) {
-      const item = queuedMessage(widgetPrefix + uuid(), prompt, { isFromWidget: true })
       this.queue = [...this.queue, item]
       this.update()
       const error = await this.admit(item)
       return error ? undelivered('refused', describeError(error)) : widgetSent
     }
-    const id = widgetPrefix + uuid()
-    this.sentDirectly.add(id)
-    this.state.beginTurn()
+    this.sentDirectly.add(item.id)
+    const load = this.transcriptLoad
+    const shown = page && this.state.promptLocally({ kind: 'pagePrompt', ...page })
+    if (shown === null) this.state.beginTurn()
     this.widgetTurnRunning = true
     this.update()
     try {
-      await link.request('prompt.submit', { session_id: sessionId, text: prompt, display_kind: hiddenKind, submission_id: id })
+      await link.request('prompt.submit', { ...queuedSubmitParams(item), session_id: sessionId, submission_id: item.id })
       return widgetSent
     } catch (error) {
       this.widgetTurnRunning = false
       this.state.endTurnLocally()
+      if (shown !== null && this.transcriptLoad === load) this.state.removeLine(shown)
       this.update()
       return undelivered('refused', describeError(error))
     }

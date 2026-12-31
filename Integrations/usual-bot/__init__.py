@@ -111,11 +111,11 @@ def _before_tool(tool_name: str = "", args=None, session_id="", task_id="", **_)
 def _before_turn(
     session_id="", parent_session_id="", platform="", conversation_history=None, user_message="", **_
 ):
-    """The chat context, in a chat the app opened that doesn't have it yet. Routines' results and
-    other Bots' messages posted into that chat get it too: they're turns in it. A turn another Bot
-    started also gets a line saying who its reply goes to, every time; any other turn gets the voice
-    line. A room turn gets only the voice line: its members aren't told about widgets this way, and
-    the app shows every room on the gateway."""
+    """The chat context, in a chat the app opened that doesn't have it yet, and the part about artifacts
+    once the app shows them. Routines' results and other Bots' messages posted into that chat get it too:
+    they're turns in it. A turn another Bot started also gets a line saying who its reply goes to, every
+    time; any other turn gets the voice line. A room turn gets only the voice line: its members aren't
+    told about widgets this way, and the app shows every room on the gateway."""
     try:
         push.on_turn_start(
             platform=platform, conversation_history=conversation_history,
@@ -132,9 +132,15 @@ def _before_turn(
             return None
         sender = context.bot_sender(user_message)
         told = context.told(conversation_history)
+        parts = [] if told else [context.TEXT]
+        # The text says it replaces what a chat was told before it, so this goes again with it.
+        knows = told and context.told(conversation_history, context.ARTIFACTS_MARKER)
+        if not knows and store.shows("artifacts", push._profile()):
+            parts.append(context.ARTIFACTS)
         # The reply to a Bot goes back to that Bot, so it gets that Bot's line, not the user's voice.
-        last = context.bot_turn(*sender) if sender else context.VOICE
-        return {"context": last if told else context.TEXT + ("\n\n" + last if sender else "")}
+        if sender or told:
+            parts.append(context.bot_turn(*sender) if sender else context.VOICE)
+        return {"context": "\n\n".join(parts)}
     except Exception as exc:  # noqa: BLE001 - the turn goes on without it
         log.warning("usual-bot: couldn't add the chat context: %s", type(exc).__name__)
         return None

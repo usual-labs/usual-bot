@@ -10,13 +10,14 @@ function reactionRole(item: TranscriptItem): 'user' | 'assistant' | null {
 }
 
 /**
- * Whether Hermes stores this as a `user` row: your message, and the turns and notes it writes itself
- * (a routine's or process's result, another Bot's message, a goal's step, a card). "The newest user
- * message" on the gateway means the newest of these.
+ * Whether Hermes stores this as a `user` row: your message, what an artifact's page sent, and the turns
+ * and notes it writes itself (a routine's or process's result, another Bot's message, a goal's step, a
+ * card). "The newest user message" on the gateway means the newest of these.
  */
 function isUserRow(item: TranscriptItem): boolean {
   switch (item.content.kind) {
     case 'user':
+    case 'pagePrompt':
     case 'routine':
     case 'botMessage':
     case 'botAnswer':

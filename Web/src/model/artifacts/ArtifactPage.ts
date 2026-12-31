@@ -3,12 +3,13 @@
  * (`shared/artifactFrame.ts`), and what the page asks of its data, hears and says. The apps draw the frame and
  * hand on its messages; everything else about a running page is decided here.
  */
-import type { ArtifactFrameMessage, ArtifactPageMessage, ArtifactStatement } from '@shared/artifactFrame'
+import { type ArtifactFrameMessage, type ArtifactPageMessage, type ArtifactStatement, artifactVersion } from '@shared/artifactFrame'
 import { describeError } from '@/gateway/errors'
-import { GatewayHTTPFailure } from '@/gateway/http'
-import type { Artifact, PageFailure } from '@/model/artifacts/artifact'
+import { type Artifact, nameFromId, type PageFailure } from '@/model/artifacts/artifact'
 import { type BotArtifacts, goneFailure, refusal } from '@/model/artifacts/BotArtifacts'
 import { type ArtifactCopy, LastAnswers } from '@/model/artifacts/copies'
+import { pagePrompt } from '@/model/artifacts/pagePrompt'
+import { isRefused } from '@/model/artifacts/source'
 import { artifactWords } from '@/model/artifacts/words'
 import { PageLink, type PageLinkHost } from '@/model/chat/pageLink'
 import { Observable } from '@/model/observable'
@@ -23,6 +24,8 @@ export type ArtifactPagePhase =
   | { kind: 'offline' }
   /** The gateway's plugin is from before artifacts. */
   | { kind: 'unsupported' }
+  /** Its page needs an app newer than this one. */
+  | { kind: 'newer'; revision: number }
   | { kind: 'failed'; reason: string }
 
 type Say = (message: ArtifactPageMessage) => void
@@ -69,7 +72,9 @@ export class ArtifactPage extends Observable {
     host: PageLinkHost
   ) {
     super()
-    this.link = new PageLink(host)
+    const { send } = host
+    // What the page sends goes with whose words they are, for the Bot and the chat.
+    this.link = new PageLink({ ...host, send: send && ((words) => send(pagePrompt({ id, name: this.artifact?.name ?? nameFromId(id) }, words))) })
     this.wasOnline = bot.isOnline
   }
 
@@ -133,7 +138,7 @@ export class ArtifactPage extends Observable {
     else if (!bot.isOnline) {
       if (phase.kind === 'loading') void this.load()
       else if (phase.kind === 'running') this.keptFrom ??= this.answeredAt ?? Date.now()
-    } else if (phase.kind === 'running' && revision !== undefined && revision !== phase.revision) void this.load()
+    } else if ((phase.kind === 'running' || phase.kind === 'newer') && revision !== undefined && revision !== phase.revision) void this.load()
     else if (revision !== undefined && (phase.kind === 'making' || phase.kind === 'gone')) void this.load()
     else if (revision === undefined && phase.kind !== 'gone' && phase.kind !== 'loading' && bot.deleted.has(this.id)) this.phase = { kind: 'gone' }
     else if (phase.kind === 'gone' && bot.isBeingMade(this.id)) this.phase = { kind: 'making' }
@@ -153,11 +158,11 @@ export class ArtifactPage extends Observable {
     try {
       const copy = this.phase.kind === 'running' ? null : await this.copy()
       if (isOver()) return
-      if (!bot.isOnline) return copy ? this.run(copy.artifact.pageRevision, copy.page, copy.at) : this.become(this.phase.kind === 'running' ? this.phase : { kind: 'offline' })
+      if (!bot.isOnline) return copy ? this.run(copy.artifact, copy.page, copy.at) : this.become(this.phase.kind === 'running' ? this.phase : { kind: 'offline' })
       // The page the list names is here already: it's up at once, and asks for its data as ever.
-      if (copy && copy.artifact.pageRevision === known) this.run(known, copy.page)
+      if (copy && copy.artifact.pageRevision === known) this.run(copy.artifact, copy.page)
       const { artifact, page } = await bot.page(id)
-      if (!isOver()) this.run(artifact.pageRevision, page)
+      if (!isOver()) this.run(artifact, page)
     } catch (error) {
       if (!isOver()) this.failed(error)
     } finally {
@@ -175,8 +180,9 @@ export class ArtifactPage extends Observable {
     // One that's running goes on; the next change, or the link coming back, loads it again.
   }
 
-  private run(revision: number, html: string, keptFrom: number | null = null) {
+  private run({ pageRevision: revision, needs }: Artifact, html: string, keptFrom: number | null = null) {
     const { phase } = this
+    if (needs > artifactVersion) return this.become({ kind: 'newer', revision })
     this.keptFrom = keptFrom
     if (phase.kind === 'running' && phase.revision === revision && phase.html === html) {
       // Back from being offline, with the page as it was: what it shows may not be.
@@ -273,9 +279,12 @@ export class ArtifactPage extends Observable {
       this.saveCopySoon()
     } catch (error) {
       if (goneFailure(error)) void this.bot.refresh()
-      const isTheirs = error instanceof GatewayHTTPFailure && error.status === 400
-      if (isTheirs || goneFailure(error)) return say({ type: 'answer', id, error: refusal(error) })
-      this.answerKept({ id, statements, write, say }, artifactWords.notReached)
+      const isRefusal = isRefused(error)
+      // The page's own mistake.
+      if (isRefusal && (error.status === 400 || error.status === 404)) return say({ type: 'answer', id, error: refusal(error) })
+      this.answerKept({ id, statements, write, say }, isRefusal ? refusal(error) : artifactWords.noAnswer)
+      // It may show the change already, saved or not.
+      if (write && isCurrent()) say({ type: 'changed' })
     }
   }
 

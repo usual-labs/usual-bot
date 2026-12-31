@@ -3,8 +3,9 @@
  * the demo's made-up ones (`src/demo/artifacts.ts`).
  */
 import type { ArtifactStatement } from '@shared/artifactFrame'
-import { bool, field, nonBlank, num, rows, str } from '@/gateway/json'
-import type { GatewayHTTP } from '@/gateway/http'
+import { errorWords } from '@/gateway/errors'
+import { type GatewayHTTP, GatewayHTTPFailure } from '@/gateway/http'
+import { bool, field, nonBlank, num, rows, str, uuid } from '@/gateway/json'
 import { type Artifact, parseArtifact } from '@/model/artifacts/artifact'
 import { relayPath, type SocketFactory, type SocketLike } from '@/model/screen/socket'
 
@@ -64,6 +65,9 @@ export interface ArtifactSource {
 
 const kinds: readonly OpenedKind[] = ['artifact', 'file', 'browser', 'computer']
 const path = '/api/plugins/usual-bot/artifacts'
+/** The gateway stops a page's change after five seconds. After the network changed, a request can hang for minutes. */
+const changeLimitMs = 8_000
+const changeRetries = [500, 2_000, 5_000]
 /** Between tries at a feed that closed: a gateway starting again takes a few seconds. */
 const feedRetries = [1_000, 2_000, 5_000, 15_000]
 
@@ -102,7 +106,8 @@ export class GatewayArtifacts implements ArtifactSource {
   }
 
   async ask(id: string, statements: ArtifactStatement[], write: boolean): Promise<ArtifactAnswers> {
-    const answer = await this.http(this.at(`/${id}/data`), { method: 'POST', body: { statements, write } })
+    const send = (change?: { id: string; age: number }) => this.http(this.at(`/${id}/data`), { method: 'POST', body: { statements, write, ...change } })
+    const answer = await (write ? untilAnswered(send) : send())
     const now = str(field(answer, 'data_revision')) ?? ''
     return { answers: rows(field(answer, 'answers')), was: str(field(answer, 'was')) ?? now, now }
   }
@@ -143,6 +148,30 @@ export class GatewayArtifacts implements ArtifactSource {
       isOver = true
       clearTimeout(again)
       socket?.close()
+    }
+  }
+}
+
+/** The gateway said no, so it's settled. A 5xx may be a proxy's, for a gateway that went on with it. */
+export const isRefused = (error: unknown): error is GatewayHTTPFailure => error instanceof GatewayHTTPFailure && error.status >= 400 && error.status < 500
+
+/** A change whose answer got lost may be saved, so it goes again as the same one: the gateway makes it once, and answers again. */
+async function untilAnswered(send: (change: { id: string; age: number }) => Promise<unknown>): Promise<unknown> {
+  const id = uuid()
+  const began = Date.now()
+  for (let tries = 0; ; tries++) {
+    let limit: ReturnType<typeof setTimeout> | undefined
+    try {
+      // `age`, in seconds: a gateway that started since can't tell whether the one before it made the change.
+      return await Promise.race([
+        send({ id, age: (Date.now() - began) / 1000 }),
+        new Promise<never>((_, fail) => (limit = setTimeout(() => fail(new Error(errorWords.timedOut)), changeLimitMs)))
+      ])
+    } catch (error) {
+      if (isRefused(error) || tries === changeRetries.length) throw error
+      await new Promise((resolve) => setTimeout(resolve, changeRetries[tries]))
+    } finally {
+      clearTimeout(limit)
     }
   }
 }

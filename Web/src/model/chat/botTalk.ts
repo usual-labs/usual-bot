@@ -147,6 +147,7 @@ function profileIn(command: string): string {
 export function startsTurn(item: TranscriptItem): boolean {
   switch (item.content.kind) {
     case 'user':
+    case 'pagePrompt':
     case 'botMessage':
     case 'botAnswer':
     case 'result':

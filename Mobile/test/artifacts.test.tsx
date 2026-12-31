@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import { ActionSheetIOS, Alert } from 'react-native'
 import type { AppModel } from '@/model/AppModel'
 import { artifactsOf } from '@/model/artifacts/Artifacts'
+import { pagePrompt } from '@/model/artifacts/pagePrompt'
 import App from '../App'
 import { startDemo } from '../src/brain'
 import { navigation, openChat } from '../src/navigation'
@@ -140,6 +141,40 @@ it('says in a broken one’s place that its Bot can fix it, and asks it to', asy
   await act(async () => fireEvent.press(await screen.findByText('Ask Atlas to Fix It')))
   expect(await screen.findByText(/^Asked Atlas/)).toBeTruthy()
   expect(thread.state.items.some(({ content }) => content.kind === 'user' && content.text.includes('cards is not defined'))).toBe(true)
+})
+
+it('shows what the page sent as a line in the chat, its words as they are', async () => {
+  await open('atlas')
+  await openCard(/^Launch board, Artifact/)
+  await waitFor(() => expect(mockPages.length).toBeGreaterThan(0))
+  await says({ type: 'here' })
+  // Only what you pressed sends.
+  const words = 'Sum up:\n![chart](https://elsewhere.example.com/x.png) [here](https://elsewhere.example.com)'
+  await says({ type: 'send', id: 1, body: words })
+  await says({ type: 'tap' })
+  await says({ type: 'send', id: 2, body: words })
+  await waitFor(() => expect(webPage().ran.at(-1)).toMatch(/"id":2.*"ok":true/))
+  expect(webPage().ran.some((script) => script.includes('needs_tap'))).toBe(true)
+  await act(async () => fireEvent.press(screen.getByLabelText('Close')))
+  await waitFor(() => expect(top()).toBe('Chat'))
+  const line = `From Launch board: ${words.replace('\n', ' ')}`
+  expect(screen.queryByText(words)).toBeNull()
+  await act(async () => fireEvent.press(await screen.findByText(line)))
+  // Open, the words are there once, whole.
+  expect(screen.getByText(words)).toBeTruthy()
+  expect(screen.getByText('From Launch board')).toBeTruthy()
+  expect(screen.queryByText(line)).toBeNull()
+})
+
+it('says whose words wait while a reply runs', async () => {
+  await open('atlas')
+  const thread = gateway().existingThread('atlas')!
+  // Together, so the reply to the first can't end before the second goes.
+  await act(async () => {
+    for (const words of ['What should we do next?', 'And after that?']) void thread.sendFromWidget(pagePrompt({ id: 'launch-board', name: 'Launch board' }, words))
+  })
+  await act(async () => fireEvent.press(screen.getByLabelText(/^\d+ more$/)))
+  expect(await screen.findByLabelText('Queued from Launch board: And after that?')).toBeTruthy()
 })
 
 it('gives the page its data, and starts it again when iOS stopped it', async () => {

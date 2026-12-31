@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import { describe, expect, it } from 'vitest'
-import { artifactFrameAddress, artifactFrameHTML, artifactFramePolicy, artifactLibraries, artifactThemeCSS } from '@shared/artifactFrame'
+import { artifactFrameAddress, artifactFrameHTML, artifactFramePolicy, artifactLibraries, artifactThemeCSS, artifactVersion } from '@shared/artifactFrame'
 import { widgetFrameHTML } from '@shared/widgetFrame'
 
 const rule = (policy: string, name: string) => policy.split('; ').find((each) => each.startsWith(`${name} `))
@@ -28,6 +28,16 @@ describe('what it may load', () => {
     expect(policy).not.toMatch(/evil|localhost|\*|a\.example/)
     expect(artifactFrameAddress(['api.weather.example', 'a b'])).toBe('/api/artifact-frame?sites=api.weather.example')
     expect(artifactFrameAddress([])).toBe('/api/artifact-frame')
+  })
+})
+
+describe('what text that lands in a page can’t do', () => {
+  it('is run anything: a row shown as HTML brings no `onclick`, and no button that writes to the Bot', () => {
+    expect(rule(artifactFramePolicy([]), 'script-src-attr')).toBe("script-src-attr 'none'")
+    expect(rule(artifactFramePolicy(['api.weather.example']), 'script-src-attr')).toBe("script-src-attr 'none'")
+    expect(artifactFrameHTML).not.toContain('data-hermes-send')
+    // A widget has no data of its own, and its guide offers this.
+    expect(widgetFrameHTML).toContain('data-hermes-send')
   })
 })
 
@@ -106,6 +116,12 @@ describe('what its page can call', () => {
       { changes: 1, lastId: 7, rows: [] },
       [{ changes: 2, lastId: null, rows: [] }, { changes: 1, lastId: 8, rows: [] }]
     ])
+  })
+
+  it('says which version of it this is, for a page that can do without what’s newer', () => {
+    let version: unknown
+    run((window) => (version = (window as unknown as { artifact: { version: number } }).artifact.version))
+    expect(version).toBe(artifactVersion)
   })
 
   it('has no WebRTC, which goes past the rules on what it may reach', () => {

@@ -1,4 +1,5 @@
 /** What the sidebar shows of a chat, worked out from its transcript. */
+import { promptWords } from '@/model/artifacts/words'
 import { plainMessage } from '@/model/chat/attachment'
 import { exchangeSummary, lastExchange } from '@/model/chat/botTalk'
 import type { SidebarSummary } from '@/model/chat/sidebarSummary'
@@ -37,9 +38,11 @@ export function summarizeState(state: ThreadState, forABot: boolean): SidebarSum
   }
   for (let index = items.length - 1; index >= 0; index--) {
     const content = items[index].content
-    if (content.kind !== 'user' && content.kind !== 'assistant') continue
+    if (content.kind !== 'user' && content.kind !== 'assistant' && content.kind !== 'pagePrompt') continue
     const date = items[index].date
-    return { ...summary, line: date === null ? null : { text: readable(content.text), date } }
+    // As the gateway's preview of the same row says it (`pagePromptPreview`).
+    const text = content.kind === 'pagePrompt' ? promptWords.from(content.name) : readable(content.text)
+    return { ...summary, line: date === null ? null : { text, date } }
   }
   return summary
 }

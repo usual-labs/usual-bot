@@ -40,6 +40,8 @@ export type Content =
   | { kind: 'botAsk'; ask: BotAsk }
   /** What came back from them, which starts a turn here. */
   | { kind: 'botAnswer'; answers: BotAnswer[] }
+  /** What an artifact's page sent the Bot when you pressed something in it, which started a turn (`pagePrompt.ts`): the page's words, not yours. `name`: what it was called then. */
+  | { kind: 'pagePrompt'; name: string; text: string }
   /** An artifact the turn made or changed, as its card under the reply (`madeArtifacts.ts`). Named as the turn named it: the card shows what it's called now. */
   | { kind: 'artifact'; id: string; name: string; icon: ArtifactIcon }
   /** A finished turn's to-do list and the helpers it used, kept where they were shown while it ran. */
@@ -71,6 +73,11 @@ export function isReply(item: TranscriptItem): boolean {
   return item.content.kind === 'assistant'
 }
 
+/** Whether `item` is something from your side that the Bot answers: your message, or what an artifact's page sent when you pressed something in it. */
+export function isPrompt(item: TranscriptItem): boolean {
+  return item.content.kind === 'user' || item.content.kind === 'pagePrompt'
+}
+
 /** The words of an item that has them, for search, copy and read state. */
 export function itemText(content: Content): string | undefined {
   switch (content.kind) {
@@ -90,6 +97,7 @@ export function itemText(content: Content): string | undefined {
     case 'botMessage':
       return content.text
     case 'pluginCard':
+    case 'pagePrompt':
       return content.text
     default:
       return undefined

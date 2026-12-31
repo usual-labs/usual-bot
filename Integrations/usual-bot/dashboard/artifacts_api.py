@@ -6,7 +6,9 @@ Every route takes ``bot=<profile>``, behind the dashboard's own sign-in.
   GET    /artifacts/{id}             one, with its page
   POST   /artifacts/{id}/data        what its page asks of its data: {"statements": [[sql, params], …], "write"}.
                                      Answers with the data's revision before (``was``) and after, so a page knows
-                                     whether anyone else changed it since it last read
+                                     whether anyone else changed it since it last read. A change has an "id", and
+                                     sent again with it, as no answer came, it's answered and not made twice;
+                                     "age" is how many seconds ago it was first sent
   PATCH  /artifacts/{id}             {"pinned"}, {"wake"}, or {"site": {"host", "allowed"}}
   DELETE /artifacts/{id}             the page and its data
   POST   /artifacts/opened           what the app did with a tab the Bot opened: {"kind", "target", "outcome"}
@@ -22,6 +24,11 @@ import asyncio
 import contextlib
 import logging
 import sys
+import threading
+import time
+from collections import OrderedDict
+from collections.abc import Callable
+from concurrent.futures import Future
 from pathlib import Path
 from typing import Any
 
@@ -38,10 +45,18 @@ router = APIRouter()
 _EVERY = 1.0  # seconds between looks at a Bot's artifacts, while an app shows one
 _MOST_STATEMENTS = 200
 
+# The newest changes pages made, by the app's ID for each, with what came of them.
+_MOST_CHANGES = 100
+_changes: OrderedDict[tuple[str, str, str], Future] = OrderedDict()
+_changes_lock = threading.Lock()
+_began = time.monotonic()
+
 
 class Ask(BaseModel):
     statements: list[tuple[str, Any]]
     write: bool = False
+    id: str | None = None
+    age: float = 0
 
 
 class Site(BaseModel):
@@ -140,15 +155,40 @@ def ask(artifact: str, bot: str, wanted: Ask) -> dict:
     with _refusals(home, artifact):
         if len(wanted.statements) > _MOST_STATEMENTS:
             raise artifacts.Refused(f"That’s more than {_MOST_STATEMENTS} statements at once.")
-        database = artifacts.database(home, artifact)
-        before = artifact_data.revision(database) if wanted.write else None
-        answers = artifact_data.run(database, wanted.statements, artifact_data.PAGE, wanted.write)
-        now = artifact_data.revision(database)
-        if wanted.write and now != before:
-            artifacts.touched(home, artifact, {"who": "you"})
+        if wanted.write and wanted.id:
+            return _once((str(home), artifact, wanted.id), wanted.age, lambda: _asked(home, artifact, wanted))
+        return _asked(home, artifact, wanted)
+
+
+def _asked(home: Path, artifact: str, wanted: Ask) -> dict:
+    ran = artifact_data.run(artifacts.database(home, artifact), wanted.statements, artifact_data.PAGE, wanted.write)
+    if ran.now != ran.was:
+        artifacts.touched(home, artifact, {"who": "you"})
+        with artifacts.kept_already("its Bot won't hear"):
             if artifacts.about(home, artifact)["wake"]:
                 pending.note(home, artifact, wanted.statements)
-        return {"answers": answers, "was": before or now, "data_revision": now}
+    return {"answers": ran.answers, "was": ran.was, "data_revision": ran.now}
+
+
+def _once(key: tuple[str, str, str], age: float, change: Callable[[], dict]) -> dict:
+    """Makes the change, or answers as the first time when it's here again. The first may still be at it."""
+    with _changes_lock:
+        first = _changes.get(key)
+        if first is None:
+            if age > time.monotonic() - _began:
+                # The Hermes before this one had the first try, if it got there. Not a 400, which is the page's mistake.
+                raise HTTPException(status_code=409, detail="Hermes restarted just then, so this change may be saved already. Look before you make it again.")
+            mine = _changes[key] = Future()
+            while len(_changes) > _MOST_CHANGES:
+                _changes.popitem(last=False)
+    if first is not None:
+        return first.result()
+    try:
+        mine.set_result(change())
+    except BaseException as error:
+        mine.set_exception(error)
+        raise
+    return mine.result()
 
 
 @router.patch("/artifacts/{artifact}")

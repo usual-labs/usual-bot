@@ -25,6 +25,11 @@
   Bot again: about 2 s each, 15 Bots, December 2026. Other requests were answered meanwhile, so it costs
   the gateway work, not the user time.
 
+- **A new message without a late frame (Mac).** Sending a message, and a reply's end, change the list of
+  chats, and `GatewayModel.sidebarChanged` tells everything that follows the gateway: the whole window is
+  drawn again at once. That took 15–40 ms on the developer's Mac, so one to three late frames at 120 Hz
+  (31 December 2026, the demo's chats). The header, the composer and the shell could follow only what they show.
+
 - **Library: older items and bare paths.** The Library (Mac only) lists only what the device holds, so a
   chat attached without its history misses its older files; reading older pages with `session.transcript`,
   as Load earlier messages does, would fill it too. Bare-path file lines aren't picked up (decisions.md ›

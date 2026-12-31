@@ -331,7 +331,7 @@ read at Hermes `2bd378ed1b`. Both apps draw it with the same page (`Web/shared/w
 - **Talking back.** `window.hermes.send(prompt)`, and `data-hermes-send="…"` on any clickable
   element, send the prompt as a turn with `display_kind: "hidden"`, as the desktop app does: the
   agent runs and the row is stored, but no chat shows it. `Web/src/model/chat/widgetIntent.ts` checks
-  each call.
+  each call. An [artifact](#artifacts)'s page passes the same checks, but sends a message the chat shows.
   - **The desktop app's gate and answers.** Trimmed; over 500 characters refused, never cut; one a
     second per widget. `send()` resolves with `{ok}` or `{ok:false, error}` using only the desktop
     app's four errors (`invalid`, `too_long`, `throttled`, `undelivered`), so widgets written for it
@@ -2016,12 +2016,13 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
 - **Rooms have a smaller one:** Space, Room Details and files. A Browser, Computer or shell belongs to one Bot.
 - **Space, not Library,** is the name for one chat's files, pictures and links: the Library is every chat's.
 - **A dot says the Bot is using it now,** on its tab and, with the pane away, on the pane's button.
-- **A Bot can open a tab** (`Web/src/model/pane/openedTabs.ts`), by making an artifact or with `open_in_side_pane`. It comes
-  into view only while that chat is on screen, the turn answers something you just asked, the window has room beside the
-  chat and you aren't working in the pane. Otherwise it's added behind, with a blue dot: nothing may open itself over what
-  you're doing. The keyboard stays where it was. The app tells the plugin which of the two it did, and the tool waits up to
-  3 s for that, or a Bot would say "it's open" when it isn't. With no app there, the tab is kept for a week and added on
-  the next look.
+- **A Bot can open a tab** (`Web/src/model/pane/openedTabs.ts`), with `open: true` as it makes or changes an artifact, or
+  with `open_in_side_pane`. The call alone says so: the app and the plugin both read it, and a default that each worked out
+  for itself let a Bot say "it's open" when it wasn't. It comes into view only while that chat is on screen, the turn
+  answers something you just asked, the window has room beside the chat and you aren't working in the pane. Otherwise it's
+  added behind, with a blue dot: nothing may open itself over what you're doing. The keyboard stays where it was. The app
+  tells the plugin which of the two it did, and the tool waits up to 3 s for that. With no app there, the tab is kept for a
+  week and added on the next look.
 
 ## Side chats (Mac)
 
@@ -2055,6 +2056,13 @@ told is the skill in `Integrations/usual-bot/skills/artifacts`.
   page, and its reads and writes go through the plugin. A routine at 8:00 writes the same file with no app open.
 - **The page sends SQL, not calls to an API the Bot would have to design.** The Bot writes both sides, and a database needs no
   second program. So SQLite's own authorizer decides what a statement may do, never a look at its text.
+- **Never open and close `data.db` beside SQLite** in the plugin, not even to read a few bytes. Its locks belong to the
+  process, and closing any descriptor of the file drops them all: the feed read the change counter that way each second,
+  so another write could get in halfway through one, and in a test that broke the database. `_counter` in
+  `artifact_data.py` keeps one descriptor open for each file.
+- **A change is made once, or the page hears that nobody can tell.** One whose answer got lost goes again under the same ID,
+  and the plugin answers it without making it twice. It has those IDs in memory only, so after a restart it says the change
+  may be saved already, and the page looks again. Told "not saved" of one that was, you'd make it twice.
 - **In the Bot's Hermes folder, not where its commands run:** that folder can be a sandbox or shared by several Bots. So a Bot
   makes one with tools rather than files, and hears from the result whether you see it and which hosts are blocked.
   Hermes lists a plugin's tools in every app but defers them (`tool_search`), so they cost a chat nothing until used.
@@ -2066,6 +2074,19 @@ told is the skill in `Integrations/usual-bot/skills/artifacts`.
   choice, kept on the gateway. The policy also has to stop the page from *going* somewhere, as an address can carry data:
   the server's `frame-src` does it on the Mac, and on the iPhone, where the frame is the web view's own, `FrameView`'s `sites`
   and a policy on the page around it.
+- **Only a page's scripts act, never its HTML.** A routine fills an artifact with words from emails and the web, and a page
+  that shows a row as HTML would let them write to the Bot at your next tap. So no `onclick="…"` runs (`script-src-attr`),
+  a widget's `data-hermes-send` isn't read, and the plugin refuses a page with either and tells the Bot what to write instead.
+- **What a page sends is a line in the chat** (`Web/src/model/artifacts/pagePrompt.ts`), where a widget's shows nowhere: its words
+  can come from the data, so you see what your Bot was asked, and the Bot is told the page wrote them. It's an ordinary message
+  whose own words say so, not a hidden one: Hermes never lists those again, so the line was gone once the chat was
+  reopened. The cost is that an app from before this shows it as yours, with its tag. The words show as plain text: a
+  picture in Markdown would load from anywhere.
+- **The plugin is every device's, and their apps can differ:** a Mac on a beta brings it to an iPhone that isn't. So each app
+  says what it shows, with the chat you're reading (`shownHere` in `presence.ts`), and a Bot is told about artifacts only where
+  you'd see one. Each artifact also says which `window.artifact` its page needs (`needs`), and an app with an older one says
+  to update instead of running it. When pages can use something new, raise `artifactVersion` in `Web/shared/artifactFrame.ts`
+  and have the plugin write that number for the pages that use it. Those already there keep theirs.
 - **Offline it's the last copy, and can't be changed.** Changes kept for later would meet a routine's on the gateway, and
   nobody could say which is right. A page asks the same questions each time it opens, so the answers are kept by question.
   Its libraries aren't: a frame without an origin of its own doesn't share the browser's cache. The guide tells Bots to need none.

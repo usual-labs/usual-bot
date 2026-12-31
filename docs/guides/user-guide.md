@@ -1182,6 +1182,9 @@ its routines change the same data, and a page that's open updates by itself.
 - **Keeping it up to date.** Ask for that ("Update it every morning") and the Bot makes a
   [routine](#a-bots-profile-routines-skills-apps-vault-allowed-phone-and-machine) for it. When one has changed an artifact,
   a grey line in the chat says so. The bar above the page says when it last changed, and which routine did it.
+- **A button can ask the Bot for something,** if the Bot put one there. What it sent is a grey line in the chat, such as
+  **From Launch board: What should we do next?**, and the answer comes under it. While the Bot is still replying it waits
+  in the queue, where you can remove it. Each one costs a turn.
 - **To change the page,** choose **Ask Atlas to Change It** in its **…** menu and finish the message. If the page stops
   working, **Ask Atlas to Fix It** sends the Bot what went wrong. Your data stays as it is.
 - **Space,** on the Mac, lists all of a Bot's artifacts, each with a picture of how it last looked here. **Pin** puts one

@@ -5,7 +5,7 @@ export const artifactWords = {
   /** What a page is told when it asks for its data and can't have it, in case it shows that. */
   cantChange: 'You’re offline, so this can’t be changed until the gateway is back.',
   notKept: 'You’re offline, and this hasn’t been loaded here before.',
-  notReached: 'The gateway can’t be reached right now.',
+  noAnswer: 'The gateway didn’t answer, so this may or may not be saved. Look before you do it again.',
   all: 'Artifacts',
   showFewer: 'Show Fewer',
   newOne: 'New artifact',
@@ -34,6 +34,7 @@ export const artifactWords = {
   offline: 'This artifact hasn’t been opened here before, so it shows when you’re back online.',
   oldPlugin: 'Update the Usual Bot plugin to see artifacts.',
   noPlugin: 'Install the Usual Bot plugin to see artifacts.',
+  newerNote: 'It uses something this version doesn’t have yet.',
   somethingFailed: 'Something on this page didn’t work.'
 } as const
 
@@ -101,6 +102,7 @@ export const pageWords = {
   broken: (name: string) => `${name} stopped working`,
   brokenNote: (bot: string) => `Its data is safe. ${bot} can see what went wrong and fix the page.`,
   failed: (name: string) => `Couldn’t open ${name}`,
+  newer: (name: string) => `Update Usual Bot to open ${name}`,
   askToFix: (bot: string) => `Ask ${bot} to Fix It`,
   askedToFix: (bot: string) => `Asked ${bot}`,
   askToChange: (bot: string) => `Ask ${bot} to Change It`,
@@ -113,6 +115,15 @@ export const pageWords = {
 
 /** A routine's update between two messages: "Morning check updated Launch board". */
 export const runWords = (routine: string, name: string) => ({ before: `${routine} updated `, name, all: `${routine} updated ${name}` })
+
+/** What a page sent its Bot when you pressed something in it: "From Launch board: What’s next?". */
+export const promptWords = {
+  from: (name: string) => `From ${name}`,
+  /** Its name was cut off. */
+  unnamed: 'From an artifact',
+  /** On one line. */
+  line: (name: string, text: string) => `From ${name}: ${text.replace(/\s+/g, ' ')}`
+}
 
 /** What the Bot is asked when you press Ask to Fix, sent as it is. */
 export function fixRequest(artifact: Pick<Artifact, 'id' | 'name'>, failure: Pick<PageFailure, 'message' | 'line'> | null): string {

@@ -7,6 +7,8 @@
 import { ArrowUp, Paperclip, Pencil, X } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { readPagePrompt } from '@/model/artifacts/pagePrompt'
+import { promptWords } from '@/model/artifacts/words'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import { refName } from '@/model/chat/attachment'
 import { shownFileName } from '@/model/chat/pastedText'
@@ -52,6 +54,16 @@ export function queuedLabel(message: QueuedMessage): string {
   const text = message.text === '' ? files : files === '' ? message.text : `${message.text}, with ${files}`
   return `Queued message: ${text}`
 }
+
+/** Who asks, for one a page sent rather than you: a widget, or an artifact with its words. `null` for yours. It's for the Bot, as when it's sent at once: only taking it back is yours. */
+export function queuedFrom({ isFromWidget, text }: QueuedMessage): string | null {
+  if (!isFromWidget) return null
+  const page = readPagePrompt(text)
+  return page ? promptWords.line(page.name, page.text) : 'From a widget'
+}
+
+/** The same as a screen reader says it. */
+export const queuedFromLabel = (from: string) => `Queued f${from.slice(1)}`
 
 export function QueuedMessages({ thread }: { thread: ChatThread }) {
   // What you wrote offline shows in the chat instead (`OutboxBubbles`).
@@ -126,12 +138,12 @@ function Row({ thread, message }: { thread: ChatThread; message: QueuedMessage }
   const state = queuedRowState(thread, message)
   const files = andList.format(queuedFiles(message).map((ref) => shownFileName(refName(ref))))
   const sending = isSendingQueued(message)
+  const from = queuedFrom(message)
   return (
     <li className="flex items-center gap-0.5">
-      {message.isFromWidget ? (
-        // What a widget asks is for the Bot, as when it's sent at once: only taking it back is yours.
-        <span className="flex-1 text-[13px] text-secondary-ink italic" aria-label="Queued from a widget">
-          From a widget
+      {from ? (
+        <span className="line-clamp-2 min-w-0 flex-1 text-[13px] text-secondary-ink italic" aria-label={queuedFromLabel(from)}>
+          {from}
         </span>
       ) : (
         <>

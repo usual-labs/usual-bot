@@ -18,7 +18,7 @@ import type { ApprovalPrompt } from '@/model/chat/prompts'
 import { type ReplyStep, startClock } from '@/model/chat/replyTime'
 import { demoHelperOutput } from '@/model/chat/threadHelpers'
 import { ThreadState } from '@/model/chat/threadState'
-import type { HistoryMessage, ToolStep } from '@/model/chat/transcriptItem'
+import { type HistoryMessage, isPrompt, type ToolStep } from '@/model/chat/transcriptItem'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { roomContactId } from '@/model/rooms/room'
 import { parseRoomApproval } from '@/model/rooms/roomApproval'
@@ -37,7 +37,7 @@ function addReplyTimes(state: ThreadState, totals: number[]) {
   const replies: { id: number; calls: ToolStep[] }[] = []
   for (const item of state.items) {
     const content = item.content
-    if (content.kind === 'user' || content.kind === 'botMessage' || content.kind === 'result') calls = []
+    if (isPrompt(item) || content.kind === 'botMessage' || content.kind === 'result') calls = []
     else if (content.kind === 'activity') calls = [...calls, ...content.steps]
     else if (content.kind === 'assistant') {
       if (calls.length > 0) replies.push({ id: item.id, calls })

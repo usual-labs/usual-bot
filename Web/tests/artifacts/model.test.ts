@@ -1,12 +1,14 @@
 /** A Bot's artifacts and one on screen, against a gateway that's a script (src/model/artifacts). */
-import type { ArtifactPageMessage, ArtifactStatement } from '@shared/artifactFrame'
+import { type ArtifactPageMessage, type ArtifactStatement, artifactVersion } from '@shared/artifactFrame'
 import { describe, expect, it, vi } from 'vitest'
 import { GatewayHTTPFailure } from '@/gateway/http'
 import { type Artifact, parseArtifact } from '@/model/artifacts/artifact'
 import { ArtifactPage } from '@/model/artifacts/ArtifactPage'
 import { BotArtifacts } from '@/model/artifacts/BotArtifacts'
 import { type ArtifactCopies, type ArtifactCopy, LastAnswers } from '@/model/artifacts/copies'
+import { readPagePrompt } from '@/model/artifacts/pagePrompt'
 import type { ArtifactRevisions, ArtifactSource, WaitingTab } from '@/model/artifacts/source'
+import { widgetSent } from '@/model/chat/widgetIntent'
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 5))
 
@@ -234,6 +236,64 @@ describe('one on screen', () => {
     link(true)
     await settle()
     expect([page.keptFrom, said.at(-1)?.type]).toEqual([null, 'changed'])
+  })
+
+  it('says a change that got no answer may be saved, and has the page look again', async () => {
+    const { fake, page, said } = await open()
+    fake.answer = () => Promise.reject(new GatewayHTTPFailure(502, 'Unreachable (HTTP 502)', null))
+    page.receive(ask(1, 'change', true))
+    await settle()
+    expect(said).toEqual([{ type: 'answer', id: 1, error: expect.stringContaining('may or may not be saved'), isOffline: true }, { type: 'changed' }])
+    // The gateway started again meanwhile and can't tell: its words, and not the page's fault.
+    fake.answer = () => Promise.reject(new GatewayHTTPFailure(409, 'x (HTTP 409)', { detail: 'Hermes restarted just then.' }))
+    page.receive(ask(2, 'change', true))
+    await settle()
+    expect(said.slice(2)).toEqual([{ type: 'answer', id: 2, error: 'Hermes restarted just then.', isOffline: true }, { type: 'changed' }])
+    fake.answer = () => Promise.reject(new GatewayHTTPFailure(400, 'x (HTTP 400)', { detail: 'no such table: crads' }))
+    page.receive(ask(3, 'change', true))
+    await settle()
+    expect(said.slice(4)).toEqual([{ type: 'answer', id: 3, error: 'no such table: crads' }])
+  })
+
+  it('sends what you press to its chat as the page’s words, under the name it has then', async () => {
+    const { artifacts, fake } = bot()
+    const sent: Array<ReturnType<typeof readPagePrompt>> = []
+    let now = 0
+    const page = new ArtifactPage(artifacts, 'launch-board', {
+      send: async (prompt) => {
+        sent.push(readPagePrompt(prompt))
+        return widgetSent
+      },
+      open: () => {},
+      now: () => now
+    })
+    page.start()
+    await settle()
+    const said: ArtifactPageMessage[] = []
+    page.begin((message) => said.push(message))
+    const press = async (id: number) => {
+      now += 5_000
+      page.receive({ type: 'tap' })
+      page.receive({ type: 'send', id, body: 'What next?' })
+      await settle()
+    }
+    await press(1)
+    fake.artifacts = [board({ name: 'Launch plan' })]
+    await artifacts.refresh()
+    await press(2)
+    expect(sent).toEqual(['Launch board', 'Launch plan'].map((name) => ({ name, text: 'What next?' })))
+    expect(said).toEqual([1, 2].map((id) => expect.objectContaining({ id, ack: widgetSent })))
+  })
+
+  it('that needs a newer app says so instead of running, until its Bot writes it for this one', async () => {
+    const from = bot()
+    from.fake.artifacts = [board({ needs: artifactVersion + 1 })]
+    const { page, artifacts, fake } = await open(from)
+    expect(page.phase).toEqual({ kind: 'newer', revision: 1 })
+    fake.artifacts = [board({ page_revision: 2, needs: artifactVersion })]
+    await artifacts.refresh()
+    await settle()
+    expect(page.phase.kind).toBe('running')
   })
 
   it('opens from this device’s copy while offline, and says so without one', async () => {

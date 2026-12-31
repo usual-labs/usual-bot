@@ -28,7 +28,7 @@ import { useChatFinder } from '@/features/thread/chatFinder'
 import { isOnlyCards } from '@/features/thread/markdownBlocks'
 import { isOnlyPictures, MessageBody, PlainText } from '@/features/thread/MessageText'
 import { MessageRow } from '@/features/thread/MessageRow'
-import { BotAnswerLine, BotAskLine, BotMessageLine, ResultLine } from '@/features/thread/ReportLines'
+import { BotAnswerLine, BotAskLine, BotMessageLine, PagePromptLine, ResultLine } from '@/features/thread/ReportLines'
 import { InBubbles } from '@/features/thread/replyBubbles'
 import { XPostCards } from '@/features/thread/XPostCard'
 import { AskedContext } from '@/features/thread/shadeMarks'
@@ -162,6 +162,8 @@ function ItemContent({ item, scope, agentName, joinsAbove = false, joinsBelow = 
       return <RoutineLine name={content.name} output={content.output} />
     case 'botMessage':
       return <BotMessageLine from={content.from} text={content.text} />
+    case 'pagePrompt':
+      return <PagePromptLine name={content.name} text={content.text} />
     case 'botAsk':
       return <BotAskRow item={item} />
     case 'botAnswer':

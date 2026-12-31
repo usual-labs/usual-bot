@@ -83,6 +83,8 @@ export interface FrameParts {
   offers: string
   /** Once it's written. */
   follows: string
+  /** Before a click on a link is looked at, with what was clicked as `t`. */
+  clicked: string
 }
 
 /**
@@ -126,8 +128,7 @@ apply(open,document,[]);apply(write,document,[head+theme]);${parts.offers}apply(
 // Only a trusted event counts as a tap, which a script can't make; a click counts too, as a screen reader presses with one.
 function seen(e){if(!e.isTrusted)return;var t=now();if(t-lastTap<250)return;lastTap=t;say(port,{type:"tap"})}
 ["pointerdown","keydown","click"].forEach(function(n){apply(listen,window,[n,seen,true])});
-apply(listen,window,["click",function(e){var t=e.target;if(!t||!t.closest)return;
-var el=apply(closest,t,["[data-hermes-send]"]);if(el){send(apply(getAttr,el,["data-hermes-send"])||"");return}
+apply(listen,window,["click",function(e){var t=e.target;if(!t||!t.closest)return;${parts.clicked}
 var a=apply(closest,t,["a[href]"]);if(!a||e.defaultPrevented)return;
 var href=apply(getAttr,a,["href"])||"";if(href.charAt(0)==="#")return;
 // The page stays; a link you tap opens in a new tab, as a link in a message does.
@@ -144,6 +145,8 @@ export function frameHTML(title: string, parts: FrameParts): string {
 export const widgetFrameHTML = frameHTML('Widget', {
   hears: '',
   offers: '',
+  clicked: `
+var el=apply(closest,t,["[data-hermes-send]"]);if(el){send(apply(getAttr,el,["data-hermes-send"])||"");return}`,
   follows: `// Height is the body's (the document's own is never less than the frame, so it couldn't shrink); width is the span of the body's children, so a fixed-width widget sits at its own width.
 function size(){var b=document.body;if(!b)return;var r=apply(rect,b,[]);
 var h=Math.max(b.scrollHeight,r.bottom+scrollY+(parseFloat(style(b).marginBottom)||0));

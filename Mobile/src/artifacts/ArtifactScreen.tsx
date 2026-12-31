@@ -249,6 +249,8 @@ function Instead({ gateway, owner, page, name }: { gateway: GatewayModel; owner:
       return <Note symbol="wifi.slash" text={artifactWords.offline} />
     case 'unsupported':
       return <Note symbol="exclamationmark.circle" text={plugin.isInstalled ? artifactWords.oldPlugin : artifactWords.noPlugin} />
+    case 'newer':
+      return <Note symbol="arrow.up.circle" title={pageWords.newer(name)} text={artifactWords.newerNote} />
     case 'failed':
       return (
         <Note symbol="exclamationmark.circle" title={pageWords.failed(name)} text={phase.reason}>

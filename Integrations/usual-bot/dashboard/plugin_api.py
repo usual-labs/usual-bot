@@ -134,6 +134,8 @@ class Presence(BaseModel):
     # You're using that device: it hears first, and the others a little later. An app from before
     # this leaves it out.
     active: bool | None = None
+    # What that app can show that an older one can't: "artifacts".
+    shows: list[str] = []
     names: dict[str, str] | None = None
 
 
@@ -211,7 +213,7 @@ def delete_device(device_id: str) -> dict:
 @router.put("/presence")
 @_whole
 def presence(new: Presence) -> dict:
-    plugin.push.present(new.device, new.chat, new.active)
+    plugin.push.present(new.device, new.chat, new.active, tuple(new.shows[:20]))
     if new.names is not None:
         store.set_names(new.names)
     return {"ok": True}

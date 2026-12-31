@@ -4,6 +4,7 @@ of a change whoever made it."""
 import importlib.util
 import sys
 import tempfile
+import threading
 import types
 import unittest
 from pathlib import Path
@@ -57,8 +58,11 @@ class RouteCase(unittest.TestCase):
     def file(self):
         return artifacts.database(self.home, "board")
 
-    def ask(self, *statements, write=False, bot="fable", artifact="board"):
-        return self.client.post(f"/artifacts/{artifact}/data", params={"bot": bot}, json={"statements": list(statements), "write": write})
+    def ask(self, *statements, write=False, bot="fable", artifact="board", **more):
+        return self.client.post(f"/artifacts/{artifact}/data", params={"bot": bot}, json={"statements": list(statements), "write": write} | more)
+
+    def rows(self):
+        return self.ask(["SELECT count(*) FROM cards", None]).json()["answers"][0]["rows"][0][0]
 
     def test_a_page_reads_and_writes_its_data(self):
         self.assertEqual(self.client.get("/artifacts/board", params={"bot": "fable"}).json()["page"], "<p>Board</p>")
@@ -78,6 +82,57 @@ class RouteCase(unittest.TestCase):
             self.assertIn(words, answer.json()["detail"])
         self.assertEqual(self.ask(["SELECT 1; SELECT 2", None]).status_code, 400)
         self.assertEqual(self.ask(*[["SELECT 1", None]] * 201).status_code, 400)
+
+    def test_a_change_sent_twice_is_made_once(self):
+        """The app sends it again when no answer came: the gateway may have it."""
+        add = ["INSERT INTO cards (stage) VALUES ('todo') RETURNING id", None]
+        first = self.ask(add, write=True, id="one")
+        again = self.ask(add, write=True, id="one", age=2.5)
+        self.assertEqual((again.status_code, again.json()), (200, first.json()))
+        self.assertEqual(self.rows(), 2)
+        self.ask(add, write=True, id="two")
+        self.assertEqual(self.rows(), 3)
+        # Refused the first time, it's refused again in the same words.
+        wrong = [self.ask(["INSERT INTO crads DEFAULT VALUES", None], write=True, id="three").json() for _ in range(2)]
+        self.assertEqual(wrong[0], wrong[1])
+        self.assertIn("crads", wrong[0]["detail"])
+
+    def test_one_sent_again_while_the_first_is_still_being_made(self):
+        began, go, run = threading.Event(), threading.Event(), artifact_data.run
+
+        def slow(*args):
+            began.set()
+            go.wait(10)
+            return run(*args)
+
+        add, answers = ["INSERT INTO cards (stage) VALUES ('todo')", None], []
+        with mock.patch.object(artifact_data, "run", slow):
+            tries = [threading.Thread(target=lambda: answers.append(self.ask(add, write=True, id="one").json())) for _ in range(2)]
+            tries[0].start()
+            began.wait(10)
+            tries[1].start()
+            go.set()
+            for one in tries:
+                one.join(10)
+        self.assertEqual((len(answers), answers[0], self.rows()), (2, answers[1], 2))
+
+    def test_one_from_before_a_restart_may_be_saved_already(self):
+        """What came first was answered by the Hermes before this one, if it got there: nobody can say."""
+        add = ["INSERT INTO cards (stage) VALUES ('todo')", None]
+        answer = self.ask(add, write=True, id="one", age=3600)
+        self.assertEqual(answer.status_code, 409)
+        self.assertIn("may be saved already", answer.json()["detail"])
+        self.assertEqual(self.rows(), 1)
+        # Never got there: this Hermes ran all along, and hasn't seen it.
+        with mock.patch.object(self.api, "_began", self.api.time.monotonic() - 60):
+            self.assertEqual(self.ask(add, write=True, id="one", age=5).status_code, 200)
+        self.assertEqual(self.rows(), 2)
+
+    def test_what_goes_wrong_after_its_saved_doesnt_undo_it(self):
+        """Told that it failed, the page would make the change again."""
+        with mock.patch.object(artifacts, "_keep", side_effect=OSError("disk full")), self.assertLogs(artifacts.log, "WARNING"):
+            self.assertEqual(self.ask(["INSERT INTO cards (stage) VALUES ('todo')", None], write=True).status_code, 200)
+        self.assertEqual(self.rows(), 2)
 
     def test_one_that_isnt_there(self):
         self.assertEqual(self.ask(["SELECT 1", None], artifact="gone").status_code, 404)

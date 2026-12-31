@@ -4,7 +4,7 @@
  * waits behind with a dot, so nothing opens itself over what you're doing. The Bot is told which, and waits a
  * moment for it (`Integrations/usual-bot/artifact_tabs.py`).
  */
-import { bool, field, str } from '@/gateway/json'
+import { field, str } from '@/gateway/json'
 import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import { isArtifactId } from '@/model/artifacts/artifact'
 import { artifactsOf } from '@/model/artifacts/Artifacts'
@@ -29,19 +29,23 @@ export type PaneHost =
     }
   | { kind: 'phone' }
 
-/** One the app only heard of after the tool that made it was saved: a list read then has it already. */
-const justMadeMs = 15_000
 /** "Added quietly" waits this long, in case another window has the chat on screen and says it's open. */
 const quietDelayMs = 600
 
-/** What a tool's call opens; `null` for one that opens nothing. */
-function asked(event: GatewayEvent): { kind: OpenedKind; target: string; isMade: boolean; open: boolean | undefined } | null {
+/** `true`, or the word: Hermes puts that right for its tool, after it said the tool starts. */
+const isTrue = (value: unknown) => String(value).trim().toLowerCase() === 'true'
+
+/**
+ * What a tool's call opens; `null` for one that opens nothing. The call alone says so, here and in the plugin
+ * (`artifact_tools.py`), or the Bot would say it's open when it isn't.
+ */
+function asked(event: GatewayEvent): { kind: OpenedKind; target: string } | null {
   const name = str(field(event.payload, 'name'))
   const args = field(event.payload, 'args')
-  if (name === makeArtifactTool) return { kind: 'artifact', target: str(field(args, 'id'))?.trim() ?? '', isMade: true, open: bool(field(args, 'open')) }
+  if (name === makeArtifactTool) return isTrue(field(args, 'open')) ? { kind: 'artifact', target: str(field(args, 'id'))?.trim() ?? '' } : null
   if (name !== openTabTool) return null
   const kind = (['artifact', 'file', 'browser', 'computer'] as const).find((each) => each === field(args, 'what'))
-  return kind ? { kind, target: str(field(args, 'target'))?.trim() ?? '', isMade: false, open: true } : null
+  return kind ? { kind, target: str(field(args, 'target'))?.trim() ?? '' } : null
 }
 
 export function tabFor(kind: OpenedKind, target: string): PaneTab | null {
@@ -80,7 +84,7 @@ export function followOpenedTabs(model: GatewayModel, host: PaneHost): () => voi
     return isHere && isAnsweringYou(thread) && host.hasRoom() && !host.isInUse() ? 'open' : 'quiet'
   }
 
-  const heard = async (event: GatewayEvent) => {
+  const heard = (event: GatewayEvent) => {
     if ((event.type as string) !== 'tool.start') return
     const call = asked(event)
     const thread = call && model.allThreads.find(({ sessionId }) => sessionId === event.session_id)
@@ -89,21 +93,11 @@ export function followOpenedTabs(model: GatewayModel, host: PaneHost): () => voi
     const bot = model.contact(model.sideChats.ownerOf(thread.contactId))
     const tab = tabFor(call.kind, call.target)
     if (bot?.kind !== 'agent' || !tab) return
-    if (call.isMade && !(await opensItself(bot, call.target, call.open))) return
     const outcome = outcomeFor(bot, thread)
     if (outcome === null) return
     if (outcome === 'open') panesOf(model).show(bot.id, tab)
     else if (outcome === 'quiet') panesOf(model).addQuietly(bot.id, tab)
     answer(profileOf(bot), call.kind, call.target, outcome)
-  }
-
-  /** A new artifact opens unless the Bot said not to, and one it changes only when it said to. */
-  const opensItself = async (bot: Contact, id: string, open: boolean | undefined) => {
-    if (open !== undefined) return open
-    const known = artifacts.of(bot)
-    if (known.phase === 'loading') await known.refresh()
-    const found = known.get(id)
-    return !found || Date.now() - found.madeAt < justMadeMs
   }
 
   /** Opened while no app had the chat on screen, or none was running. */
@@ -121,7 +115,7 @@ export function followOpenedTabs(model: GatewayModel, host: PaneHost): () => voi
   }
 
   artifacts.tabsWaiting = waiting
-  const off = model.events.on('event', (event) => void heard(event))
+  const off = model.events.on('event', heard)
   return () => {
     off()
     delays.forEach(clearTimeout)

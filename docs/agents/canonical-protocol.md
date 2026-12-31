@@ -150,9 +150,14 @@ nothing of Node's. iOS sends an `Origin` with every socket, which changes how a 
   (`dispatch.message`); the gateway doesn't send it.
 - **A widget's prompt is `prompt.submit` with `display_kind: "hidden"`**, the one kind a client may
   set (`gateway/session_display.py`). The stored row and each
-  `pending` admission carry that kind; `message.start` for a hidden turn does not. The app still
+  `pending` admission carry that kind; `message.start` for a hidden turn does not. Hermes leaves the row
+  out of every list for showing (`display_messages`, `session.history`, `session.transcript`), so nothing
+  hidden can be drawn once the chat is opened again. The app still
   knows its own widgets by `submission_id`, and sends them as `widget-…` so another device knows
   they aren't a typed message.
+- **Hermes joins messages that wait together into one row,** a blank line between them, when the same person sent
+  them from the same app (`gateway/session_queue_batch.py`). `turn_author` on `prompt.submit` keeps them apart: one from
+  an artifact's page names the artifact there, so it never becomes part of a message of yours.
 - **Another device's message shows from `pending` as its turn starts**, since `message.start`
   carries no words. The row has the text only, not the images, so the stored row replaces it
   once the turn ends (`finishTurnElsewhere`), matched by its words. A started row whose
@@ -268,5 +273,5 @@ otherwise.
   against fakes only. That the IDs `sessions.changed` names are the Bot Chat's stored ID, as the
   roster gives it, is read, not seen.
 - Hidden turns (widgets) against fakes and the demo only: a hidden `prompt.submit`, queued behind a reply,
-  a hidden row in `pending` and `display_messages`, and the push plugin's hook seeing `display_kind` in
+  a hidden row in `pending`, and the push plugin's hook seeing `display_kind` in
   `conversation_history` are read from Hermes `2bd378ed1b`.

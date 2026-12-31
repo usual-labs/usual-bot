@@ -22,6 +22,7 @@ export function FoldedRow({
   danger = false,
   opens = true,
   label,
+  openLabel = label,
   spoken,
   children
 }: {
@@ -33,6 +34,8 @@ export function FoldedRow({
   /** `false` for a line with nothing behind it: no chevron, and it doesn't open. */
   opens?: boolean
   label: ReactNode
+  /** In its place while it's open, for a label that starts what the rows then say whole. */
+  openLabel?: ReactNode
   children?: ReactNode
 }) {
   const [chosen, setChosen] = useState(false)
@@ -40,7 +43,7 @@ export function FoldedRow({
   const line = (
     <span className="flex min-w-0 items-center gap-1.5 text-[13px] text-secondary-ink">
       {Icon && <Icon aria-hidden="true" className={cn('size-3.5 shrink-0', danger && 'text-danger')} />}
-      <span className="min-w-0 truncate">{label}</span>
+      <span className="min-w-0 truncate">{expanded ? openLabel : label}</span>
       {opens && <ChevronRight aria-hidden="true" className={cn('size-3 shrink-0 transition-transform', expanded && 'rotate-90')} />}
     </span>
   )

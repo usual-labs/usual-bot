@@ -4,6 +4,7 @@
  */
 import { field, int, nonBlank, rows, str } from '@/gateway/json'
 import { isArtifactWake, isArtifactWakePreview } from '@/model/artifacts/artifactWake'
+import { pagePromptPreview, readPagePrompt } from '@/model/artifacts/pagePrompt'
 import { ExchangeEnd, parseBotAnswers } from '@/model/chat/botTalk'
 import { outcomeOfFirstLine, parseProcessReport, processOutcomeTitle, processOutcomeTitles } from '@/model/chat/resultReports'
 import { isSilenceMarker } from '@/model/chat/silence'
@@ -81,6 +82,8 @@ export function gatewayTurnPreview(text: string): string | null {
     return outcome ? processOutcomeTitle(outcome) : processNews
   }
   if (isArtifactWakePreview(text)) return artifactChanged
+  const page = pagePromptPreview(text)
+  if (page !== null) return page
   if (text.startsWith(helperFailedPrefix)) return helperFailed
   if (text.startsWith(delegationPrefix)) return agentWorkFinished
   const routine = routineResult(text)
@@ -214,6 +217,8 @@ export function gatewayTurnContent(text: string, kind: string | null | undefined
   // Empty words would make the message vanish: it shows as typed instead.
   if (words !== null) return { kind: 'user', text: words === '' ? text : words }
   const untyped = kind === null || kind === undefined
+  const page = untyped ? readPagePrompt(text) : null
+  if (page) return { kind: 'pagePrompt', ...page }
   if (kind === pluginCardKind || (untyped && isPluginModelLine(text))) return storedPluginCard(text, title)
   const body = withoutFooter(text)
   if (isArtifactWake(body)) return null

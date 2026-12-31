@@ -7,14 +7,14 @@ can't reach another's. The guide is the skill in ``skills/artifacts``, so that e
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
-import shutil
 import time
 from collections import OrderedDict
 from pathlib import Path
 
-from . import artifact_data, artifact_tabs, artifacts, store
+from . import artifact_data, artifact_tabs, artifacts, push, store
 from .artifact_data import BOT, Refused
 
 log = logging.getLogger(__name__)
@@ -56,9 +56,10 @@ MAKE_SCHEMA = {
                     "required": ["host", "why"],
                 },
             },
-            "open": {"type": "boolean", "description": "Open it beside the chat. A new one is unless you say false."},
+            # Nothing else decides it: the app reads this as the call starts, and has it open while you write.
+            "open": {"type": "boolean", "description": "Open it beside the chat now: true for one the user just asked for or wants to see, false for one you keep up to date by yourself."},
         },
-        "required": ["id"],
+        "required": ["id", "open"],
         "additionalProperties": False,
     },
 }
@@ -136,7 +137,16 @@ def _by(session_id: str) -> dict:
     return {"who": "routine", "name": "A routine", "run": session_id} if _platform(session_id) == "cron" else {"who": "bot"}
 
 
+def _is_older() -> bool:
+    """The Usual Bot the user has this Bot open in, or used last, is from before artifacts. The plugin is every
+    device's, so one with a newer app can have brought it here."""
+    return not store.shows("artifacts", push._profile())
+
+
 def _opened(home: Path, session_id: str, kind: str, target: str) -> str:
+    if _platform(session_id) != _ROOM and _is_older():
+        artifact_tabs.ask(home, kind, target, live=False)
+        return "They don't see it: their Usual Bot is an older version. It's there once they update it."
     if _platform(session_id) == _ROOM:
         # A tab would land in the Bot's own chat, where nobody asked for it.
         return "A room has no side pane of yours." + (" Everyone opens it from its card." if kind == "artifact" else "")
@@ -153,6 +163,8 @@ def _opened(home: Path, session_id: str, kind: str, target: str) -> str:
 def _card(session_id: str, artifact: str) -> str:
     line = f'::artifact{{id="{artifact}"}} alone on its own line'
     platform = _platform(session_id)
+    if (platform in (_ROOM, "cron") or store.is_app_chat(session_id)) and _is_older():
+        return "The user's Usual Bot is an older version, which shows no artifacts. Tell them it's there once they update Usual Bot."
     if platform == _ROOM:
         return f"Write {line} in your reply, so everyone in the room sees its card."
     if platform == "cron":
@@ -193,20 +205,13 @@ def _make(home: Path, args: dict, session_id: str) -> str:
         text = artifacts.checked_page(artifacts.edited(artifacts.page(home, artifact), edits))
     sites = artifacts.asked_sites(args["sites"]) if args.get("sites") is not None else None
     statements = [(statement, None) for statement in artifact_data.split(sql)] if isinstance(sql, str) else []
-    by, place = _by(session_id), artifacts.folder(home, artifact)
-    fresh = not place.exists()
-    try:
-        # The folder has to be there for the SQL. Nobody sees an artifact before its page is saved.
-        place.mkdir(mode=0o700, parents=True, exist_ok=True)
+    # The SQL first: a page it doesn't fit isn't saved.
+    with contextlib.nullcontext(artifacts.database(home, artifact)) if known else artifacts.new_data(home) as database:
         if statements:
-            artifact_data.run(artifacts.database(home, artifact), statements, BOT, write=True)
-        found = artifacts.save(home, artifact, by, name=args.get("name"), icon=args.get("icon"), text=text, sites=sites)
-    except Refused:
-        if fresh:
-            shutil.rmtree(place, ignore_errors=True)
-        raise
+            artifact_data.run(database, statements, BOT, write=True)
+        found = artifacts.save(home, artifact, _by(session_id), name=args.get("name"), icon=args.get("icon"), text=text, sites=sites, data=None if known else database)
     answer = {"ok": True, "id": artifact, "made" if not known else "changed": found["name"], "card": _card(session_id, artifact)}
-    if args.get("open") is True or (not known and args.get("open") is not False):
+    if args.get("open") is True:
         answer["shown"] = _opened(home, session_id, "artifact", artifact)
     if found["sites"]:
         answer["sites"] = _sites(found)
@@ -240,11 +245,10 @@ def _data(home: Path, args: dict, session_id: str) -> str:
     statements = artifact_data.split(str(sql))
     if parameters and len(statements) != 1:
         raise Refused("params go with a single statement.")
-    before = artifact_data.revision(database)
-    answers = artifact_data.run(database, [(statement, parameters if len(statements) == 1 else None) for statement in statements], BOT, write=True)
-    if artifact_data.revision(database) != before:
+    ran = artifact_data.run(database, [(statement, parameters if len(statements) == 1 else None) for statement in statements], BOT, write=True)
+    if ran.now != ran.was:
         artifacts.touched(home, artifact, _by(session_id))
-    told = [{key: value for key, value in answer.items() if value not in (None, []) or key == "rows" and answer["columns"]} for answer in answers]
+    told = [{key: value for key, value in answer.items() if value not in (None, []) or key == "rows" and answer["columns"]} for answer in ran.answers]
     return _say(ok=True, **told[0]) if len(told) == 1 else _say(ok=True, answers=told)
 
 

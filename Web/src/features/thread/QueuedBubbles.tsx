@@ -4,7 +4,7 @@
  */
 import { ArrowUp, CirclePause, Clock, Paperclip, Pencil, X } from 'lucide-react'
 import { useState } from 'react'
-import { queuedLabel, queuedRowState, RowButton } from '@/features/composer/QueuedMessages'
+import { queuedFrom, queuedFromLabel, queuedLabel, queuedRowState, RowButton } from '@/features/composer/QueuedMessages'
 import { firstQueued, type QueueGroup, queueGroups } from '@/features/composer/queueGroups'
 import { PlainText } from '@/features/thread/MessageText'
 import { cn } from '@/lib/utils'
@@ -56,12 +56,12 @@ function Group({ thread, group: { title, why, isPaused, messages } }: { thread: 
 function Bubble({ thread, message }: { thread: ChatThread; message: QueuedMessage }) {
   const can = queuedRowState(thread, message)
   const files = queuedFiles(message).map((ref) => shownFileName(refName(ref)))
+  const from = queuedFrom(message)
   return (
     <div className="flex max-w-(--bubble-max) min-w-0 flex-col items-end">
-      <div role="article" aria-label={message.isFromWidget ? 'Queued from a widget' : queuedLabel(message)} className={cn('message-text flex max-w-full flex-col gap-1 rounded-[18px] border-[1.5px] border-dashed border-secondary-ink/60 px-3 py-2 text-ink select-text phone:px-3.5', isSendingQueued(message) && 'text-secondary-ink')} style={{ overflowWrap: 'anywhere' }}>
-        {message.isFromWidget ? (
-          // What a widget asks is for the Bot, as when it's sent at once: only taking it back is yours.
-          <span className="text-secondary-ink italic">From a widget</span>
+      <div role="article" aria-label={from ? queuedFromLabel(from) : queuedLabel(message)} className={cn('message-text flex max-w-full flex-col gap-1 rounded-[18px] border-[1.5px] border-dashed border-secondary-ink/60 px-3 py-2 text-ink select-text phone:px-3.5', isSendingQueued(message) && 'text-secondary-ink')} style={{ overflowWrap: 'anywhere' }}>
+        {from ? (
+          <span className="text-secondary-ink italic">{from}</span>
         ) : (
           <>
             {message.text !== '' && <PlainText text={message.text} />}
@@ -75,7 +75,7 @@ function Bubble({ thread, message }: { thread: ChatThread; message: QueuedMessag
         )}
       </div>
       <div className="flex">
-        {!message.isFromWidget && (
+        {!from && (
           <>
             <RowButton icon={Pencil} label="Edit" hint={can.editHint} disabled={!can.canEdit} onClick={() => thread.editQueued(message)} />
             <RowButton icon={ArrowUp} label="Send Now" hint={can.sendNowHint} disabled={!can.canSendNow} off={can.sendNowOff} onClick={() => thread.sendNow(message)} />

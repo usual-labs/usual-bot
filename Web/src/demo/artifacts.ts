@@ -1,11 +1,11 @@
 /**
  * The demo's artifacts, made up and kept only in memory: Atlas's launch board, which its routine looks after, and
- * its signups, which ask for a site; and Scribe's press list, shown in the launch room. Ask Atlas for a list or
- * another artifact and it makes one while you watch. There's no database: each answers exactly the SQL its own
- * page says (`artifactPages.ts`).
+ * its signups, which ask for a site; and Scribe's press list, shown in the launch room. The board has a button that
+ * asks Atlas something. Ask Atlas for a list or another artifact yourself, and it makes one while you watch. There's
+ * no database: each answers exactly the SQL its own page says (`artifactPages.ts`).
  */
 import type { ArtifactStatement } from '@shared/artifactFrame'
-import { boardPage, boardSQL, brokenPage, pressPage, pressSQL, readingPage, readingSQL, signupsPage, signupsSite, signupsSQL } from '@/demo/artifactPages'
+import { boardAsk, boardPage, boardSQL, brokenPage, pressPage, pressSQL, readingPage, readingSQL, signupsPage, signupsSite, signupsSQL } from '@/demo/artifactPages'
 import { registerDemo } from '@/demo/registry'
 import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import { GatewayHTTPFailure } from '@/gateway/http'
@@ -36,6 +36,7 @@ const artifact = (id: string, name: string, icon: Artifact['icon'], madeAt: numb
   by: { who: 'bot' },
   pageRevision: 1,
   dataRevision: '1',
+  needs: 1,
   isPinned: false,
   wakesBot: false,
   sites: [],
@@ -191,9 +192,17 @@ const makingScript: DemoStep[] = [
   [0.6, 'tool.start', { tool_id: 'demo-guide', name: 'skill_view', context: 'usual-bot:artifacts', args: { name: 'usual-bot:artifacts' } }],
   [0.4, 'tool.complete', { tool_id: 'demo-guide' }],
   [0.3, 'tool.generating', { name: 'tool_call' }],
-  [3.5, 'tool.start', { tool_id: 'demo-make', name: 'make_artifact', context: 'Reading list', args: { id: 'reading-list', name: 'Reading list', icon: 'list' } }],
+  [3.5, 'tool.start', { tool_id: 'demo-make', name: 'make_artifact', context: 'Reading list', args: { id: 'reading-list', name: 'Reading list', icon: 'list', open: true } }],
   [1.6, 'tool.complete', { tool_id: 'demo-make', name: 'make_artifact' }],
   [1.0, 'message.delta', { text: 'It’s ready, with the three papers worth your time this week. Tick one off when you’ve read it.' }],
+  [0.3, 'message.complete', {}]
+]
+
+/** What Atlas says to the board's own question. */
+const nextScript: DemoStep[] = [
+  [0.3, 'thinking.delta', { text: '(¬‿¬) pondering...' }],
+  [1.6, 'message.delta', { text: 'The pricing page. It’s the one card that waits for you: once the prices are settled, ' }],
+  [0.4, 'message.delta', { text: 'the launch post and the press list can both go out.' }],
   [0.3, 'message.complete', {}]
 ]
 
@@ -204,6 +213,10 @@ function showAtlas(model: GatewayModel, source: DemoArtifacts) {
   // A session of its own: what its tools do is heard by session.
   atlas.sessionId = 'demo-atlas'
   atlas.demoAnswers = (asked) => {
+    if (asked === boardAsk) {
+      atlas.playDemoScript(nextScript)
+      return true
+    }
     if (!asksForOne.test(asked)) return false
     atlas.playDemoScript(makingScript, (type, payload) => {
       if (type === 'tool.complete' && payload.name === 'make_artifact') source.add(readingList(Date.now()))

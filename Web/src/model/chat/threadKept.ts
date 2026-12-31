@@ -1,7 +1,7 @@
 /** What a reloaded transcript takes over from the one it replaces. */
 import { findReturnPoint, type ReadableItem, type ReturnPoint, returnPointFor } from '@/model/chat/readState'
 import { stoppedNotice, type ThreadState } from '@/model/chat/threadState'
-import { itemText, type ToolStep, type TranscriptItem } from '@/model/chat/transcriptItem'
+import { isPrompt, itemText, type ToolStep, type TranscriptItem } from '@/model/chat/transcriptItem'
 
 /** What a Stopped line came after: a call, or a message. */
 type Anchor = { kind: 'call'; id: string } | { kind: 'message'; point: ReturnPoint }
@@ -118,7 +118,7 @@ function stoppedAfter(items: readonly TranscriptItem[], itemId: number): boolean
   if (index < 0) return false
   for (const item of items.slice(index + 1)) {
     if (isStopped(item)) return true
-    if (item.content.kind === 'user') return false
+    if (isPrompt(item)) return false
   }
   return false
 }

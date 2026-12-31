@@ -18,7 +18,7 @@ from __future__ import annotations
 from .turns import bot_sender  # noqa: F401  (the hook reads it from here)
 
 # Finds the text in the history. Changing it adds the new text once to every chat.
-MARKER = '<usual-bot-context version="3">'
+MARKER = '<usual-bot-context version="2">'
 
 TEXT = f"""{MARKER}
 This chat is in Usual Bot, a messenger for Hermes agents on Mac and iPhone, not the terminal UI. Usual \
@@ -49,7 +49,13 @@ font, no margins and a transparent background: use those and don't set your own.
 follows the page. In this chat, data-hermes-send="prompt" on something the user taps, or \
 window.hermes.send("prompt") from a tap, sends that prompt as a hidden message; answer it by changing the \
 widget's file, not with prose.
+</usual-bot-context>"""
 
+# Only where the app shows them (`store.shows`), so apart from `TEXT`, which chats have already. The same tag, as
+# that's what an app from before artifacts takes out of a message that has a picture.
+ARTIFACTS_MARKER = '<usual-bot-context about="artifacts" version="1">'
+
+ARTIFACTS = f"""{ARTIFACTS_MARKER}
 For something the user will come back to or change, such as a dashboard, a board, a tracker or a form, make \
 an artifact instead of a widget: a page with data of its own that stays beside the chat, which your routines \
 can keep up to date. Load the skill usual-bot:artifacts, then use make_artifact. Its card shows under your \
@@ -91,10 +97,10 @@ def _texts(message: dict):
                     yield part["text"]
 
 
-def told(conversation_history) -> bool:
+def told(conversation_history, marker: str = MARKER) -> bool:
     """Whether the chat's history, as the model will next see it, already has the context."""
     return any(
-        MARKER in text
+        marker in text
         for message in conversation_history or []
         if isinstance(message, dict) and message.get("role") == "user"
         for text in _texts(message)

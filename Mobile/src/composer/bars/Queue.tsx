@@ -1,6 +1,6 @@
 /** What waits to go, in order: held messages first, which Resume sends, then those the gateway sends as each reply ends. */
 import { ScrollView, StyleSheet, Text, View } from 'react-native'
-import { queuedLabel, queuedRowState } from '@/features/composer/QueuedMessages'
+import { queuedFrom, queuedFromLabel, queuedLabel, queuedRowState } from '@/features/composer/QueuedMessages'
 import { refName } from '@/model/chat/attachment'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import { shownFileName } from '@/model/chat/pastedText'
@@ -47,12 +47,12 @@ function Queued({ thread, message }: { thread: ChatThread; message: QueuedMessag
   const theme = useTheme()
   const can = queuedRowState(thread, message)
   const files = conjunction(queuedFiles(message).map((ref) => shownFileName(refName(ref))))
+  const from = queuedFrom(message)
   return (
     <View style={styles.message}>
-      {message.isFromWidget ? (
-        // What a widget asks is for the Bot, as when it's sent at once: only taking it back is yours.
-        <Text style={[styles.words, { color: theme.secondary, fontStyle: 'italic' }]} accessibilityLabel="Queued from a widget">
-          From a widget
+      {from ? (
+        <Text numberOfLines={2} style={[styles.words, { color: theme.secondary, fontStyle: 'italic' }]} accessibilityLabel={queuedFromLabel(from)}>
+          {from}
         </Text>
       ) : (
         <>

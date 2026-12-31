@@ -81,7 +81,7 @@ What it sends:
 Helpers, routines and other platforms stay quiet, and so does the reply to a prompt Hermes sends
 itself (a goal's next step), a Bot's reply to another Bot's message (it goes back to that Bot,
 whose own report to you notifies you; an approval or question in it still does), and a Bot you've
-hidden, in Usual Bot or the Hermes app, except in rooms. The reply to a widget's button notifies
+hidden, in Usual Bot or the Hermes app, except in rooms. The reply to a button in a widget or an artifact notifies
 like any other. A side chat's reply notifies no iPhone, as it opens only on the Mac. A chat you're reading on
 any device, a Mac included, is quiet on all of them. Everything
 else goes first to the iPhone you're using, or the one you used last, and 20 seconds later to every other
@@ -235,6 +235,10 @@ What a page, or SQL a Bot wrote, can't do:
   A page that needs another site names it and why, and you allow or refuse it. An address on your own
   network can't be asked for.
 - **Change another Bot's.** Each Bot sees only its own.
+- **Act on the text in it.** A routine can fill an artifact with words from emails or the web, so only a page's
+  scripts act, never its HTML: attributes such as `onclick="…"` don't run, and a page that has one is refused. A page
+  can write to its Bot only right after you press something in it. The Bot is told that the page wrote it, and the
+  chat shows it as a line.
 
 **What it's told about your changes.** Nothing, unless you turn on **Wake a Bot after you change its artifact**
 (Settings › Labs) and then the switch in that artifact's menu. Five minutes after your last change, the Bot
@@ -247,7 +251,9 @@ Routes, behind the dashboard's sign-in, each with `?bot=<profile>`:
 
 - `GET /artifacts` lists them, with the tabs the Bot opened that no app has shown yet and whether this
   Hermes can wake a Bot; `GET /artifacts/<id>` is one with its page.
-- `POST /artifacts/<id>/data` runs `{"statements": [[sql, params], …], "write"}`, all or none.
+- `POST /artifacts/<id>/data` runs `{"statements": [[sql, params], …], "write"}`, all or none. A change also has an
+  `id`: sent again with it, because the answer got lost, it's answered again and not made twice. `age` is how many
+  seconds ago it was first sent. If Hermes started since, nobody can tell whether it was made, and the answer is 409.
 - `PATCH /artifacts/<id>` takes `{"pinned"}`, `{"wake"}` or `{"site": {"host", "allowed"}}`, and
   `DELETE /artifacts/<id>` deletes it.
 - `POST /artifacts/opened` says what became of a tab a Bot opened: `open`, `quiet` or `phone`.
@@ -260,7 +266,7 @@ where files it sends print as text. In a chat Usual Bot opened, the plugin adds 
 message: that the Bot is talking through Usual Bot, which isn't Hermes's official app; how to write
 in a messenger (a few short sentences with the answer first, a short line before long work, no
 report sections, unless the Bot's own instructions set another voice); and what shows there
-(Markdown, files with `MEDIA:` lines, widgets and artifacts). Every later message you send gets one line
+(Markdown, files with `MEDIA:` lines and widgets). Every later message you send gets one line
 repeating the voice, and that the short line before long work holds whatever voice the Bot's own
 instructions set. The text is in [`context.py`](context.py). It says nothing about you or your
 device.
@@ -272,6 +278,11 @@ line too.
 Hermes keeps the note with that message, so the plugin adds it once per chat, and again only when
 the chat no longer has it, as after compressing the chat. Routines' results and other Bots'
 messages posted in the chat get it too, because they're turns in it. Rooms don't get the note.
+
+Artifacts are a note of their own, added the same way, but only while the Usual Bot you have the chat
+open in can show them, or the one you used last when it's open nowhere. This plugin serves all your
+devices, and one of them can have an older app than the one that brought it here. Each app says what
+it can show as it says which chat you're reading.
 
 A turn another Bot started also gets a short note, every time: the message is from that Bot, not
 you, and the final reply goes back to it, so the Bot writes it to that Bot and keeps it short. For a

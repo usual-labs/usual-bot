@@ -247,6 +247,14 @@ export class ThreadState {
     this.turnStart = this.items.length
   }
 
+  /** Shows right away what an artifact's page sent, as your own message is: it starts a turn, or follows the one running. Returns the item it made. */
+  promptLocally(content: Content): number {
+    this.sealDraft()
+    this.append(content)
+    if (!this.isRunning) this.beginTurn()
+    return this.nextId - 1
+  }
+
   /** Puts a turn's message where the turn began, for one sent from another device. Returns the item it made. */
   insertPrompt(message: HistoryMessage, index: number): number | null {
     const text = nonBlank(message.text)
@@ -481,11 +489,11 @@ export class ThreadState {
     const id = key === undefined ? undefined : this.keyedNotices.get(key)
     if (key === undefined || id === undefined) return
     this.keyedNotices.delete(key)
-    this.removeNotice(id)
+    this.removeLine(id)
   }
 
-  /** Takes a notice away: Hermes took it back, or its time is up (`fades`). */
-  removeNotice(id: number) {
+  /** Takes a line away: a notice Hermes took back or whose time is up (`fades`), or what a page sent that didn't go. */
+  removeLine(id: number) {
     const index = this.items.findIndex((item) => item.id === id)
     if (index < 0) return
     this.items = this.items.filter((_, at) => at !== index)

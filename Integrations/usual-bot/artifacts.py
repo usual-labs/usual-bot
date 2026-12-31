@@ -16,6 +16,8 @@ from __future__ import annotations
 
 import contextlib
 import json
+import logging
+import os
 import re
 import secrets
 import shutil
@@ -30,6 +32,8 @@ except ImportError:  # Windows: the lock then holds only within one process.
 
 from . import artifact_data
 from .artifact_data import Refused
+
+log = logging.getLogger(__name__)
 
 FOLDER = "usual-artifacts"
 ICONS = ("page", "board", "chart", "table", "list", "calendar", "form", "map")
@@ -48,6 +52,13 @@ _OWN_NETWORK = (".local", ".localhost", ".internal", ".lan", ".home", ".test", "
 _LOADED = re.compile(
     r"""(?:src\s*=\s*|<link\b[^>]*?href\s*=\s*|fetch\(\s*|url\(\s*|@import\s+|from\s+|import\(\s*|EventSource\(\s*|WebSocket\(\s*)["'`]?(?:https?|wss?)://([\w.-]+)""",
     re.IGNORECASE)
+# An event attribute with code in it, in the page's HTML or in HTML its script puts together. Not `onClick=${…}`, which
+# a library's template takes for a function.
+_EVENTS = (r"abort|(?:dbl|aux)?click|contextmenu|change|(?:before)?input|submit|reset|invalid|select|focus(?:in|out)?|blur|key(?:down|up|press)|"
+           r"(?:mouse|pointer)(?:down|up|move|over|out|enter|leave|cancel)|touch(?:start|end|move|cancel)|drag(?:start|end|enter|leave|over)?|drop|"
+           r"wheel|scroll(?:end)?|load(?:start|end|eddata|edmetadata)?|error|(?:before)?toggle|close|cancel|copy|cut|paste|play(?:ing)?|pause|ended|"
+           r"canplay(?:through)?|timeupdate|animation(?:start|end|iteration)|transition(?:start|run|end)|begin|end|repeat")
+_ATTRIBUTE = re.compile(rf"""<[a-z][\w:-]*(?=\s)(?:[^<>"']|"[^"]*"|'[^']*'){{0,400}}?\s(on(?:{_EVENTS}))\s*=\s*(?!["']?\$?\{{)""", re.IGNORECASE)
 _lock = threading.Lock()
 
 
@@ -98,11 +109,19 @@ def read_json(path: Path, default):
 
 
 def write_whole(path: Path, text: str) -> None:
-    """The new file or the old one, never half of it: the app may be reading."""
+    """The new file or the old one, never half of it: the app may be reading, or the power may go. It's on the disk
+    before it takes the old one's place, or a power cut could leave an empty file there."""
     temporary = path.with_name(f".{path.name}.{secrets.token_hex(4)}")
-    temporary.touch(mode=0o600)
-    temporary.write_text(text, encoding="utf-8")
-    temporary.replace(path)
+    try:
+        temporary.touch(mode=0o600)
+        with open(temporary, "w", encoding="utf-8") as file:
+            file.write(text)
+            file.flush()
+            os.fsync(file.fileno())
+        temporary.replace(path)
+    except BaseException:
+        temporary.unlink(missing_ok=True)
+        raise
 
 
 def _kept(home: Path, artifact: str) -> dict:
@@ -141,6 +160,28 @@ def _keep_deleted(home: Path, gone: list[dict]) -> None:
     write_whole(_deleted_file(home), json.dumps(gone[-MAX_DELETED:], ensure_ascii=False))
 
 
+@contextlib.contextmanager
+def new_data(home: Path):
+    """A database for an artifact that isn't there yet: `save` moves it in with the page. Its tables are made
+    first, and half an artifact would stand in the way of the next try."""
+    root(home).mkdir(mode=0o700, parents=True, exist_ok=True)
+    made = root(home) / f".new-{secrets.token_hex(4)}.db"
+    made.touch(mode=0o600)
+    try:
+        yield made
+    finally:
+        made.unlink(missing_ok=True)
+
+
+@contextlib.contextmanager
+def kept_already(what: str):
+    """After a change is saved. What fails here is only logged: whoever hears that it failed makes the change again."""
+    try:
+        yield
+    except Exception as error:  # noqa: BLE001 - as above
+        log.warning("usual-bot: an artifact changed, but %s: %s", what, type(error).__name__)
+
+
 def missing(home: Path, artifact: str) -> str:
     # A routine that updates one mustn't bring it back.
     if any(gone["id"] == artifact for gone in deleted(home)):
@@ -172,6 +213,9 @@ def about(home: Path, artifact: str) -> dict:
         "updated_at": at,
         "by": by,
         "page_revision": kept.get("page_revision") or 0,
+        # The `window.artifact` its page was written for (`Web/shared/artifactFrame.ts`). An app with an older one says
+        # to update instead of running it. Every page needs the first, until a plugin that offers more says otherwise.
+        "needs": kept.get("needs") or 1,
         "data_revision": artifact_data.revision(data),
         "pinned": kept.get("pinned") is True,
         "wake": kept.get("wake") is True,
@@ -211,6 +255,12 @@ def checked_page(text) -> str:
         raise Refused("page has to be the whole HTML page.")
     if len(text.encode("utf-8")) > MAX_PAGE:
         raise Refused(f"The page is over {MAX_PAGE // 1024 // 1024} MB. Keep what it shows in its data.")
+    # A row shown as HTML could bring either in and act for the user, so the app's frame runs neither.
+    if attribute := _ATTRIBUTE.search(text):
+        raise Refused(f"The page has {attribute[1]}= in its HTML, and such attributes don't run here. Set the element's {attribute[1].lower()} "
+                      "in the script, or use addEventListener, and put text from the data in with textContent.")
+    if "data-hermes-send" in text:
+        raise Refused("data-hermes-send only works in a widget. In the script, call window.hermes.send from the element's onclick.")
     return text
 
 
@@ -235,21 +285,18 @@ def out_of_reach(text: str, sites) -> list[str]:
     return sorted({host.lower() for host in _LOADED.findall(text)} - known)[:10]
 
 
-def save(home: Path, artifact: str, by: dict, *, name=None, icon=None, text: str | None = None, sites: dict[str, str] | None = None) -> dict:
+def save(home: Path, artifact: str, by: dict, *, name=None, icon=None, text: str | None = None, sites: dict[str, str] | None = None, data: Path | None = None) -> dict:
     """Writes what's given and leaves the rest. A site you answered about keeps your answer, and one the Bot
-    no longer asks for is forgotten."""
+    no longer asks for is forgotten. ``data``: a new one's (`new_data`). It's all there or not at all."""
     place = folder(home, artifact)
     with locked(home):
         known = exists(home, artifact)
+        if known and data is not None:
+            raise Refused(f"{artifact!r} was made just now, by another call. Look at it with artifact_data before you change it.")
         if not known and len(ids(home)) >= MAX_ARTIFACTS:
             raise Refused(f"There are {MAX_ARTIFACTS} artifacts already. Ask the user to delete some in your Space.")
         now = time.time()
         kept = _kept(home, artifact) if known else {"made_at": now}
-        place.mkdir(mode=0o700, parents=True, exist_ok=True)
-        (place / "data.db").touch(mode=0o600)
-        if text is not None:
-            write_whole(place / "page.html", text)
-            kept["page_revision"] = int(kept.get("page_revision") or 0) + 1
         if name:
             kept["name"] = " ".join(str(name).split())[:60]
         if icon in ICONS:
@@ -257,7 +304,21 @@ def save(home: Path, artifact: str, by: dict, *, name=None, icon=None, text: str
         if sites is not None:
             before = kept.get("sites") or {}
             kept["sites"] = {host: {"why": why, "state": before.get(host, {}).get("state", "asked")} for host, why in sites.items()}
-        _keep(home, artifact, _changed(kept, by, now))
+        if not known:
+            shutil.rmtree(place, ignore_errors=True)  # Without its artifact.json it's what a power cut left.
+        try:
+            place.mkdir(mode=0o700, parents=True, exist_ok=True)
+            if data is not None:
+                data.replace(place / "data.db")
+            (place / "data.db").touch(mode=0o600)
+            if text is not None:
+                write_whole(place / "page.html", text)
+                kept["page_revision"] = int(kept.get("page_revision") or 0) + 1
+            _keep(home, artifact, _changed(kept, by, now))
+        except BaseException:
+            if not known:
+                shutil.rmtree(place, ignore_errors=True)
+            raise
         if not known and any(gone["id"] == artifact for gone in deleted(home)):
             _keep_deleted(home, _others_deleted(home, artifact))
     return about(home, artifact)
@@ -274,7 +335,7 @@ def _changed(kept: dict, by: dict, now: float) -> dict:
 
 def touched(home: Path, artifact: str, by: dict) -> None:
     """Its data changed."""
-    with locked(home):
+    with kept_already("not who changed it"), locked(home):
         if exists(home, artifact):
             _keep(home, artifact, _changed(_kept(home, artifact), by, time.time()))
 

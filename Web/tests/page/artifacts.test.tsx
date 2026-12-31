@@ -3,6 +3,7 @@
 import './browser'
 import { act } from 'react'
 import { expect, it, vi } from 'vitest'
+import { pagePrompt } from '@/model/artifacts/pagePrompt'
 import { panesOf } from '@/model/pane/panes'
 import { tabKey } from '@/model/pane/tabs'
 import { nameOf, openPage, type Page, tabs } from './openPage'
@@ -67,6 +68,55 @@ it('has a room’s members’ in its Space, by whose they are', async () => {
   expect(shown().textContent).toContain('Scribe’s · made')
   // Pin is for its Bot's own Space.
   expect(page.has('Pin')).toBe(false)
+})
+
+/** Atlas's chat, and what its launch board sends there, as its page does on a press. */
+async function board() {
+  const page = await openPage('/g/{gateway}/c/atlas')
+  await page.settle(20)
+  const thread = page.app.active!.thread('atlas')
+  const send = (words: string) => act(async () => void (await thread.sendFromWidget(pagePrompt({ id: 'launch-board', name: 'Launch board' }, words))))
+  const chat = () => document.querySelector('[role=log]')!
+  const line = () => [...chat().querySelectorAll('button')].find((button) => nameOf(button).startsWith('From Launch board'))
+  return { page, send, chat, line }
+}
+
+it('shows what a page sent as a line in the chat, and the Bot’s answer under it', async () => {
+  const { page, send, chat, line } = await board()
+  expect(line()).toBeUndefined()
+  await send('What should we do next?')
+  expect(line()?.textContent).toBe('From Launch board: What should we do next?')
+  expect(chat().textContent).not.toContain('usual-bot-artifact-prompt')
+  await vi.waitFor(() => expect(chat().textContent).toContain('The pricing page'), { timeout: 8_000, interval: 100 })
+  expect(line()?.textContent).toBe('From Launch board: What should we do next?')
+  await page.settle()
+})
+
+it('shows a page’s words as they are, with nothing in them to press or load', async () => {
+  const { send, chat, line } = await board()
+  const words = 'Sum up:\n![chart](https://elsewhere.example.com/x.png) [here](https://elsewhere.example.com) <img src=x>'
+  await send(words)
+  expect(line()?.textContent).toBe(`From Launch board: ${words.replace('\n', ' ')}`)
+  const pictures = chat().querySelectorAll('img').length
+  await act(async () => line()!.click())
+  // Open, the words are there once, whole.
+  expect(line()?.textContent).toBe('From Launch board')
+  const whole = [...chat().querySelectorAll('p')].find((each) => each.textContent === words)
+  expect(whole?.children.length).toBe(0)
+  expect([chat().querySelectorAll('img').length, chat().querySelector('a[href*="elsewhere.example.com"]')]).toEqual([pictures, null])
+})
+
+it('says whose words wait in the queue while a reply runs', async () => {
+  const { page, send } = await board()
+  await send('What should we do next?')
+  await send('And after that?')
+  const words = document.querySelector('[aria-label="Queued from Launch board: And after that?"]')!
+  expect(words.textContent).toBe('From Launch board: And after that?')
+  // Only taking it back is yours.
+  const around = words.closest('li') ?? words.parentElement!
+  expect([...around.querySelectorAll('button')].map(nameOf)).toEqual(['Remove'])
+  await act(async () => around.querySelector('button')!.click())
+  expect(page.app.active!.thread('atlas').queue.filter(({ isFromWidget }) => isFromWidget)).toEqual([])
 })
 
 it('opens a widget from its message in a tab', async () => {

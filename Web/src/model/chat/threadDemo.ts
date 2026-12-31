@@ -10,6 +10,7 @@ import { field, uuid } from '@/gateway/json'
 import { type Attachment, attachmentKind, type AttachmentRef } from '@/model/chat/attachment'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import type { ConnectionTarget } from '@/model/apps/connectionTarget'
+import { readPagePrompt } from '@/model/artifacts/pagePrompt'
 import { isResolved } from '@/model/chat/connectionRequest'
 import { goalStep } from '@/model/chat/gatewayTurn'
 import { goalWhileReplying, makeGoal } from '@/model/chat/goal'
@@ -161,10 +162,17 @@ export class ThreadDemo {
     this.playDemoScript(machine ? setUpScript(machine) : replyScript)
   }
 
-  /** The demo: the Bot rewrites the widget's page, with no words in the chat. */
+  /** The demo: the Bot rewrites the widget's page, with no words in the chat. What an artifact's page sent is a line there, and gets an answer. */
   playDemoWidgetTurn(this: ChatThread, prompt: string) {
-    this.state.beginTurn()
+    const page = readPagePrompt(prompt)
     this.widgetTurnRunning = true
+    if (page) {
+      this.state.promptLocally({ kind: 'pagePrompt', ...page })
+      this.update()
+      if (!this.demoAnswers?.(page.text)) this.playDemoScript(replyScript)
+      return
+    }
+    this.state.beginTurn()
     this.update()
     this.playDemoScript(widgetScript, (type) => {
       if (type === 'message.complete') this.demoWidgetAnswered?.(prompt)

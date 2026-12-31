@@ -2,7 +2,7 @@
  * An artifact in its tab: a thin bar with when it was last updated, Pin and a menu, and under it the page, which
  * fills the rest. In the page's place it says what it is instead: being made, deleted, or stopped working.
  */
-import { CircleAlert, Ellipsis, Globe, LoaderCircle, Pin, Trash2, WifiOff, Wrench } from 'lucide-react'
+import { CircleAlert, CircleArrowUp, Ellipsis, Globe, LoaderCircle, Pin, Trash2, WifiOff, Wrench } from 'lucide-react'
 import { useRef } from 'react'
 import { AgentAvatar } from '@/components/avatar/AgentAvatar'
 import { IconButton } from '@/components/IconButton'
@@ -185,6 +185,8 @@ function Instead({ gateway, contact, tab, owner, page, name }: { gateway: Gatewa
       return <TabNote icon={WifiOff} text={artifactWords.offline} />
     case 'unsupported':
       return <TabNote icon={CircleAlert} text={plugin.isInstalled ? artifactWords.oldPlugin : artifactWords.noPlugin} />
+    case 'newer':
+      return <TabNote icon={CircleArrowUp} title={pageWords.newer(name)} text={artifactWords.newerNote} />
     case 'failed':
       return (
         <TabNote icon={CircleAlert} title={pageWords.failed(name)} text={phase.reason}>

@@ -254,12 +254,12 @@ def _fitting(payload: dict, chat: str, owed: list[str]) -> list[str]:
     return read
 
 
-def present(device: str, chat: str | None, active: bool | None) -> None:
-    """A device's presence report: the chat it has in front of you, and whether you're using it.
+def present(device: str, chat: str | None, active: bool | None, shows: tuple[str, ...] = ()) -> None:
+    """A device's presence report: the chat it has in front of you, whether you're using it, and what its app shows.
 
     A chat left on screen on a device you aren't using (a Mac you walked away from) isn't read, so
     your other devices keep what they show about it. An app from before `active` reads as today."""
-    store.set_open(device, chat, active)
+    store.set_open(device, chat, active, shows)
     if chat and active is not False:
         read_on(device, chat)
 

@@ -4,7 +4,7 @@
  */
 import { type ReactNode, useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
-import { queuedLabel, queuedRowState } from '@/features/composer/QueuedMessages'
+import { queuedFrom, queuedFromLabel, queuedLabel, queuedRowState } from '@/features/composer/QueuedMessages'
 import { firstQueued, type QueueGroup, queueGroups } from '@/features/composer/queueGroups'
 import { refName } from '@/model/chat/attachment'
 import type { ChatThread } from '@/model/chat/ChatThread'
@@ -55,12 +55,12 @@ function Queued({ thread, message }: { thread: ChatThread; message: QueuedMessag
   const theme = useTheme()
   const can = queuedRowState(thread, message)
   const files = queuedFiles(message).map((ref) => shownFileName(refName(ref)))
+  const from = queuedFrom(message)
   return (
     <View style={styles.message}>
-      <NotSaidYet label={message.isFromWidget ? 'Queued from a widget' : queuedLabel(message)}>
-        {message.isFromWidget ? (
-          // What a widget asks is for the Bot, as when it's sent at once: only taking it back is yours.
-          <Text style={{ color: theme.secondary, fontSize: 16, fontStyle: 'italic' }}>From a widget</Text>
+      <NotSaidYet label={from ? queuedFromLabel(from) : queuedLabel(message)}>
+        {from ? (
+          <Text style={{ color: theme.secondary, fontSize: 16, lineHeight: 22, fontStyle: 'italic' }}>{from}</Text>
         ) : (
           <>
             {message.text !== '' && <Text style={{ color: isSendingQueued(message) ? theme.secondary : theme.ink, fontSize: 16, lineHeight: 22 }}>{message.text}</Text>}
@@ -76,7 +76,7 @@ function Queued({ thread, message }: { thread: ChatThread; message: QueuedMessag
         )}
       </NotSaidYet>
       <View style={styles.actions}>
-        {!message.isFromWidget && (
+        {!from && (
           <>
             <BarIcon symbol="pencil" label="Edit" hint={can.editHint} disabled={!can.canEdit} onPress={() => thread.editQueued(message)} />
             <BarIcon symbol="arrow.up" label="Send Now" hint={can.sendNowHint} disabled={!can.canSendNow} onPress={() => thread.sendNow(message)} />

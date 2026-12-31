@@ -46,7 +46,7 @@ export function askingSentence(text: string): string | null {
 }
 
 /** Something that starts a turn: your message, or one the Bot was sent. */
-export const startsAskTurn = (item: TranscriptItem) => ['user', 'botMessage', 'botAnswer', 'routine', 'background'].includes(item.content.kind)
+export const startsAskTurn = (item: TranscriptItem) => ['user', 'pagePrompt', 'botMessage', 'botAnswer', 'routine', 'background'].includes(item.content.kind)
 
 /** The ask in a finished chat's newest reply, if it makes one. */
 export function computerAskIn(items: readonly TranscriptItem[], running: boolean): ComputerAsk | null {

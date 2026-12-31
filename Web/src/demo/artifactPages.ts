@@ -33,6 +33,9 @@ export const boardSQL = {
   move: 'UPDATE cards SET place = ? WHERE id = ?'
 }
 
+/** What the board's button sends, which Atlas has an answer to (`artifacts.ts`). */
+export const boardAsk = 'What should we do next?'
+
 export const boardPage = page(
   `#board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 h2{display:flex;justify-content:space-between;margin:0 2px 10px;font-size:13px}
@@ -40,7 +43,8 @@ h2 span{font-weight:400}
 .card{display:block;width:100%;margin-bottom:8px;padding:10px 11px;text-align:left;cursor:pointer;background:var(--card);border:1px solid var(--border);border-radius:12px;overflow-wrap:anywhere}
 .card:hover{border-color:var(--muted-foreground)}
 .card span{display:block;margin-top:2px;font-size:12.5px}
-footer{margin-top:14px;font-size:12.5px}
+footer{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:14px;font-size:12.5px}
+footer button{padding:6px 12px;cursor:pointer;color:var(--foreground);background:none;border:1px solid var(--border);border-radius:99px}
 nav{display:none}
 @media (max-width:440px){
 nav{display:flex;gap:6px;margin-bottom:14px}
@@ -50,12 +54,17 @@ nav button[aria-pressed=true]{background:var(--border);color:inherit;font-weight
 #board h2,#board section:not(.shown){display:none}
 .card{margin-bottom:10px;padding:14px 16px;border-radius:16px;font-size:16px}
 .card span,footer{font-size:14px}
+footer button{min-height:44px;padding:0 16px}
 }`,
   `<nav id="stages"></nav>
 <main id="board"></main>
-<footer class="quiet">Press a card to move it on.</footer>`,
+<footer class="quiet"><span>Press a card to move it on.</span><button id="ask">Ask Atlas what’s next</button></footer>`,
   `const stages = ["To do", "Doing", "Done"];
 let shown = 0;
+$("ask").onclick = async () => {
+  const sent = await hermes.send("${boardAsk}");
+  $("note").textContent = sent.ok ? "Atlas answers in the chat." : sent.message || "That didn’t go. Try again in a moment.";
+};
 async function load() {
   const cards = await artifact.query("${boardSQL.read}");
   // A narrow screen shows one stage at a time.

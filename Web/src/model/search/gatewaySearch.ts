@@ -3,6 +3,7 @@
  * search as its answers arrive.
  */
 import { field, rows, str } from '@/gateway/json'
+import { isPagePromptPiece } from '@/model/artifacts/pagePrompt'
 import { steerClose, steerOpen, steerPrefix } from '@/model/chat/gatewayTurn'
 import { fold, type MessageHit, type MessageSearch, type TextRange } from '@/model/search/messageSearch'
 import { Observable } from '@/model/observable'
@@ -42,6 +43,8 @@ export function gatewayHit(result: GatewaySearchResult, contactId: string, query
   // Only your messages are stored wrapped; a reply quoting the wrapper keeps it.
   const parsed = result.role === 'user' ? withoutSteerMarker(parseSnippet(result.snippet)) : parseSnippet(result.snippet)
   if (parsed.text === '') return null
+  // What an artifact's page sent, or the plugin about one, is stored as yours too.
+  if (result.role === 'user' && (isPagePromptPiece(parsed.text) || /<\/?usual-bot-artifact-changes/.test(parsed.text))) return null
   // Hermes's LIKE fallback marks nothing; show the query's words instead.
   const matches = parsed.matches.length ? parsed.matches : query.rangesIn(parsed.text)
   // The loaded message is searched without its links' addresses (`plainMessage`), whole or left open by the cut.

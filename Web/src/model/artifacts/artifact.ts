@@ -36,6 +36,8 @@ export interface Artifact {
   /** Goes up when the page is written again, and what the data is at. */
   pageRevision: number
   dataRevision: string
+  /** The version of `window.artifact` its page was written for (`artifactVersion`). */
+  needs: number
   isPinned: boolean
   /** The Bot hears about your changes (Settings › Labs). */
   wakesBot: boolean
@@ -96,6 +98,7 @@ export function parseArtifact(value: unknown): Artifact | null {
     by: parseAuthor(field(value, 'by')),
     pageRevision: num(field(value, 'page_revision')) ?? 0,
     dataRevision: str(field(value, 'data_revision')) ?? '',
+    needs: num(field(value, 'needs')) ?? 1,
     isPinned: field(value, 'pinned') === true,
     wakesBot: field(value, 'wake') === true,
     sites: rows(field(value, 'sites')).flatMap((site) => parseSite(site) ?? []),

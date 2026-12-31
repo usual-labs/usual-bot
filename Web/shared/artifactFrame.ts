@@ -1,8 +1,13 @@
 /**
  * The document an artifact runs in, served by our server at `artifactFramePath`. It's an inline widget's frame
- * (`widgetFrame.ts`: sandboxed, no origin of its own, one private port to the app) with two differences: the
- * page has its data through `window.artifact`, and it loads from far fewer places. What you type in an artifact
- * is kept, so the page can only reach the code libraries below and the sites you let it.
+ * (`widgetFrame.ts`: sandboxed, no origin of its own, one private port to the app) with three differences:
+ *
+ * - The page has its data through `window.artifact`.
+ * - It loads from far fewer places. What you type in an artifact is kept, so the page can only reach the code
+ *   libraries below and the sites you let it.
+ * - Only its scripts act, never its HTML. A routine fills it with words from emails and the web, and a page that
+ *   shows a row as HTML would let those words write to the Bot at your next tap: so no `onclick`, and no
+ *   `data-hermes-send`. The plugin refuses a page with either (`checked_page` in `artifacts.py`).
  *
  * The plugin's guide tells Bots what a page can do (`Integrations/usual-bot/skills/artifacts/SKILL.md`): change
  * the two together.
@@ -31,6 +36,7 @@ export function artifactFramePolicy(sites: readonly string[]): string {
   return [
     "default-src 'none'",
     `script-src 'unsafe-inline' 'unsafe-eval' blob: data:${both}`,
+    "script-src-attr 'none'",
     `style-src 'unsafe-inline' data:${both}`,
     `font-src data:${both}`,
     `connect-src data: blob:${both}`,
@@ -43,6 +49,12 @@ export function artifactFramePolicy(sites: readonly string[]): string {
     "frame-ancestors 'self'"
   ].join('; ')
 }
+
+/**
+ * What this app's `window.artifact` offers. It goes up when a page can use something an older app doesn't have; the
+ * plugin then says of each page which it needs (`needs`), and an app with less says to update instead of running it.
+ */
+export const artifactVersion = 1
 
 /** SQL and the values for its `?`s. */
 export type ArtifactStatement = [sql: string, params: unknown]
@@ -84,7 +96,7 @@ var id=next++;asks[id]=[yes,no];say(port,{type:"ask",id:id,statements:list,write
 function statement(sql,params){return[String(sql),params==null?null:params]}
 function records(a){var c=a.columns||[];return(a.rows||[]).map(function(r){var o={};c.forEach(function(n,i){o[n]=r[i]});return o})}
 function change(a){return{changes:a.changes||0,lastId:a.last_id==null?null:a.last_id,rows:records(a)}}
-define(window,"artifact",{value:Object.freeze({
+define(window,"artifact",{value:Object.freeze({version:${artifactVersion},
 query:function(sql,params){return ask([statement(sql,params)],false).then(function(a){return records(a[0])})},
 run:function(sql,params){return ask([statement(sql,params)],true).then(function(a){return change(a[0])})},
 batch:function(list){return ask(Array.from(list,function(s){return Array.isArray(s)?statement(s[0],s[1]):statement(s)}),true).then(function(a){return a.map(change)})},
@@ -101,7 +113,8 @@ if(t&&t!==window){if(t.tagName==="SCRIPT")failed("Couldn’t load "+t.src,0)}els
 apply(listen,window,["unhandledrejection",function(e){failed(e.reason,0)}]);
 apply(listen,window,["load",function(){say(port,{type:"loaded"})}]);
 `,
-  follows: ''
+  follows: '',
+  clicked: ''
 })
 
 /** The app's look, as the guide names it: a widget's, with the page's own ground and room round the content. */

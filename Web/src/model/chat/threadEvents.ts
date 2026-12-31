@@ -195,7 +195,7 @@ export class ThreadEvents {
         // Gone with a reload, or replaced by a newer one with its own time.
         const item = this.state.items.find((each) => each.content === content)
         if (!item) return
-        this.state.removeNotice(item.id)
+        this.state.removeLine(item.id)
         this.update()
       }, content.fades)
     }
