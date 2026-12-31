@@ -11,8 +11,8 @@ import * as idleTime from '@/lib/idle'
 import { updateTimes, updateWait } from '@/model/checkup/updateWait'
 import { openPage } from './openPage'
 
-const newer = { state: 'ready' as const, version: '0.24.1', words: 'Faster chat list', isBack: false }
-const older = { state: 'ready' as const, version: '0.24.0', words: 'Rooms', isBack: true }
+const newer = { state: 'ready' as const, version: '0.24.1', isBack: false }
+const older = { state: 'ready' as const, version: '0.24.0', isBack: true }
 const card = () => document.querySelector<HTMLElement>('section[aria-label^="Usual Bot 0.24"]')
 const question = () => document.querySelector<HTMLElement>('[role=alertdialog]')
 const restarts = () => desk.did.filter(([what]) => what === 'installUpdate').length
@@ -59,7 +59,7 @@ describe('an update that’s ready', () => {
     const page = await open()
     await desk.fire('onUpdate', newer)
     expect(card()).toBeNull()
-    expect(full()?.textContent).toBe('Update Usual BotUsual Bot 0.24.1 is ready. Use it now, or get it when you quit.Faster chat listNot NowUpdate')
+    expect(full()?.textContent).toBe('Update Usual BotUsual Bot 0.24.1 is ready.\nUpdate now, or you’ll automatically get it when you quit.Not NowUpdate')
     await press(full()!, 'Update')
     expect(full()?.textContent).toBe('Updating…Usual Bot starts again in a moment.')
     await page.settle(20)

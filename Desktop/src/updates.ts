@@ -122,7 +122,7 @@ export class Updates {
   }
 
   /** What this Mac should have instead of what it has. */
-  private async ask(): Promise<{ version: string; words: string; isBack: boolean } | null> {
+  private async ask(): Promise<{ version: string; isBack: boolean } | null> {
     const { version, settings, ask = fetch } = this.options
     const url = new URL(this.feed)
     url.searchParams.set('version', version)
@@ -139,9 +139,9 @@ export class Updates {
     if (!answer.ok) throw new Error(`The update service answered ${answer.status}.`)
     if (!isCounted) settings.set({ counted: { day: today, version } })
     if (answer.status === 204) return null
-    const { name, notes } = (await answer.json()) as { name?: unknown; notes?: unknown }
+    const { name } = (await answer.json()) as { name?: unknown }
     if (typeof name !== 'string' || !/^\d+\.\d+\.\d+$/.test(name)) throw new Error('The update service’s answer made no sense.')
-    return { version: name, words: typeof notes === 'string' ? notes.slice(0, 300) : '', isBack: isOlder(name, version) }
+    return { version: name, isBack: isOlder(name, version) }
   }
 
   private get feed(): string {
