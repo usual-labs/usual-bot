@@ -79,7 +79,7 @@ function WaitingCard({ row, isOnline, open }: { row: WaitingRow; isOnline: boole
   return (
     <View style={[styles.card, { backgroundColor: theme.group }]}>
       <View style={styles.asked}>
-        <ContactAvatar contact={row.avatar ?? row.contact} members={[]} size={36} showsStatus={false} />
+        <ContactAvatar contact={row.avatar ?? row.contact} members={[]} size={picture} showsStatus={false} />
         <View style={styles.asking}>
           <Text style={{ color: theme.ink, fontSize: 16, lineHeight: 21 }}>{row.title}</Text>
           {row.detail && <Text style={[styles.detail, { color: theme.secondary }]}>{row.detail}</Text>}
@@ -106,6 +106,8 @@ function WaitingCard({ row, isOnline, open }: { row: WaitingRow; isOnline: boole
   )
 }
 
+const picture = 36
+
 const styles = StyleSheet.create({
   entry: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
   title: { flex: 1, fontSize: 17, fontWeight: '500' },
@@ -114,7 +116,8 @@ const styles = StyleSheet.create({
   words: { fontSize: 15, lineHeight: 21, textAlign: 'center' },
   card: { borderRadius: 28, borderCurve: 'continuous', padding: 14, gap: 12 },
   asked: { flexDirection: 'row', gap: 12 },
-  asking: { flex: 1, gap: 3 },
+  // One line is beside the picture's middle; more start at its top.
+  asking: { flex: 1, gap: 3, minHeight: picture, justifyContent: 'center' },
   detail: { fontSize: 14, lineHeight: 19 },
   buttons: { flexDirection: 'row', gap: 10 }
 })
