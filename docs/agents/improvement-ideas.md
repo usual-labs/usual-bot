@@ -103,6 +103,8 @@
   and `/heartbeat`, which come in the same `session.control` snapshot.
 - **Paths in a reply that open, on iPhone too.** On the Mac a file's path in a code span opens it
   (`pathInCode`); the iPhone's code spans don't act on a tap yet. A folder would need a file list, on both.
+- **Artifacts, what's left:** Space on the iPhone; two side by side; earlier versions of a page; sharing one by a link; and
+  acting in the Bot's browser from its tab, which is watch-only.
 - **Widgets in rooms that talk back.** Hermes has no hidden room turn, and a room's message goes to
   members, so `window.hermes.canSend` is false in rooms. It would need a hidden `groups` send and a
   rule for which member answers.

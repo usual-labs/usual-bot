@@ -3,7 +3,7 @@
  * tapped it, a link to open, and a prompt for its Bot, which goes only right after a tap (`evaluateWidgetIntent`).
  */
 import type { WidgetFrameMessage } from '@shared/widgetFrame'
-import { evaluateWidgetIntent, undelivered, type WidgetAck } from '@/model/chat/widgetIntent'
+import { evaluateWidgetIntent, tappedJustNow, undelivered, type WidgetAck } from '@/model/chat/widgetIntent'
 
 export interface PageLinkHost {
   /** The chat the page's prompts go to; `null` in a room, where it can't talk back. */
@@ -29,6 +29,8 @@ export class PageLink {
   /** When the page last had a prompt let through, and the tap it used. */
   private lastSent: number | null = null
   private spentTap: number | null = null
+  /** The tap that opened the last link. */
+  private openedTap: number | null = null
 
   constructor(private readonly host: PageLinkHost) {}
 
@@ -43,8 +45,11 @@ export class PageLink {
         this.tappedAt = this.now
         return
       case 'open': {
+        // A script can ask for one too, with anything in its address: only what you tapped opens, and once.
         const url = openableURL(String(message.url))
-        if (url) this.host.open(url)
+        if (!url || !tappedJustNow(this.now, this.tappedAt) || this.tappedAt === this.openedTap) return
+        this.openedTap = this.tappedAt
+        this.host.open(url)
         return
       }
       case 'send': {

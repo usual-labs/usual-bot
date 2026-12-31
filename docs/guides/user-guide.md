@@ -17,6 +17,7 @@ iPhone unless a section says otherwise.
 - [A Bot's computer](#a-bots-computer)
 - [A Bot's browser](#a-bots-browser)
 - [A Bot's terminal (Mac)](#a-bots-terminal-mac)
+- [Artifacts](#artifacts)
 - [Rooms](#rooms)
 - [A Bot's profile: routines, skills, apps, vault, allowed, phone and machine](#a-bots-profile-routines-skills-apps-vault-allowed-phone-and-machine)
 - [Quick message (Mac)](#quick-message-mac)
@@ -98,9 +99,9 @@ list. Pinned chats come first, in the order you put them, then the rest by their
 Every Bot has a pane of its own on the right of its chat, for what it made and what it's working on.
 Open it with the button beside the call button, or ⌥⌘S. It works in tabs, as a browser does:
 
-- **Space** is always the first tab: the Bot's files, pictures and links from this chat, and its side chats, newest first and
-  each once. Click a file to open it as a tab, or a link to open it in your browser. Right-click an item, or
-  use its **…**, for **Quick Look**, **Save As** and **Show in Chat**.
+- **Space** is always the first tab: the Bot's [artifacts](#artifacts), then the files, pictures and links from this
+  chat, and its side chats, newest first and each once. Click a file to open it as a tab, or a link to open it in your
+  browser. Right-click an item, or use its **…**, for **Quick Look**, **Save As** and **Show in Chat**.
 - **+** (⌘T) opens another: a **[Side Chat](#side-chats-mac)**, the Bot's **Browser** and **Computer**, a **Terminal**, the commands the Bot ran, and its **Profile**. Clicking the Bot's name opens the
   profile too.
 - **Files** you click in the chat open as tabs, and so does a file's path in a Bot's reply.
@@ -112,10 +113,14 @@ working in. While you work in the chat, ⌘W closes the window as always.
 Right-click a tab and choose **Open in New Window**, or drag it out of the pane, to give it a window of its
 own. **Move Back to Pane** at the top of that window returns it; closing the window closes the tab.
 
+A Bot can open a tab too: something it just made, a file, or its browser or computer to watch. The pane opens by
+itself only when you're in that chat, just asked the Bot for something, and the window has room beside the chat. Your
+typing stays in the message box. Otherwise the tab waits, with a blue dot on it and on the pane's button.
+
 Each Bot keeps its own tabs, on this Mac, until you sign out of the gateway. In a narrow window the pane
 covers the chat; the button at its top right puts it away.
 
-A room's pane has its Space, **Room Details** and the files you open.
+A room's pane has its Space, **Room Details**, and the files and artifacts you open.
 
 ### Side chats (Mac)
 
@@ -132,7 +137,7 @@ knows, so with a long chat it uses more than a short one would.
 ![A side chat with Tutor on the Mac, beside the main chat](../screenshots/mac-side-chat.png)
 
 Side chats are on your other Macs too. On iPhone they don't show yet: when one needs you, **Waiting on You**
-says so, and you answer it on your Mac. A notification on iPhone about a side chat's reply opens the main chat.
+says so, and you answer it on your Mac. A side chat's reply doesn't notify your iPhone.
 
 ### A chat in its own window (Mac)
 
@@ -293,9 +298,10 @@ These need the gateway: offline, they're greyed out and say why.
   2026-12-09.tar.gz". Hermes packs it first, which can take a while for a Bot with long chats; then
   the Mac asks where to save it, and iPhone opens the share sheet. It needs Hermes 1.0, and doesn't show on
   older versions.
-- **What's in it:** the Bot's settings, SOUL.md, memory, skills, routines and chats. Hermes leaves
-  out its keys and sign-ins, and blanks secrets it finds in text files. The main Bot's backup has no
-  chats either. It still holds what your Bot knows about you, so keep it private.
+- **What's in it:** the Bot's settings, SOUL.md, memory, skills, routines, [artifacts](#artifacts) with their data, and
+  chats. Hermes leaves out its keys and sign-ins, and blanks secrets it finds in text files. The main Bot's backup has no
+  chats either. It still holds what your Bot knows about you, so keep it private. The main Bot's artifacts are only in a
+  backup made here: `hermes profile export default` leaves them out.
 - **Restore from a Backup** at the bottom of New Bot makes a new Bot from a backup file, `.tar.gz`
   or `.tgz`, including one made with `hermes profile export`. It's named from the file; change the
   name before you restore. A name a Bot already has is refused, so restoring never changes a Bot
@@ -439,7 +445,9 @@ sending also puts the keyboard away, and so does a tap anywhere in the chat; tap
   its message, as in Hermes's desktop app. Use it right there; it takes the chat's colours, light or
   dark. Links in it open in your browser. Bots in rooms know how to make them, and so do Bots in chats
   once the [Usual Bot plugin](#the-usual-bot-plugin) is on your gateway. In the ⌥Space panel a widget
-  shows as a card: open the chat to use it. If its file can't be read, the card says why.
+  shows as a card: open the chat to use it. If its file can't be read, the card says why. On the Mac, **Open in Tab**
+  opens it larger, in the [side pane](#the-side-pane-mac). For something with data to keep, ask for an
+  [artifact](#artifacts).
 - **Widgets that answer back.** A button in a widget can ask the Bot to do something, such as clear
   old logs. That goes to the Bot without showing as your message, and the widget changes when the Bot
   has done it. If the Bot is still replying, it waits in the queue as "From a widget", where you can
@@ -997,9 +1005,9 @@ Bot's name above the chat):
 ## The Usual Bot plugin
 
 Usual Bot's plugin runs on your gateway. It sends notifications to your iPhone, lets you watch a Bot's
-browser, opens a shell for a Bot's terminal, and tells your Bots, in the chats you open in Usual Bot,
-that you're talking through Usual Bot, how to write in a chat (short messages with the answer first,
-unless a Bot's own instructions say otherwise) and what shows there: Markdown, files and widgets. It
+browser, opens a shell for a Bot's terminal, keeps your Bots' [artifacts](#artifacts), and tells your Bots, in the chats
+you open in Usual Bot, that you're talking through Usual Bot, how to write in a chat (short messages with the answer first,
+unless a Bot's own instructions say otherwise) and what shows there: Markdown, files, widgets and artifacts. It
 tells them nothing about you or your device, and does nothing for chats in your other apps. Rooms get
 only the reminder to write like a chat.
 
@@ -1160,6 +1168,38 @@ again. Open as many as you like, each in its own tab.
 The shell needs the [Usual Bot plugin](../../Integrations/usual-bot/README.md) on your gateway. A Bot
 whose commands run in a Docker, SSH or other sandbox has no shell here, because its commands run
 somewhere else; its Commands tab still works. Rooms have no terminal: open the Bot's own chat.
+
+## Artifacts
+
+An artifact is a page a Bot makes for you, with data of its own: a launch board, a signup dashboard, a reading list, a
+form. Ask for one, as in "Keep a board of what's left for the launch". What you tick, type or move is saved. The Bot and
+its routines change the same data, and a page that's open updates by itself.
+
+- **Open it** from its card in the chat. The Mac opens it as a tab of the [side pane](#the-side-pane-mac), beside the
+  chat, and a new one can open by itself; iPhone shows it full screen.
+- **Your changes are saved at once,** and the Bot isn't told. It sees them the next time it looks, so ask it about them.
+- **Keeping it up to date.** Ask for that ("Update it every morning") and the Bot makes a
+  [routine](#a-bots-profile-routines-skills-apps-vault-allowed-phone-and-machine) for it. When one has changed an artifact,
+  a grey line in the chat says so. The bar above the page says when it last changed, and which routine did it.
+- **To change the page,** choose **Ask Atlas to Change It** in its **…** menu and finish the message. If the page stops
+  working, **Ask Atlas to Fix It** sends the Bot what went wrong. Your data stays as it is.
+- **Space,** on the Mac, lists all of a Bot's artifacts, each with a picture of how it last looked here. **Pin** puts one
+  first, and its tab next to Space. iPhone has no list yet: open one from its card.
+- **Other sites.** A page may load scripts, styles and fonts from a few public libraries, and nothing else. One that
+  needs another site asks, with **Allow** and **Don't Allow**, and works without it until you choose. Its menu lists the
+  sites, so you can change your mind.
+- **Delete Artifact** in its menu deletes the page and its data for good, and so does deleting its Bot. A Bot can't delete
+  one itself. There are no earlier versions to go back to.
+- **In a room,** a member's artifact has its card there too. Only the Bot that made it can change its page.
+- **Offline,** it shows what this device last had, and can't be changed. One that needs a library from the web doesn't
+  work until you're back.
+
+To have a Bot react to your changes, turn on **Wake a Bot after you change its artifact** in Settings › Labs. Each
+artifact's menu then has **Wake Atlas after my changes**. Five minutes after your last change the Bot gets one message with
+all of them, also when Usual Bot is closed, and each time costs a turn.
+
+Artifacts are on your gateway, in the folder of the Bot that made them, so every device shows the same ones. They need
+the [Usual Bot plugin](#the-usual-bot-plugin).
 
 ## Rooms
 
@@ -1691,6 +1731,8 @@ same groups. Preferences stay on this device.
   When you've scrolled up and something below waits on you, the button that takes you down says **Needs you**.
   **Posts from X** shows a post a reply links to as a card. It's on unless you turn it off; your device asks X
   for the post, so X sees its address.
+  **Wake a Bot after you change its artifact** adds a switch to each [artifact](#artifacts)'s menu. It's off unless you
+  turn it on, and each time a Bot is woken costs a turn.
 
   On the Mac, **Routines calendar** makes the [Routines page](#a-bots-profile-routines-skills-apps-vault-allowed-phone-and-machine) a calendar instead of a list. It's
   off unless you turn it on. **Calendar** shows a week from today, with each run under **Morning**, **Afternoon** or

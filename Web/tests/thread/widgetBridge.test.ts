@@ -139,11 +139,30 @@ describe('messages from the page', () => {
   })
 
   it('opens only web and mail addresses', () => {
-    const { widget, open } = session()
+    const { widget, open, later } = session()
     const { reply } = answers()
-    for (const url of ['https://hermes.example.com/docs', 'mailto:ops@example.com', 'javascript:alert(1)', 'file:///etc/passwd', '/relative', 'data:text/html,hi']) widget.receive({ type: 'open', url }, reply)
+    for (const url of ['https://hermes.example.com/docs', 'mailto:ops@example.com', 'javascript:alert(1)', 'file:///etc/passwd', '/relative', 'data:text/html,hi']) {
+      later(300)
+      widget.receive({ type: 'tap' }, reply)
+      widget.receive({ type: 'open', url }, reply)
+    }
     expect(open.mock.calls.map(([url]) => url)).toEqual(['https://hermes.example.com/docs', 'mailto:ops@example.com'])
     expect(openableURL('http://100.101.102.103:9119/')).toBe('http://100.101.102.103:9119/')
+  })
+
+  it('opens a link only right after a tap in the page, and one per tap', () => {
+    const { widget, open, later } = session()
+    const { reply } = answers()
+    const link = (n: number) => widget.receive({ type: 'open', url: `https://hermes.example.com/${n}` }, reply)
+    link(1)
+    widget.receive({ type: 'tap' }, reply)
+    link(2)
+    link(3)
+    later(1000)
+    widget.receive({ type: 'tap' }, reply)
+    later(3100)
+    link(4)
+    expect(open.mock.calls).toEqual([['https://hermes.example.com/2']])
   })
 })
 

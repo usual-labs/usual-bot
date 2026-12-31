@@ -153,6 +153,10 @@ React Native and Expo, in `Mobile/`, over the brain in `Web/src/model`. How to w
   iOS sets. `PagePlaces.swift` puts it back on return.
 - **A wide table keeps every sideways swipe**, also at its start: the gesture library can't ask a native
   scroll view where it is. The words around it swipe.
+- **iOS stops a web view's page when it needs the memory**, and leaves it blank. `FrameView` then starts it again, so a page
+  mustn't count on what it only kept in itself.
+- **A page in a frame can go to another address**, which carries out what's in it: the frame's own rules don't cover that. An
+  artifact's `FrameView` has `sites` for it; a widget's hasn't, as those may use the web.
 
 ### The Xcode project
 
@@ -177,4 +181,5 @@ Built and tested without a phone, and not yet used on one:
 - moving over from the Swift app with its own data, and real push through `push.usual.dev` under the app's own bundle ID;
 - the share sheet with a large video (it has 120 MB) and the widgets, which the maintainer chose not to test;
 - a call with the phone locked or with AirPods, Siri after a restart, the camera and code scanner, making a video smaller;
-- a hardware keyboard, light mode, VoiceOver, large text, logging to Health.
+- a hardware keyboard, light mode, VoiceOver, large text, logging to Health;
+- artifacts: the keyboard over a field in one, its page's own scrolling beside the swipe back, and iOS stopping it.

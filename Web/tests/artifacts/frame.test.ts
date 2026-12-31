@@ -71,7 +71,7 @@ function run(page: (window: Record<string, never>) => void) {
     getAttribute() {}
     getBoundingClientRect() {}
   }
-  const window: Record<string, unknown> = { EventTarget, MessagePort, MessageEvent, Document, Element, Reflect, Object, Array, String, Math, JSON, Error, WeakSet, Promise, Date, setTimeout: (act: () => void) => act(), clearTimeout: () => {}, document: new Document(), parent: 'app' }
+  const window: Record<string, unknown> = { EventTarget, MessagePort, MessageEvent, Document, Element, Reflect, Object, Array, String, Math, JSON, Error, WeakSet, Promise, Date, setTimeout: (act: () => void) => act(), clearTimeout: () => {}, document: new Document(), parent: 'app', RTCPeerConnection: class {}, webkitRTCPeerConnection: class {} }
   window.window = window
   Object.setPrototypeOf(window, EventTarget.prototype)
   const script = /<script>([\s\S]*)<\/script>/.exec(artifactFrameHTML)![1]
@@ -106,6 +106,12 @@ describe('what its page can call', () => {
       { changes: 1, lastId: 7, rows: [] },
       [{ changes: 2, lastId: null, rows: [] }, { changes: 1, lastId: 8, rows: [] }]
     ])
+  })
+
+  it('has no WebRTC, which goes past the rules on what it may reach', () => {
+    let left: string[] | null = null
+    run((window) => (left = Object.keys(window).filter((name) => /RTC/.test(name))))
+    expect(left).toEqual([])
   })
 
   it('says why something was refused, and hears when someone else changed the data', async () => {

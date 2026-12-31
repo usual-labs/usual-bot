@@ -155,7 +155,7 @@ class SqlTests(ArtifactCase):
         sqlite3.connect(outside).execute("CREATE TABLE keys (secret)").connection.close()
         for sql in (f"ATTACH '{outside}' AS other", f"VACUUM INTO '{self.home / 'copy.db'}'", "VACUUM", "DETACH main",
                     "PRAGMA journal_mode = WAL", "PRAGMA writable_schema = ON", "PRAGMA max_page_count = 1000000",
-                    "PRAGMA query_only = OFF", "SELECT * FROM pragma_database_list", "CREATE VIRTUAL TABLE t USING csv(filename='/etc/passwd')"):
+                    "PRAGMA query_only = OFF", "SELECT * FROM pragma_database_list", "CREATE VIRTUAL TABLE t USING csv(filename='/private/notes.csv')"):
             with self.subTest(sql):
                 self.refused(sql)
                 with self.assertRaises(Refused):

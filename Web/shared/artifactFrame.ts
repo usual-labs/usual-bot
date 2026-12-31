@@ -75,6 +75,8 @@ if(typeof m.error==="string"){var x=new Error(m.error);if(m.isOffline)excused.ad
 else if(m.type==="changed")heard.slice().forEach(function(f){try{f()}catch(x){failed(x,0)}})`,
   offers: `
 var asks={},heard=[],excused=new WeakSet(),said=0;
+// WebRTC sends past the frame's rules, and no browser has one for it yet.
+["RTCPeerConnection","webkitRTCPeerConnection"].forEach(function(n){delete window[n]});
 function ask(list,writes){return new P(function(yes,no){
 // As JSON, which is how it travels: what JSON can't say is refused here rather than lost.
 try{list=JSON.parse(JSON.stringify(list))}catch(x){no(x);return}

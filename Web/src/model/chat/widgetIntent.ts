@@ -48,6 +48,9 @@ export const widgetIntervalMs = 1000
  */
 export const tapWindowMs = 3000
 
+/** You tapped or pressed a key in the page just before. */
+export const tappedJustNow = (now: number, tappedAt: number | null): boolean => tappedAt !== null && now - tappedAt <= tapWindowMs
+
 /**
  * The gate between a widget's page and the chat, as the desktop app's (`evaluateIntent`) and
  * stricter: an accepted prompt becomes a turn the Bot runs, paid for and unseen, so it needs a tap.
@@ -66,7 +69,7 @@ export function evaluateWidgetIntent(
   const prompt = typeof body === 'string' ? body.trim() : ''
   if (prompt === '') return { refused: { ok: false, error: 'invalid' } }
   if ([...prompt].length > widgetMaxLength) return { refused: { ok: false, error: 'too_long', maxLength: widgetMaxLength } }
-  if (tappedAt === null || now - tappedAt > tapWindowMs || tappedAt === spentTap) {
+  if (!tappedJustNow(now, tappedAt) || tappedAt === spentTap) {
     return { refused: undelivered('needs_tap', 'A widget can send only right after you tap it or press a key in it.') }
   }
   if (lastAccepted !== null && now - lastAccepted < widgetIntervalMs) {

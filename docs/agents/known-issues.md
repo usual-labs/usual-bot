@@ -158,8 +158,9 @@ How the apps are built, and the traps that come with that, are in [mac.md](mac.m
   `hermes plugins validate` warns on the rest. With no public replacement: `request_secret`
   (`tools.skills_tool`'s capture callback, `human_input_request`, `human_wait_window`), the browser
   flags (`hermes_cli.browser_connect`, `config_backend.write_config_key`, `browser_section`), the
-  dashboard routes' `hermes_cli.web_server_chat`, and `session_surface`, the fallback for a gateway
-  chat labelled `local`, which the public `session_source()` can't name. A missing one turns that
+  dashboard routes' `hermes_cli.web_server_chat`, `session_surface`, the fallback for a gateway
+  chat labelled `local`, which the public `session_source()` can't name, and for artifacts `bots.live_delivery` (waking a
+  Bot) and `profiles._DEFAULT_EXPORT_INCLUDE_ROOT` (the main Bot's backup). A missing one turns that
   feature off rather than stopping a turn. 0.23.6 moved `human_wait_window` with no alias, which put
   typing a secret back on the tool's deadline until the plugin tried the new path first. Check the
   validator's import warnings after each Hermes release.
@@ -371,6 +372,18 @@ How the apps are built, and the traps that come with that, are in [mac.md](mac.m
   (`finishTurnElsewhere` in `Web/src/model/chat/threadSideWork.ts` takes the user row before the last
   assistant row). A widget's turn often writes no reply, so a hidden row after that reply skips the
   insert; a typed turn with no reply still has the bug.
+
+## Artifacts
+
+- **A page set on it can still send data out, with WebRTC from a frame it makes itself** (`srcdoc`). No browser
+  keeps a rule for WebRTC yet: Chrome ignores `webrtc 'block'`, and both engines sent packets.
+  `Web/shared/artifactFrame.ts` takes WebRTC from the page, which stops a library that just uses it, but a frame made inside
+  has its own. Accepted: the Bot that wrote the page has the same data, and the web.
+  Everything else tried stays in, in both engines (31 December 2026): going to another address 8 ways, frames in frames,
+  forms, pictures, scripts, `fetch`, beacons, sockets, workers, prefetch and `ping`. Before changing the frame, or
+  `FrameView`'s `sites`, try them again. Asking for a site's address (`dns-prefetch`) wasn't tried.
+- **Each window keeps its own tabs in one place on this Mac,** so with two windows on the same chat the last one to change
+  them wins. A tile's picture taken in another window shows after a relaunch.
 
 ## Bot computer
 
