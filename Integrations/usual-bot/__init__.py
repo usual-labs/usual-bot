@@ -63,7 +63,7 @@ from . import (  # noqa: E402 - after `_older_ran`
 log = logging.getLogger(__name__)
 
 # As in plugin.yaml. The app reads it to offer an update.
-VERSION = "0.23.0"
+VERSION = "0.30.0"
 
 # Outside the package, so a live reload after an update keeps it and only a restart starts it again:
 # which version this Hermes process first ran, and a token for the process, so the app can tell
