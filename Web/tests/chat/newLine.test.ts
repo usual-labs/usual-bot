@@ -220,7 +220,7 @@ describe('a chat that comes on screen before its replies loaded', () => {
       await gateway.answer(asked, 'session.resume', resumed(newer))
       await until(() => thread.isAttached, 'the chat to attach')
     }
-    return { thread, load }
+    return { thread, load, gateway }
   }
   const text = (thread: ChatThread) => {
     const id = lineItem(thread)
@@ -282,6 +282,30 @@ describe('a chat that comes on screen before its replies loaded', () => {
     await load(2)
     expect(text(thread)).toBe('New 1')
     expect(thread.lineLoads).toBe(0)
+  })
+
+  it('isn’t moved by a compaction, which stamps every reply it keeps with its own time', async () => {
+    const { thread, gateway } = await waiting()
+    thread.lastViewed = 2_000_000
+    thread.isVisible = true
+    const asked = gateway.sent.length
+    thread.open('local-chat')
+    await gateway.answer(asked, 'session.resume', {
+      session_id: 'local-chat',
+      running: false,
+      display_messages: [
+        { role: 'user', text: 'Schedule it', timestamp: 1_000 },
+        { role: 'tool', name: 'terminal', timestamp: 9_000.447 },
+        { role: 'assistant', text: 'Done', timestamp: 9_000.447001 },
+        { role: 'user', text: 'Thanks', timestamp: 1_500 },
+        { role: 'assistant', text: 'Any time', timestamp: 9_000.447002 },
+        { role: 'user', text: 'Anything on the news?', timestamp: 8_900 },
+        { role: 'assistant', text: 'The news', timestamp: 9_010 }
+      ]
+    })
+    await until(() => thread.isAttached, 'the chat to attach')
+    expect(text(thread)).toBe('The news')
+    expect(thread.readableItems().find((item) => item.text === 'Done')?.date).toBe(1_000_000)
   })
 
   it('places nothing from a later load', async () => {

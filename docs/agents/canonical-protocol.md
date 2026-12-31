@@ -173,8 +173,13 @@ nothing of Node's. iOS sends an `Origin` with every socket, which changes how a 
   still holds in memory resumes with only what isn't folded (103 of 5,940 rows in one real chat), and
   nothing in the answer says there's more. `session.transcript` pages through all of it. The apps read
   the first row once for a chat on screen, and page back from the newest, skipping what they hold
-  (`threadEarlier.ts`). A row's `row_id` changes when a compaction carries it over and its `timestamp`
-  doesn't, so either says it's the same message.
+  (`threadEarlier.ts`). A row's `row_id` changes when a compaction carries it over. Your messages keep
+  their `timestamp`, so either says it's the same message.
+- **A compaction can stamp every reply it keeps with its own time.** Seen in a real store on 31 December
+  2026: one reply from 19:22 was stored again at 22:02, 00:01 and 02:01, each time with that time, as were
+  all the replies and tool calls kept with it. So replies read hours before were newer than the read time, and
+  the NEW line went above them. `parseHistory` puts them back at the time of what they answer
+  (`rewrittenTimes.ts`); when they were really said isn't sent.
 - **Rooms dismiss with `groups.discard`** when the retry action offers only discard, which needs the
   turn's `member_id` and `execution_generation`. It leaves the room's other replies running.
 
