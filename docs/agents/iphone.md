@@ -82,6 +82,9 @@ React Native and Expo, in `Mobile/`, over the brain in `Web/src/model`. How to w
 - **Screens go only to the native build they were made for** (`runtimeVersion` is a fingerprint of what's
   native, `fingerprint.config.js`). The release's number doesn't count, or every release would need an install.
   `node scripts/new-install.mjs origin/main` says whether a branch needs one, and CI labels its pull request.
+- **A newer build in TestFlight is asked about on the same screen** (`testFlight.ts`), once Apple has approved it for everyone.
+  New screens that are also waiting go first. The app's own build number comes from `Constants.platform.ios`:
+  `expoConfig` has the number of the screens instead. One built on a Mac between releases says `1`, and never asks.
 - **A stopped version goes away by itself**, without asking, in the first quiet moment on the list of chats:
   someone found it broken. What comes back was signed when the stopped one was published, so the page that
   stops it needs no key ([Services/updates](../../Services/updates/README.md)).

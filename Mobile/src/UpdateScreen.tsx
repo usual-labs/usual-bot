@@ -1,6 +1,7 @@
 /**
  * A new version is here (`updates.ts`): use it now, or later. When it brings a newer plugin, the same screen is
- * there as the app starts again, while Hermes gets it (`updateWait.ts`).
+ * there as the app starts again, while Hermes gets it (`updateWait.ts`). One that needs an install is in TestFlight
+ * (`testFlight.ts`), and the screen takes you there.
  */
 import type { NativeStackScreenProps } from '@react-navigation/native-stack'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
@@ -13,6 +14,7 @@ import { useApp } from '@/model/react'
 import { safeWords, watch } from '@/model/watch/watch'
 import { Her, herSize } from './Her'
 import type { Screens } from './screens'
+import { testFlight } from './testFlight'
 import { useTheme } from './theme'
 import { changeOver, putOffUpdate, useIsGoingBack, useNewScreens } from './updates'
 
@@ -20,7 +22,29 @@ type Props = NativeStackScreenProps<Screens, 'Update'>
 
 export function UpdateScreen(props: Props) {
   const [waits] = useState(() => updateWait.isOpen)
-  return waits ? <Waits {...props} /> : <Asks {...props} />
+  const id = useNewScreens()
+  // As it was on opening: what's asked doesn't change under your finger.
+  const [isInstall] = useState(() => id === null && testFlight.newer !== null)
+  return waits ? <Waits {...props} /> : isInstall ? <AsksToInstall {...props} /> : <Asks {...props} />
+}
+
+function AsksToInstall({ navigation }: Props) {
+  const [hasFailed, setFailed] = useState(false)
+  const leave = () => {
+    testFlight.putOff()
+    navigation.goBack()
+  }
+  const open = () =>
+    void testFlight.open().then(leave, (error: unknown) => {
+      watch('problem.testflight', { words: safeWords(error) })
+      setFailed(true)
+    })
+  return (
+    <Full scene={hasFailed ? 'failed' : 'waiting'} from="waiting" title="Update Usual Bot" line={hasFailed ? 'TestFlight didn’t open. Install it from the App Store, then try again.' : 'A new version is ready. This one installs from TestFlight.'} isProblem={hasFailed}>
+      <Choice title="Not Now" onPress={leave} />
+      <Choice title={hasFailed ? 'Try Again' : 'Open TestFlight'} isMain onPress={open} />
+    </Full>
+  )
 }
 
 function Asks({ navigation }: Props) {
@@ -118,6 +142,6 @@ const styles = StyleSheet.create({
   line: { fontSize: 16, lineHeight: 24, textAlign: 'center' },
   under: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 32 },
   buttons: { flexDirection: 'row', gap: 10, paddingHorizontal: 30, minHeight: 50 },
-  button: { flex: 1, minHeight: 50, borderRadius: 25, paddingHorizontal: 20, paddingVertical: 10, alignItems: 'center', justifyContent: 'center' },
+  button: { flex: 1, minHeight: 50, borderRadius: 25, paddingHorizontal: 10, paddingVertical: 10, alignItems: 'center', justifyContent: 'center' },
   words: { fontSize: 17, fontWeight: '600', textAlign: 'center' }
 })

@@ -1225,8 +1225,10 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
 - **The iPhone app ships through TestFlight, and its new screens also through our own Worker; the Mac app
   is a signed download from GitHub that updates itself.** How is in [mac.md](mac.md) (Updates),
   [iphone.md](iphone.md) (Updates) and [Releasing](../guides/releasing.md). The Mac app's updates come
-  from `bot.usual.dev/mac`; the iPhone doesn't say when a newer TestFlight build is out, as only
-  TestFlight installs one.
+  from `bot.usual.dev/mac`.
+- **The iPhone says when a newer TestFlight build is out, and opens TestFlight** (decided 2027-01-01), as only TestFlight
+  installs one and an iPhone without it gets no more screens in silence. Not Now lasts a week for a build, not until the
+  next start as for new screens: iOS starts the app again many times a day.
 - **An iPhone release is a quick update whenever nothing native changed,** new features too: the maintainer wants
   TestFlight only when it's needed (decided 2026-12-29), and knows Apple asks for significant changes to a beta to go through its
   review. A build stops opening after 90 days, so a release after 60 makes a new one.
@@ -1247,7 +1249,7 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
     whoever releases. GitHub's releases are the only changelog. A version sent only to the iPhone has
     none, nor do most before 0.24.0: `scripts/changelog.sh --since <the tag before> --until <its tag>`
     prints what's in one, and `git show v0.24.2:CHANGELOG.md` has those up to 0.7.0.
-- **`/v1/latest` is for TestFlight builds that still ask it.** It asks App Store Connect with an API key
+- **`/v1/latest` says which TestFlight build is the newest**, to the iPhone app and to older builds. It asks App Store Connect with an API key
   held as Worker secrets (a team key with `ASC_ISSUER_ID`, or an individual key without it) and caches
   the answer for an hour. With `BETA_GROUP` naming the external group, it reports the newest build in
   that group whose external state is approved: group membership alone isn't enough, because a build
