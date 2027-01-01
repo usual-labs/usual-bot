@@ -155,7 +155,10 @@ React Native and Expo, in `Mobile/`, over the brain in `Web/src/model`. How to w
 - **React Native loses a page's place when iOS takes the app's picture for the switcher**, and only on pages whose insets
   iOS sets. `PagePlaces.swift` puts it back on return.
 - **A wide table keeps every sideways swipe**, also at its start: the gesture library can't ask a native
-  scroll view where it is. The words around it swipe.
+  scroll view where it is. The words around it swipe. What scrolls sideways in a message has to be a `Sideways`, which
+  the message's swipe waits for: with a plain `ScrollView`, a quick swipe goes to the message.
+  Code that isn't JSON or a diagram is the Markdown package's own view, which can't be one, so there a quick swipe may
+  still go to the message.
 - **iOS stops a web view's page when it needs the memory**, and leaves it blank. `FrameView` then starts it again, so a page
   mustn't count on what it only kept in itself.
 - **A page in a frame can go to another address**, which carries out what's in it: the frame's own rules don't cover that. An

@@ -1,13 +1,13 @@
 /** JSON in a reply: a tree you open and close, or the code as written. */
 import * as Clipboard from 'expo-clipboard'
 import { useState } from 'react'
-import { ScrollView, StyleSheet, Text, View } from 'react-native'
+import { StyleSheet, Text, View } from 'react-native'
 import { announce } from '@/components/announce'
 import { initiallyOpen, isContainer, type JSONNode, jsonRows, opener, summary } from '@/features/thread/jsonTree'
 import { PlainButton } from '../Controls'
-import { asTallAsInside } from '../kit/rows'
 import { Symbol } from '../Symbol'
 import { useTheme } from '../theme'
+import { Sideways } from './Sideways'
 
 export function JSONBlock({ code, tree }: { code: string; tree: JSONNode }) {
   const theme = useTheme()
@@ -54,9 +54,9 @@ export function CodeFrame({ title, code, other, children }: { title: string; cod
           <Text style={tool}>Copy</Text>
         </PlainButton>
       </View>
-      <ScrollView horizontal style={asTallAsInside} contentContainerStyle={styles.inside} showsHorizontalScrollIndicator={false}>
+      <Sideways contentContainerStyle={styles.inside}>
         <View>{children}</View>
-      </ScrollView>
+      </Sideways>
     </View>
   )
 }

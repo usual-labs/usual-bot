@@ -1,11 +1,14 @@
 import '../src/phone/globals'
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { PixelRatio, StyleSheet } from 'react-native'
+import { GestureHandlerRootView } from 'react-native-gesture-handler'
+import { getByGestureTestId } from 'react-native-gesture-handler/jest-utils'
 import * as Clipboard from 'expo-clipboard'
 import type { MenuEntry } from '@/components/menu'
 import { Hold } from '../src/chat/hold'
 import { linkLook } from '../src/chat/linkLook'
 import { runsOf } from '../src/chat/runs'
+import { Swipes } from '../src/chat/Swipes'
 import { Table } from '../src/chat/Table'
 import { columnsOf, fitted, openingZoom, openWidths, replyWidths } from '../src/chat/tableLayout'
 import { piecesOf } from '../src/chat/tables'
@@ -118,6 +121,30 @@ describe('on its card', () => {
     expect(held.map((entry) => entry.kind === 'item' && entry.label)).toEqual(['Copy Table', 'Expand'])
     await act(async () => held[0]!.kind === 'item' && held[0]!.onSelect())
     expect(copy).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('wider than its message', () => {
+  const swipeOf = (id: string) => getByGestureTestId(id) as unknown as { handlerTag: number; config: { enabled?: boolean }; gestureRelations: { blocksHandlers: number[] } }
+
+  it('scrolls before its message takes the swipe, until all of it fits', async () => {
+    const wide = `${'A long cell of words '.repeat(6)}|`.repeat(5)
+    const { table } = piecesOf(`|${'Name|'.repeat(5)}\n|${'---|'.repeat(5)}\n|${wide}`)[0] as { kind: 'table'; table: Parameters<typeof Table>[0]['table'] }
+    await render(
+      <GestureHandlerRootView>
+        <Swipes onReply={() => {}} time={null}>
+          <Table table={table} room={300} />
+        </Swipes>
+      </GestureHandlerRootView>
+    )
+    expect(swipeOf('sideways').gestureRelations.blocksHandlers).toEqual([swipeOf('reply').handlerTag])
+    const scroll = () => screen.getByTestId('sideways')
+    await fireEvent(scroll(), 'layout', { nativeEvent: { layout: { width: 272 } } })
+    await fireEvent(scroll(), 'contentSizeChange', 900, 100)
+    expect(scroll().props.scrollEnabled).toBe(true)
+    await fireEvent(scroll(), 'contentSizeChange', 272, 100)
+    expect(scroll().props.scrollEnabled).toBe(false)
+    expect(swipeOf('sideways').config.enabled).toBe(false)
   })
 })
 
