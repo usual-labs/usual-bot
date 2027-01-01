@@ -17,6 +17,7 @@ import { openChat, whenChatsAreUp } from '../navigation'
 import { openProfile } from '../profile/BotProfile'
 import { openRoomDetails } from '../rooms/RoomDetails'
 import { openSettings, openSettingsPage, settingsPages } from '../settings/Settings'
+import { testFlight } from '../testFlight'
 import { openUpdate } from '../updates'
 import { lookAtPage } from './lookPages'
 
@@ -39,6 +40,8 @@ export function look(app: AppModel, { pathname, searchParams }: URL) {
   if (down > 0) pagesOpen.at = { x: 0, y: down }
   // From the first frame, as after a real update.
   if (at !== null && at in updateSteps) return showDemoUpdate(gateway, at as UpdateStep)
+  // A newer build in TestFlight: the list asks about it, and Settings has it.
+  if (searchParams.has('testflight')) testFlight.showDemo()
   whenChatsAreUp(() => {
     if (chat) openChat(chat, gateway.contact(chat)?.name ?? '', item === null ? undefined : Number(item))
     // Over the chat, once it's there.

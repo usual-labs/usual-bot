@@ -1,13 +1,15 @@
 /**
  * New screens without an install: the app asks our own Cloudflare Worker (`Services/updates`)
  * when it opens and when you come back to it, gets what's new behind what you're doing, and asks to
- * change over (`UpdateScreen.tsx`). Put off, they're used the next time the app starts.
+ * change over (`UpdateScreen.tsx`). Put off, they're used the next time the app starts. What needs an install is
+ * TestFlight's (`testFlight.ts`), and asked about in the same place.
  */
 import * as Updates from 'expo-updates'
 import { useEffect } from 'react'
 import { AppState, Appearance, Image, Keyboard } from 'react-native'
 import type { AppModel } from '@/model/AppModel'
 import { noteUpdateUsed } from '@/model/checkup/updateWait'
+import { useModel } from '@/model/observable'
 import { useApp } from '@/model/react'
 import { safeWords, stopwatch, watch } from '@/model/watch/watch'
 import { sayBetas } from './betas'
@@ -15,6 +17,7 @@ import { calls } from './call/current'
 import { herPictures, herSize } from './Her'
 import { navigation } from './navigation'
 import { idleSeconds } from './phone/idle'
+import { testFlight } from './testFlight'
 import { type Theme, useTheme } from './theme'
 import { hasFailedUpdate, noteWaiting, returnedTo } from './updateOutcome'
 import { counting } from './versionCount'
@@ -80,6 +83,13 @@ export const openUpdate = () => navigation.navigate('Update')
 /** Long enough that it doesn't come up under a finger on its way to a chat. */
 const stillSeconds = 2
 
+/** New screens first: with both here, TestFlight's turn comes once those are in use, and you're asked one thing at a time. */
+async function lookEverywhere() {
+  if (!isOn) return
+  await look()
+  await testFlight.look()
+}
+
 /**
  * Looks for new screens, and asks about them while `isFree`: nothing else is on screen or being
  * typed. Going back from a stopped version doesn't ask: someone found it broken.
@@ -87,15 +97,17 @@ const stillSeconds = 2
 export function useAskToUpdate(isFree: boolean) {
   const id = useNewScreens()
   const isGoingBack = useIsGoingBack()
+  const { newer } = useModel(testFlight)
   const app = useApp()
   const theme = useTheme()
   useEffect(() => {
-    void look()
-    const listener = AppState.addEventListener('change', (state) => state === 'active' && void look())
+    void lookEverywhere()
+    const listener = AppState.addEventListener('change', (state) => state === 'active' && void lookEverywhere())
     return () => listener.remove()
   }, [])
   useEffect(() => {
-    if (id === null || id === putOff || !isFree) return
+    const asks = id === null ? newer !== null && !testFlight.isPutOff : id !== putOff
+    if (!asks || !isFree) return
     const timer = setInterval(() => {
       if (AppState.currentState !== 'active' || calls.current || Keyboard.isVisible() || idleSeconds() < stillSeconds) return
       clearInterval(timer)
@@ -108,7 +120,7 @@ export function useAskToUpdate(isFree: boolean) {
       openUpdate()
     }, 500)
     return () => clearInterval(timer)
-  }, [id, isFree, isGoingBack, app, theme])
+  }, [id, newer, isFree, isGoingBack, app, theme])
 }
 
 /** Starts the app again on the new screens, with a picture of her there meanwhile. Rejects when it can't. */

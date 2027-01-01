@@ -1852,8 +1852,9 @@ Opened from its disk image, it can't update, so it offers to move itself to your
 **On iPhone**, Usual Bot comes from TestFlight and gets most new versions by itself: it looks when you
 open it or come back to it, and downloads what's new. **Update Usual Bot** then offers **Update**, which
 opens it again. After **Not Now**, it's used the next time Usual Bot starts, and Settings has **Update
-Usual Bot** until then. Some versions need a new install, which comes through TestFlight: turn on
-Automatic Updates for Usual Bot there to get those without a tap.
+Usual Bot** until then. Some versions need a new install, which comes through TestFlight: the same screen then has
+**Open TestFlight**, where you tap Update. After **Not Now** it asks again in a week, and Settings has it until then. Turn on
+Automatic Updates for Usual Bot in TestFlight to get those without a tap.
 
 If a version turns out to have a serious problem, Usual can stop it. The Mac then says so and offers
 **Go Back** to the version before; the iPhone goes back by itself. Looking for a version tells Usual

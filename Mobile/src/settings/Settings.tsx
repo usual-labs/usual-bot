@@ -7,12 +7,14 @@ import { connectionStatus } from '@/features/settings/connectionStatus'
 import { useWorthDoingCount } from '@/features/settings/gateway/WorthDoingRow'
 import { gatewayName } from '@/features/sidebar/GatewayStatusButton'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
+import { useModel } from '@/model/observable'
 import { useActiveGateway, useApp } from '@/model/react'
 import { type SettingsPage, settingsGroups, settingsTitles } from '@/model/settings/settingsMap'
 import '../help/requests'
 import { openSheet, type Page, usePages } from '../kit/pages'
 import { Group, PageScroll, Row } from '../kit/rows'
 import { Symbol } from '../Symbol'
+import { testFlight } from '../testFlight'
 import { useTheme } from '../theme'
 import { openUpdate, useNewScreens } from '../updates'
 import { appsPage } from './AppsPage'
@@ -60,7 +62,8 @@ const symbols: Record<SettingsPage, string> = {
 export const openSettingsPage = (page: SettingsPage) => openSheet(settingsPages[page])
 
 function SettingsPage({ onDemo, close }: { onDemo: (shows: boolean) => void; close: () => void }) {
-  const hasUpdate = useNewScreens() !== null
+  const hasNewScreens = useNewScreens() !== null
+  const hasUpdate = useModel(testFlight).newer !== null || hasNewScreens
   const app = useApp()
   const gateway = useActiveGateway()
   const { push } = usePages()
@@ -81,7 +84,7 @@ function SettingsPage({ onDemo, close }: { onDemo: (shows: boolean) => void; clo
       )}
       {hasUpdate && (
         <Group>
-          <Row label="Update Usual Bot" detail="A new version is ready" symbol="arrow.down.circle" onPress={go(openUpdate)} />
+          <Row label="Update Usual Bot" detail={hasNewScreens ? 'A new version is ready' : 'A new version is in TestFlight'} symbol="arrow.down.circle" onPress={go(openUpdate)} />
         </Group>
       )}
       <Group>

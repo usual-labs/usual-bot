@@ -35,6 +35,9 @@ dependencies:
   expo-clipboard:
     specifier: ~58.0.4
     version: 58.0.4(expo@58.1.5)(react-native@0.88.2)(react@19.3.0)
+  expo-constants:
+    specifier: ~58.0.16
+    version: 58.0.16(expo@58.1.5)(react-native@0.88.2)(typescript@6.0.3)
   expo-crypto:
     specifier: ~58.0.9
     version: 58.0.9(expo@58.1.5)

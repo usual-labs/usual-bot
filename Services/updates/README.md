@@ -4,7 +4,7 @@ One Cloudflare Worker for everything the apps ask about newer versions. It does 
 
 - **Tells the Mac app which version it should be on,** and where to download it.
 - **Gives the iPhone app its new screens** without an install.
-- **Says which TestFlight build is the newest,** for older TestFlight builds, which ask. An app can't ask
+- **Says which TestFlight build is the newest,** for the iPhone app, which asks. An app can't ask
   TestFlight that, so the Worker asks App Store Connect.
 
 Each app can ask for **betas**: versions everyone else gets later, or never.
@@ -17,7 +17,7 @@ It answers at `bot.usual.dev`, which is built into every app, so that address ha
 
 | Address | Who asks | What for |
 |---|---|---|
-| `GET /v1/latest` | Older TestFlight builds | The newest build of each app |
+| `GET /v1/latest` | The iPhone app, and older TestFlight builds | The newest build of each app |
 | `GET /mac?version=<its own>` | The Mac app | Which version it should have instead |
 | `GET /mac/<version>` | The Mac app's updater | Where that version is |
 | `GET /manifest` | The iPhone app | Whether there are newer screens |
@@ -31,7 +31,8 @@ Anything else answers 404, `Not found`.
 
 ### `GET /v1/latest`
 
-Nothing is sent but the address. Today's apps don't ask: it stays for as long as people have older TestFlight builds.
+Nothing is sent but the address. The iPhone app asks when it opens and when you come back to it, and offers to open TestFlight
+when `ios.build` is newer than its own. Older TestFlight builds, also the Mac's, ask too.
 
 ```json
 {
