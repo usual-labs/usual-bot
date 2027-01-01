@@ -76,7 +76,7 @@ function Panel({ gateway, room, contact }: { gateway: GatewayModel; room: RoomTh
   const removed = () => navigation.closeChat()
 
   return (
-    <div className={cn('flex flex-col gap-[18px] px-5 pb-5', shell.isPhone ? 'pt-2' : 'pt-7')}>
+    <div className={cn('flex flex-col gap-5 px-4 pb-8', shell.isPhone ? 'pt-2' : 'pt-7')}>
       <div className="flex flex-col items-center gap-1.5 text-center">
         <RoomAvatar members={members} size={72} />
         <h2 className="text-[22px] font-semibold break-words text-ink">{contact.name}</h2>
@@ -88,7 +88,7 @@ function Panel({ gateway, room, contact }: { gateway: GatewayModel; room: RoomTh
         )}
       </div>
 
-      <ul aria-label="Members" className="flex flex-col divide-y divide-border overflow-hidden rounded-[14px] bg-pane">
+      <ul aria-label="Members" className="flex flex-col divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface">
         {members.map((member) => {
           const label = (
             <>
@@ -99,7 +99,7 @@ function Panel({ gateway, room, contact }: { gateway: GatewayModel; room: RoomTh
                   <span className={cn('truncate text-[13px] font-medium', memberColorClass)} style={memberColorStyle(memberColor(member))}>
                     {member.name}
                   </span>
-                  {isLead(member) && <span className="shrink-0 rounded-full bg-bubble px-1.5 py-0.5 text-[12px] font-medium text-secondary-ink">Lead</span>}
+                  {isLead(member) && <span className="shrink-0 rounded-full bg-selection px-1.5 py-0.5 text-[12px] font-medium text-secondary-ink">Lead</span>}
                 </span>
                 <span className="truncate text-[12px] text-secondary-ink">{modelLine(member, planLimits.plans.get(profileOf(member)))}</span>
               </span>
@@ -109,13 +109,13 @@ function Panel({ gateway, room, contact }: { gateway: GatewayModel; room: RoomTh
             <li key={member.id}>
               {/* A hidden Bot's chat has nowhere to open. */}
               {hidden.has(member.id) ? (
-                <span className="flex items-center gap-3 px-3 py-2.5">{label}</span>
+                <span className="flex items-center gap-3 px-3.5 py-2.5">{label}</span>
               ) : (
                 <button
                   type="button"
                   onClick={() => navigation.openContact(member.id)}
                   aria-description={`Opens ${member.name}’s chat`}
-                  className="flex w-full items-center gap-3 px-3 py-2.5 text-left outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
+                  className="flex w-full items-center gap-3 px-3.5 py-2.5 text-left outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
                 >
                   {label}
                   <ChevronRight aria-hidden="true" className="size-3.5 shrink-0 text-secondary-ink" />
@@ -126,14 +126,14 @@ function Panel({ gateway, room, contact }: { gateway: GatewayModel; room: RoomTh
         })}
       </ul>
 
-      <p className="text-[12px] leading-snug text-secondary-ink">
+      <p className="-mt-3.5 px-1 text-[12px] leading-snug text-secondary-ink">
         Each Bot answers here with its default model. To change one, open its chat from this list and choose Make Default in its model menu.
       </p>
 
       <ChatAlertsSection gateway={gateway} contact={contact} />
 
       {settings && room.routingModes.length > 0 ? (
-        <section aria-label="Who answers" className="flex flex-col gap-1 rounded-[14px] bg-pane p-3">
+        <section aria-label="Who answers" className="flex flex-col gap-1 rounded-xl border border-border bg-surface px-3.5 py-2.5">
           <h3 className="text-[12px] font-medium text-secondary-ink">Who answers</h3>
           <p className="text-[13px] font-medium text-ink">{whoAnswers(settings, lead === null ? null : nameOf(lead))}</p>
           <p className="text-[12px] leading-snug text-secondary-ink">{routingExplanation(settings.routing)}</p>
@@ -147,20 +147,20 @@ function Panel({ gateway, room, contact }: { gateway: GatewayModel; room: RoomTh
         </section>
       ) : (
         room.phase === 'ready' && (
-          <p className="text-[12px] leading-snug text-secondary-ink">
+          <p className="px-1 text-[12px] leading-snug text-secondary-ink">
             Every Bot answers a message without an @mention. Choosing a lead, or letting the room pick, needs Hermes 0.23 or later on the gateway.
           </p>
         )
       )}
 
-      <div className="flex flex-col divide-y divide-border overflow-hidden rounded-[14px] bg-pane">
+      <div className="flex flex-col divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface">
         {settings && <Action title="Room Settings" disabled={unavailable !== null} onClick={() => setSettingsShown(true)} />}
         {/* Hermes after 0.23.6; before it, a room's Bots are the ones it was made with. */}
         {editsMembers(room) && everyone.length > 0 && <Action title="Change Members" disabled={unavailable !== null} onClick={() => setMembersShown(true)} />}
         <Action title="Rename Room" disabled={unavailable !== null} onClick={() => askRoomEdit({ kind: 'rename', gateway, contact })} />
         <Action title="Delete Room" destructive disabled={unavailable !== null} onClick={() => askRoomEdit({ kind: 'delete', gateway, contact, removed })} />
       </div>
-      {unavailable && <p className="text-[12px] leading-snug text-secondary-ink">{unavailable}</p>}
+      {unavailable && <p className="-mt-3.5 px-1 text-[12px] leading-snug text-secondary-ink">{unavailable}</p>}
 
       {settingsShown && settings && (
         <RoomSettingsSheet
@@ -195,7 +195,7 @@ function Action({ title, onClick, disabled, destructive = false }: { title: stri
       onClick={onClick}
       disabled={disabled}
       className={cn(
-        'flex min-h-11 w-full items-center px-3 text-left text-[13px] outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset disabled:opacity-50',
+        'flex min-h-11 w-full items-center px-3.5 text-left text-[13px] outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset disabled:opacity-50',
         destructive ? 'text-danger' : 'text-ink'
       )}
     >

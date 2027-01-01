@@ -42,7 +42,7 @@ export function QuestionCard({
         <CardSurface label={`${agentName} has a question`}>
           <div className="flex items-start gap-3">
             <QuestionTitle question={question} />
-            <IconButton label="Skip the question" tip="Skip" icon={X} look="plain" size={28} className="ml-auto" onClick={onSkip} />
+            <IconButton label="Skip the question" tip="Skip" icon={X} look="plain" size={28} className="-my-[3px] ml-auto" onClick={onSkip} />
           </div>
           {question.choices.map((choice, index) => (
             <Choice key={choice} index={index} choice={choice} picked={false} onClick={() => onAnswer({ [question.id]: [choice] })} />

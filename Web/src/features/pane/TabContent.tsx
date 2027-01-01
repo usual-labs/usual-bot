@@ -24,7 +24,7 @@ export function TabContent({ gateway, contact, tab }: { gateway: GatewayModel; c
       const roomId = roomIdOf(contact.id)
       if (roomId) {
         return (
-          <div className="thin-scroll h-full overflow-x-hidden overflow-y-auto bg-window">
+          <div className="thin-scroll h-full overflow-x-hidden overflow-y-auto bg-pane [--avatar-edge:var(--pane)]">
             <RoomInfoPanel gatewayId={gateway.id} roomId={roomId} />
           </div>
         )

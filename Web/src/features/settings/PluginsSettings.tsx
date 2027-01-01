@@ -54,13 +54,13 @@ function GatewayPlugins({ gateway }: { gateway: GatewayModel }) {
     <div className="flex flex-col gap-6">
       <SettingsSection title="Plugins">
         <PluginRow gateway={gateway} bots={bots} online={online} />
+        <SettingsActions>
+          <Button type="button" variant="outline" size="sm" disabled={!online} onClick={checkAgain}>
+            Check Again
+          </Button>
+          {!online && <span className="text-[13px] text-secondary-ink">Checks again when you’re back online.</span>}
+        </SettingsActions>
       </SettingsSection>
-      <SettingsActions>
-        <Button type="button" variant="outline" size="sm" disabled={!online} onClick={checkAgain}>
-          Check Again
-        </Button>
-        {!online && <span className="text-[13px] text-secondary-ink">Checks again when you’re back online.</span>}
-      </SettingsActions>
     </div>
   )
 }

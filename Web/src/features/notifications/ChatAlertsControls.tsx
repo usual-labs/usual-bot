@@ -11,7 +11,7 @@ import type { MenuEntry } from '@/components/menu'
 import { separator } from '@/components/menu'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { rowSelect, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useMinutes } from '@/components/useMinutes'
 import { ProfileNote, ProfileSection } from '@/features/profile/ProfileParts'
 import { SettingsSection } from '@/features/settings/parts'
@@ -111,7 +111,7 @@ export function ChatAlertsSection({ gateway, contact }: { gateway: GatewayModel;
         <div className={row}>
           <BellOff aria-hidden="true" className="size-4 shrink-0 text-secondary-ink" />
           <span className="min-w-0 flex-1 truncate">{alertsSummary(alerts)}</span>
-          <Button variant="ghost" size="sm" disabled={off} onClick={() => change(rules.mute(contact.id, null))}>
+          <Button variant="ghost" size="sm" className="-mr-3" disabled={off} onClick={() => change(rules.mute(contact.id, null))}>
             Unmute
           </Button>
         </div>
@@ -120,7 +120,7 @@ export function ChatAlertsSection({ gateway, contact }: { gateway: GatewayModel;
           <span className="flex-1">Mute</span>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="sm" disabled={off} aria-label="Mute, off">
+              <Button variant="ghost" size="sm" disabled={off} aria-label="Mute, off" className="-mr-2.5">
                 Off
                 <ChevronsUpDown aria-hidden="true" className="size-3.5 text-secondary-ink" />
               </Button>
@@ -143,7 +143,7 @@ export function ChatAlertsSection({ gateway, contact }: { gateway: GatewayModel;
 function LevelSelect({ labelledBy, level, disabled, onChange }: { labelledBy: string; level: AlertLevel; disabled: boolean; onChange: (level: AlertLevel) => void }) {
   return (
     <Select value={level} onValueChange={(value) => onChange(value as AlertLevel)} disabled={disabled}>
-      <SelectTrigger size="sm" aria-labelledby={labelledBy} className="max-w-[60%] border-none bg-transparent shadow-none">
+      <SelectTrigger size="sm" aria-labelledby={labelledBy} className={rowSelect}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent align="end">

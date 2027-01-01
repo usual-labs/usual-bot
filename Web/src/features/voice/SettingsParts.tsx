@@ -4,7 +4,7 @@
  * menu's empty choice ("Automatic") has a value of its own, as Radix's select can't hold `""`.
  */
 import { type ReactNode, useId } from 'react'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { rowSelect, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 
 export function SettingsSection({ title, heading = title, footer, children }: { title: string; /** What's shown over it, when that isn't its name alone. */ heading?: string; footer?: ReactNode; children: ReactNode }) {
@@ -72,7 +72,7 @@ export function SettingsPicker({
       }
     >
       <Select value={shown || none} onValueChange={(next) => onChange(next === none ? '' : next)} disabled={disabled}>
-        <SelectTrigger size="sm" aria-labelledby={id} aria-describedby={note ? `${id}-note` : undefined} className="max-w-[60%] border-none bg-transparent shadow-none">
+        <SelectTrigger size="sm" aria-labelledby={id} aria-describedby={note ? `${id}-note` : undefined} className={rowSelect}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent align="end">

@@ -121,7 +121,7 @@ function GatewayUsage({ gateway }: { gateway: GatewayModel }) {
     )
   }
   return (
-    <ProfileForm>
+    <ProfileForm className="pt-0">
       <PlanLimitSections limits={features.planLimits} />
       <PeriodPicker usage={usage} />
       {body}

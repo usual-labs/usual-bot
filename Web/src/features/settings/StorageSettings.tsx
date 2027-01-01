@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight, LoaderCircle } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
 import { AgentAvatar } from '@/components/avatar/AgentAvatar'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import { askHermes } from '@/features/askHermes/askHermes'
 import { SettingsActions, SettingsNote, SettingsRow, SettingsSection, SettingsValue } from '@/features/settings/parts'
 import { fileSizeWords } from '@/lib/fileSize'
@@ -54,10 +55,10 @@ function Storage({ gateway }: { gateway: GatewayModel }) {
   return bot ? <OneBot bot={bot} back={() => setOpenBot(null)} /> : <Everything storage={storage} open={setOpenBot} />
 }
 
-function Measuring() {
+function Measuring({ className }: { className?: string }) {
   return (
-    <span className="flex items-center gap-2 text-secondary-ink" role="status">
-      <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+    <span className={cn('flex items-baseline gap-2 text-secondary-ink', className)} role="status">
+      <LoaderCircle className="size-4 animate-spin self-center" aria-hidden="true" />
       {storageWords.measuring}
     </span>
   )
@@ -69,8 +70,12 @@ function Everything({ storage, open }: { storage: GatewayStorage; open: (profile
     <div className="flex flex-col gap-6">
       <SettingsSection title={storageWords.total} footer={storage.measuredWords}>
         <div className="flex flex-col gap-2 px-3.5 py-3">
-          <div className="flex min-h-7 items-baseline gap-3">
-            <span className="flex-1 text-[22px] font-semibold text-ink tabular-nums">{total === null ? <span className="text-[13px] font-normal"><Measuring /></span> : fileSizeWords(total)}</span>
+          {/* The total's line and baseline, there while it's still measured, so nothing moves as it comes. */}
+          <div className="flex items-baseline gap-3">
+            <span aria-hidden="true" className="-mr-3 w-0 text-[22px]">
+              &#8203;
+            </span>
+            {total === null ? <Measuring className="flex-1 text-[13px]" /> : <span className="flex-1 text-[22px] font-semibold text-ink tabular-nums">{fileSizeWords(total)}</span>}
             {free !== null && <span className="text-[13px] text-secondary-ink">{fileSizeWords(free)} free</span>}
           </div>
           <span className="flex h-2 gap-0.5 overflow-hidden rounded-full bg-selection" aria-hidden="true">

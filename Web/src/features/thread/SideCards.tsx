@@ -15,7 +15,8 @@ import { cn } from '@/lib/utils'
 import { type GoalAction, goalActionHint, goalActionLabel, goalActionSpoken, goalActions, goalDetails, goalSideNote, goalSpoken, goalTitle, mainGoalAction } from '@/features/thread/goalWording'
 import { MessageMarkdown } from '@/features/thread/MessageText'
 
-const glass = 'bg-floating shadow-float'
+/** As the other bars over the message box: outlined, or on a white page only their shadow shows. */
+const glass = 'border border-border bg-floating shadow-float'
 
 /** A side question and its answer: the Bot keeps working and the answer stays out of the conversation. ✕ dismisses it. */
 export function SideQuestionCard({ question, isInChat = false, onDismiss }: { question: SideQuestion; /** Outlined, as it stays out of the conversation. */ isInChat?: boolean; onDismiss: () => void }) {
@@ -70,8 +71,8 @@ export function GoalBar({ thread, goal, phase, agentName, opened = false }: { th
   const offline = !thread.isAttached
   const note = goalSideNote(goal, phase, offline)
   return (
-    <section aria-label="Goal" className={cn('flex flex-col rounded-[17px] pr-2 pl-3.5', open && 'pb-2.5', glass)}>
-      <div className="row-fill -mr-2 -ml-3.5 flex min-h-[34px] items-center gap-1.5 rounded-[17px] pr-2 pl-3.5">
+    <section aria-label="Goal" className={cn('flex flex-col rounded-[18px] pr-2 pl-3.5', open && 'pb-2.5', glass)}>
+      <div className="row-fill -mr-2 -ml-3.5 flex min-h-[32px] items-center gap-1.5 rounded-[17px] pr-2 pl-3.5">
         <button
           type="button"
           data-row-button=""

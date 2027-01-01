@@ -47,6 +47,9 @@ function SelectTrigger({
   )
 }
 
+/** For the menu that ends a row of a card: no box of its own, and its arrow ends where the other rows' switches do. */
+const rowSelect = "-mr-3 max-w-[60%] border-none bg-transparent shadow-none dark:bg-transparent"
+
 function SelectContent({
   className,
   children,
@@ -174,6 +177,7 @@ function SelectScrollDownButton({
 }
 
 export {
+  rowSelect,
   Select,
   SelectContent,
   SelectGroup,

@@ -136,9 +136,9 @@ export function ContactRow(props: RowProps) {
                 <span className={cn('truncate text-ink', phone ? 'text-[17px]' : 'text-[13px] font-medium')}>{contact.name}</span>
                 {contact.isPinned && <Pin className="size-[10px] shrink-0 fill-current text-secondary-ink/75" aria-hidden="true" />}
                 {gateway && <MutedMark gateway={gateway} contact={contact} className={cn('shrink-0 self-center text-secondary-ink/75', phone ? 'size-3' : 'size-[10px]')} />}
-                {/* Quiet, so the name still leads; it gives way before the name is cut short. */}
+                {/* Quiet, so the name still leads; it gives way before the name is cut short. Any less, and the name gives up a hundredth of a pixel, which is enough for an ellipsis. */}
                 {role && (
-                  <span aria-hidden="true" className={cn('min-w-0 shrink-[100] truncate rounded-full border border-border px-1.5 text-secondary-ink', phone ? 'text-[13px]' : 'text-[12px]')}>
+                  <span aria-hidden="true" className={cn('min-w-0 shrink-[10000] truncate rounded-full border border-border px-1.5 text-secondary-ink', phone ? 'text-[13px]' : 'text-[12px]')}>
                     {role}
                   </span>
                 )}
