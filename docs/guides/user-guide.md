@@ -1233,8 +1233,7 @@ like "Forge, Atlas & Scribe".
 - When a reply answers a message further up, because others were said in between, a small line
   above it quotes the start of that message. Click it (tap it on iPhone) to go to it.
 - Type `/` for the members' skills. ⌘I (or the room's name) shows its members and the model each
-  answers with; on iPhone, so does flicking the room to the left. Click a member there (tap it on
-  iPhone) to open its own chat.
+  answers with. Click a member there (tap it on iPhone) to open its own chat.
 - **Change Members** in the room's panel adds or removes Bots, two to six as when you made it.
   The room keeps its messages and files, and a line says who joined or left; a Bot that joins
   reads the recent conversation when it first answers. It works while nothing runs or waits in
@@ -1275,7 +1274,7 @@ Library. Rooms can't be exported: Hermes keeps a room as a log, not a chat it ca
 ## A Bot's profile: routines, skills, apps, vault, allowed, phone and machine
 
 Click the Bot's name at the top of the chat (⌘I) to open its profile in the side pane. On iPhone,
-tap the name or flick the chat to the left. On the Mac it starts with buttons for a **Call**,
+tap the name. On the Mac it starts with buttons for a **Call**,
 **Find**, and the Bot's **Computer**, **Browser** and, where it has one, **Terminal**; right-click the
 name for the same and more in a menu. On iPhone it has rows for **Computer** and **Browser**, and its **…** menu has **Copy Link** and **Export Chat**. The profile shows this
 chat's settings, a row for each part below showing at a glance how many are on, and **Next Up**,
