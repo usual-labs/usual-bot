@@ -28,7 +28,7 @@ import { AfterSend } from './afterSend'
 import { type Marks, usePlace } from './place'
 import { type ChatRow, holds } from './rows'
 import { capsuleHeight } from './Status'
-import { Details, TimesPull } from './Swipes'
+import { TimesPull } from './Swipes'
 import { sentTap, useReplyTaps } from './taps'
 
 /** What a chat costs to draw while it changes: how often, and the longest. */
@@ -62,8 +62,6 @@ export interface FrameProps {
   /** How many messages the Bots wrote here, and whether one is at work: what you feel arriving. */
   replies: number
   isRunning: boolean
-  /** The Bot's page or the room's details. */
-  showDetails: () => void
   /** A message to go to. */
   target: number | null
   onJumped: () => void
@@ -82,7 +80,7 @@ export interface FrameProps {
   floating?: (showCards: () => void) => ReactNode
 }
 
-export function Frame({ chat, load, lineLoads, asked, rows, renderRow, received, replies, isRunning, showDetails, target, onJumped, marks, asksAt, header, onStart, top, bottom, floating }: FrameProps) {
+export function Frame({ chat, load, lineLoads, asked, rows, renderRow, received, replies, isRunning, target, onJumped, marks, asksAt, header, onStart, top, bottom, floating }: FrameProps) {
   const drawMs = stopwatch()
   const theme = useTheme()
   const { finder } = usePlace()
@@ -214,90 +212,88 @@ export function Frame({ chat, load, lineLoads, asked, rows, renderRow, received,
 
   return (
     <TimesPull.Provider value={times}>
-      <Details.Provider value={showDetails}>
-        <View style={[styles.screen, { backgroundColor: theme.pane }]}>
-          <KeyboardAwareLegendList<ChatRow>
-            key={made}
-            ref={list}
-            style={styles.screen}
-            contentContainerStyle={{ paddingTop: bar + 8, paddingBottom: floating ? Math.max(fade, capsuleHeight + 4) : fade, paddingHorizontal: 16 }}
-            contentInsetAdjustmentBehavior="never"
-            scrollIndicatorInsets={{ top: bar - insets.top, bottom: 0 }}
-            contentInsetEndAdjustment={contentInsetEndAdjustment}
-            keyboardOffset={lift}
-            data={rows}
-            keyExtractor={(row) => row.key}
-            getItemType={(row) => (row.kind === 'item' ? row.item.content.kind : row.kind)}
-            renderItem={({ item }) => (
-              <Boundary key={item.key} what="message">
-                {renderRow(item)}
-              </Boundary>
-            )}
-            ListHeaderComponent={header ? <>{header}</> : undefined}
-            estimatedItemSize={160}
-            drawDistance={500}
-            alwaysRender={ends}
-            onLoad={({ elapsedTimeInMs }) => noteShown(chat, rows.length, elapsedTimeInMs)}
-            onScroll={scrolled}
-            onScrollBeginDrag={() => {
-              handlers.onScrollBeginDrag()
-              lines.current = { ...lines.current, goes: false, passed: false }
-            }}
-            alignItemsAtEnd={rows.length > 0}
-            {...(opening ? { initialScrollIndex: opening } : { initialScrollAtEnd: true })}
-            maintainScrollAtEnd
-            maintainVisibleContentPosition
-            keyboardLiftBehavior="whenAtEnd"
-            keyboardDismissMode="interactive"
-            keyboardShouldPersistTaps="handled"
-            {...tapAway.touches}
-          />
-          {ScrollEdges && <ScrollEdges list={made} style={styles.edges} />}
-          {/* The pane's own colour: text under the clock and the name stayed sharp behind glass alone. */}
-          <View pointerEvents="none" style={[styles.scrim, { height: bar, backgroundImage: `linear-gradient(${theme.pane}, ${theme.pane}d9 40%, ${theme.pane}00)` }]} />
-          {top && (
-            <View style={[styles.top, { top: bar + 4 }]} pointerEvents="box-none">
-              {top}
+      <View style={[styles.screen, { backgroundColor: theme.pane }]}>
+        <KeyboardAwareLegendList<ChatRow>
+          key={made}
+          ref={list}
+          style={styles.screen}
+          contentContainerStyle={{ paddingTop: bar + 8, paddingBottom: floating ? Math.max(fade, capsuleHeight + 4) : fade, paddingHorizontal: 16 }}
+          contentInsetAdjustmentBehavior="never"
+          scrollIndicatorInsets={{ top: bar - insets.top, bottom: 0 }}
+          contentInsetEndAdjustment={contentInsetEndAdjustment}
+          keyboardOffset={lift}
+          data={rows}
+          keyExtractor={(row) => row.key}
+          getItemType={(row) => (row.kind === 'item' ? row.item.content.kind : row.kind)}
+          renderItem={({ item }) => (
+            <Boundary key={item.key} what="message">
+              {renderRow(item)}
+            </Boundary>
+          )}
+          ListHeaderComponent={header ? <>{header}</> : undefined}
+          estimatedItemSize={160}
+          drawDistance={500}
+          alwaysRender={ends}
+          onLoad={({ elapsedTimeInMs }) => noteShown(chat, rows.length, elapsedTimeInMs)}
+          onScroll={scrolled}
+          onScrollBeginDrag={() => {
+            handlers.onScrollBeginDrag()
+            lines.current = { ...lines.current, goes: false, passed: false }
+          }}
+          alignItemsAtEnd={rows.length > 0}
+          {...(opening ? { initialScrollIndex: opening } : { initialScrollAtEnd: true })}
+          maintainScrollAtEnd
+          maintainVisibleContentPosition
+          keyboardLiftBehavior="whenAtEnd"
+          keyboardDismissMode="interactive"
+          keyboardShouldPersistTaps="handled"
+          {...tapAway.touches}
+        />
+        {ScrollEdges && <ScrollEdges list={made} style={styles.edges} />}
+        {/* The pane's own colour: text under the clock and the name stayed sharp behind glass alone. */}
+        <View pointerEvents="none" style={[styles.scrim, { height: bar, backgroundImage: `linear-gradient(${theme.pane}, ${theme.pane}d9 40%, ${theme.pane}00)` }]} />
+        {top && (
+          <View style={[styles.top, { top: bar + 4 }]} pointerEvents="box-none">
+            {top}
+          </View>
+        )}
+        <KeyboardStickyView style={styles.box} offset={{ closed: 0, opened: lift }} pointerEvents="box-none">
+          {!atEnd && isAskBelow ? (
+            // One place for the way down: that something waits on you comes before how much is new.
+            <PlainButton onPress={showCards} accessibilityRole="button" accessibilityLabel="Needs you. Show what the Bot needs" hitSlop={8} style={[styles.pill, styles.asks, { backgroundColor: theme.needsYouFill, borderColor: theme.needsYouInk }]}>
+              <Symbol name="arrow.down" size={14} color={theme.needsYouInk} />
+              <Text style={[styles.news, { color: theme.needsYouInk }]}>Needs you</Text>
+            </PlainButton>
+          ) : !atEnd && news.count > 0 ? (
+            <View style={[styles.pill, { backgroundColor: theme.newLine }]}>
+              <PlainButton onPress={toNewest} accessibilityRole="button" hitSlop={8} style={styles.count}>
+                <Symbol name="arrow.down" size={14} color="#ffffff" />
+                <Text style={styles.news}>{news.count === 1 ? '1 new message' : `${news.count} new messages`}</Text>
+              </PlainButton>
+              <PlainButton onPress={news.dismiss} accessibilityRole="button" accessibilityLabel="Stay here" hitSlop={10}>
+                <Symbol name="xmark" size={12} color="#ffffff" />
+              </PlainButton>
+            </View>
+          ) : (
+            isFar && (
+              <PlainButton onPress={toNewest} accessibilityRole="button" accessibilityLabel="Go to the newest message" hitSlop={8} style={[styles.newest, { backgroundColor: theme.floating, borderColor: theme.border }]}>
+                <Symbol name="arrow.down" size={18} color={theme.ink} />
+              </PlainButton>
+            )
+          )}
+          {/* As tall with nothing to say, so the button above it stays put. */}
+          {floating && (
+            <View pointerEvents="box-none" style={{ height: capsuleHeight, zIndex: 1 }}>
+              {floating(showCards)}
             </View>
           )}
-          <KeyboardStickyView style={styles.box} offset={{ closed: 0, opened: lift }} pointerEvents="box-none">
-            {!atEnd && isAskBelow ? (
-              // One place for the way down: that something waits on you comes before how much is new.
-              <PlainButton onPress={showCards} accessibilityRole="button" accessibilityLabel="Needs you. Show what the Bot needs" hitSlop={8} style={[styles.pill, styles.asks, { backgroundColor: theme.needsYouFill, borderColor: theme.needsYouInk }]}>
-                <Symbol name="arrow.down" size={14} color={theme.needsYouInk} />
-                <Text style={[styles.news, { color: theme.needsYouInk }]}>Needs you</Text>
-              </PlainButton>
-            ) : !atEnd && news.count > 0 ? (
-              <View style={[styles.pill, { backgroundColor: theme.newLine }]}>
-                <PlainButton onPress={toNewest} accessibilityRole="button" hitSlop={8} style={styles.count}>
-                  <Symbol name="arrow.down" size={14} color="#ffffff" />
-                  <Text style={styles.news}>{news.count === 1 ? '1 new message' : `${news.count} new messages`}</Text>
-                </PlainButton>
-                <PlainButton onPress={news.dismiss} accessibilityRole="button" accessibilityLabel="Stay here" hitSlop={10}>
-                  <Symbol name="xmark" size={12} color="#ffffff" />
-                </PlainButton>
-              </View>
-            ) : (
-              isFar && (
-                <PlainButton onPress={toNewest} accessibilityRole="button" accessibilityLabel="Go to the newest message" hitSlop={8} style={[styles.newest, { backgroundColor: theme.floating, borderColor: theme.border }]}>
-                  <Symbol name="arrow.down" size={18} color={theme.ink} />
-                </PlainButton>
-              )
-            )}
-            {/* As tall with nothing to say, so the button above it stays put. */}
-            {floating && (
-              <View pointerEvents="box-none" style={{ height: capsuleHeight, zIndex: 1 }}>
-                {floating(showCards)}
-              </View>
-            )}
-            <View ref={box} onLayout={onComposerLayout} style={{ paddingTop: 8, paddingBottom: under }}>
-              <View pointerEvents="none" style={[styles.fade, { backgroundImage: `linear-gradient(${theme.pane}00, ${theme.pane})` }]} />
-              <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: theme.pane }]} />
-              {bottom(sent)}
-            </View>
-          </KeyboardStickyView>
-        </View>
-      </Details.Provider>
+          <View ref={box} onLayout={onComposerLayout} style={{ paddingTop: 8, paddingBottom: under }}>
+            <View pointerEvents="none" style={[styles.fade, { backgroundImage: `linear-gradient(${theme.pane}00, ${theme.pane})` }]} />
+            <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: theme.pane }]} />
+            {bottom(sent)}
+          </View>
+        </KeyboardStickyView>
+      </View>
     </TimesPull.Provider>
   )
 }

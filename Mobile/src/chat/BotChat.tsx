@@ -25,7 +25,6 @@ import { showChatPictures, showPile } from '../files/gallery'
 import { Files, type FileSource } from '../files/source'
 import { useChatActions } from './actions'
 import { phoneHub } from '../screen/ways'
-import { openProfile } from '../profile/BotProfile'
 import { FindBars } from './FindBars'
 import { Frame } from './Frame'
 import { goingOut } from './going'
@@ -107,7 +106,6 @@ export function BotChat({ gateway, contact, thread, item, link, taken, asked }: 
   // Older messages coming in at the top aren't news.
   const received = useMemo(() => receivedCount(recent), [recent])
   const replies = useMemo(() => replyCount(recent), [recent])
-  const showDetails = useCallback(() => openProfile(gateway, id), [gateway, id])
 
   // MARK: What the rows share
 
@@ -140,7 +138,7 @@ export function BotChat({ gateway, contact, thread, item, link, taken, asked }: 
           <Bots.Provider value={gateway.contacts}>
             <WaitingAsks.Provider value={asks}>
               <TheBot.Provider value={contact}>
-                <Frame chat={id} asksAt={asksAt} load={load} lineLoads={thread.lineLoads} asked={asked} rows={rows} renderRow={(row) => <Row row={row} special={special} />} received={received} replies={replies} isRunning={isRunning} showDetails={showDetails} target={target} onJumped={onJumped} marks={marks} header={header} onStart={thread.hasEarlier && !thread.earlierFailed ? loadEarlier : undefined} top={<FindBars gateway={gateway} contact={contact} finder={finder} />} floating={statusPlace === 'capsule' ? capsule : undefined} bottom={(sent) => <ChatBox onSent={sent} showsGoal={showsGoal} />} />
+                <Frame chat={id} asksAt={asksAt} load={load} lineLoads={thread.lineLoads} asked={asked} rows={rows} renderRow={(row) => <Row row={row} special={special} />} received={received} replies={replies} isRunning={isRunning} target={target} onJumped={onJumped} marks={marks} header={header} onStart={thread.hasEarlier && !thread.earlierFailed ? loadEarlier : undefined} top={<FindBars gateway={gateway} contact={contact} finder={finder} />} floating={statusPlace === 'capsule' ? capsule : undefined} bottom={(sent) => <ChatBox onSent={sent} showsGoal={showsGoal} />} />
               </TheBot.Provider>
             </WaitingAsks.Provider>
           </Bots.Provider>
