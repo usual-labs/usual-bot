@@ -6,6 +6,7 @@ import Animated, { makeMutable, type SharedValue, useAnimatedStyle, useReducedMo
 import { scheduleOnRN } from 'react-native-worklets'
 import { Symbol } from '../Symbol'
 import { useTheme } from '../theme'
+import { MessageSwipe } from './Sideways'
 
 /** How far the row goes before it resists, and lifting past it replies. The numbers are the SwiftUI app's (`SwipeToReplyLook`). */
 const reach = 56
@@ -40,7 +41,7 @@ export function Swipes({ onReply, time, children }: { onReply: (() => void) | nu
 
   const pan = usePanGesture({
     testID: 'reply',
-    // Past the 10 points a scroll view starts at, so a wide table under the finger scrolls instead.
+    // What scrolls sideways under the finger goes first (`Sideways`).
     activeOffsetX: canReply ? [-16, 14] : [-16, 10_000],
     failOffsetY: [-10, 10],
     // The screen's edge is for going back.
@@ -81,7 +82,7 @@ export function Swipes({ onReply, time, children }: { onReply: (() => void) | nu
       <View>
         {hasArrow && <Arrow pull={pull} isArmed={isArmed} />}
         <Animated.View style={slid}>
-          {children}
+          <MessageSwipe.Provider value={pan}>{children}</MessageSwipe.Provider>
           {time !== null && <Time text={time} />}
         </Animated.View>
       </View>

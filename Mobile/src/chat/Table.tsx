@@ -20,7 +20,6 @@ import { PlainButton } from '../Controls'
 import { Files, type FileSource } from '../files/source'
 import type { MenuEntry } from '../kit/Menu'
 import { openSheet } from '../kit/pages'
-import { asTallAsInside } from '../kit/rows'
 import { icon } from '../kit/symbols'
 import { Symbol } from '../Symbol'
 import { useTheme } from '../theme'
@@ -29,6 +28,7 @@ import { Hold } from './hold'
 import { linkLook, type LinkStates, useLinkStates } from './linkLook'
 import { iconRoom, LinkWords } from './LinkWords'
 import { runsOf } from './runs'
+import { Sideways } from './Sideways'
 import { type Letters, lettersOf, useLetters } from './size'
 import { type Columns, columnsOf, gap, openingZoom, openWidths, replyWidths } from './tableLayout'
 import { copyWords, showDetected, Text } from './Words'
@@ -230,7 +230,7 @@ export function Table({ table, items = none, room: most = null }: { table: Table
       onAccessibilityAction={({ nativeEvent }: AccessibilityActionEvent) => copyWords(nativeEvent.actionName === 'csv' ? tableCSV(table, order) : tableMarkdown(table, order))}
       style={[styles.table, most !== null && [styles.card, { backgroundColor: theme.bubble }]]}
     >
-      {scrolls ? <Sideways fade={most === null ? null : theme.bubble}>{rows}</Sideways> : rows}
+      {scrolls ? <Wide fade={most === null ? null : theme.bubble}>{rows}</Wide> : rows}
       <View style={[styles.tools, { right: Math.max(0, side - 6) }]} pointerEvents="box-none">
         <Tool symbol={copied ? 'checkmark' : 'doc.on.doc'} label={copied ? 'Copied' : 'Copy Table'} onPress={take} />
         <Tool symbol={wider} label="Expand" onPress={expand} />
@@ -249,14 +249,11 @@ function Tool({ symbol, label, onPress }: { symbol: string; label: string; onPre
 }
 
 /** More than fits: it fades at the side that has more. */
-function Sideways({ fade, children }: { fade: string | null; children: ReactNode }) {
+function Wide({ fade, children }: { fade: string | null; children: ReactNode }) {
   const [more, setMore] = useState({ left: false, right: true })
   return (
     <View>
-      <ScrollView
-        horizontal
-        style={asTallAsInside}
-        showsHorizontalScrollIndicator={false}
+      <Sideways
         scrollEventThrottle={32}
         onScroll={({ nativeEvent: { contentOffset, contentSize, layoutMeasurement } }) => {
           const left = contentOffset.x > 1
@@ -265,7 +262,7 @@ function Sideways({ fade, children }: { fade: string | null; children: ReactNode
         }}
       >
         <View>{children}</View>
-      </ScrollView>
+      </Sideways>
       {fade && more.left && <View pointerEvents="none" style={[styles.fade, { left: 0, backgroundImage: `linear-gradient(to left, ${fade}00, ${fade} 58%)` }]} />}
       {fade && more.right && <View pointerEvents="none" style={[styles.fade, { right: 0, backgroundImage: `linear-gradient(to right, ${fade}00, ${fade} 58%)` }]} />}
     </View>
