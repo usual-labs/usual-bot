@@ -407,7 +407,13 @@ sending also puts the keyboard away, and so does a tap anywhere in the chat; tap
   only, so your other devices don't show them, and signing out deletes them. Attached files aren't
   kept: they go when you leave the chat.
 - **Attachments.** Use **+**, or on the Mac drag and drop, or paste a copied image or file with ⌘V.
-  On iPhone, **+** has **Photo or Video**, **Camera**, **File** and **Paste a Picture**. Images can be
+  On iPhone, **+** opens your photos: tick up to 10, and send them from there with your message, or close it
+  and they wait in the box. The camera is at its top. **File** has **Choose from Files**, **Scan Document** and
+  **Paste a Picture**. Usual Bot gets only the photos you tick, so iOS doesn't ask.
+  On the Mac, **+** has **Choose Files**, **Choose Photos** (your photo library, up to 10 at a time; Usual Bot
+  gets only the ones you pick), **Picture of an Area**, which you drag out anywhere on screen, and **Picture of a
+  Window**. Pictures wait in the box until you send. An area needs Screen Recording, which Usual Bot asks for
+  first; once it's on, your open windows are listed by name, with the whole screen after them. Images can be
   up to 25 MB and other files up to 50 MB; iPhone makes a longer video smaller first, to fit. A file
   that can't be read or is too big says so under the box. To send what's in a folder, add the files
   in it.
@@ -418,20 +424,22 @@ sending also puts the keyboard away, and so does a tap anywhere in the chat; tap
   sends long pastes the same way, so either app shows the other's as pasted text. Offline, or
   while a reply runs, pasted text alone goes as text instead, so it can wait to send or steer the
   reply. A paste into a message you're editing stays in it.
-- **Scanning a document (iPhone).** **+ › Scan Document** opens the camera's document scanner.
+- **Scanning a document (iPhone).** **+ › File › Scan Document** opens the camera's document scanner.
   The pages go as one PDF, with **Scan text.txt** beside it: the words on them, read on your
   iPhone, so the Bot can read them without its own OCR. Remove either before sending if you don't
   want it. The camera asks for permission the first time. The Mac doesn't offer scanning.
-- **Voice notes.** **+ › Record Voice Note** records you; tap Stop when you're done (or press
-  Return), or ✕ to throw it away. A note stops by itself after 5 minutes. It waits in the box with
-  its length while the Bot's own speech-to-text on Hermes writes down what you said, then goes,
-  with anything you typed, when you send. The recording goes to the Bot as a file and the
-  transcript as part of your message, since Hermes doesn't transcribe an audio file on its own. In
-  the chat your note plays back with its length, and its transcript shows under it. If the gateway
-  can't transcribe it, the note says why and goes as audio only. Your voice goes to your gateway,
-  which may send it on to a paid service, as with gateway dictation. The microphone asks for
-  permission the first time. This is separate from dictation, which turns what you say into text
-  in the box. One note goes with a message, and only in a chat with one Bot.
+- **Voice notes.** On iPhone, hold the mic and talk; let go and the note goes. Slide left and it says
+  **Let go to cancel**; slide back to go on. Slide up to the lock and it records without your finger: **✕**
+  throws it away, **Stop** puts it in the message box, to play it or add words, and **Send** sends it. A note
+  goes on its own: what you were typing stays. While a reply runs it waits in the queue. With VoiceOver,
+  **Record Voice Note** is in the mic's actions.
+  On the Mac, right-click the mic, or hold it down, and choose **Record Voice Note**, or press ⇧⌘D. Return or
+  **Send** sends it. Esc or **Pause** pauses, to listen to it or go on; the bin throws it away. On both, a note
+  stops by itself after 5 minutes and waits in the box.
+  The recording goes to the Bot as a file. If speech-to-text is set up in Hermes, what you said goes with
+  it and shows under the note, in a room the gateway's own; without it the note goes as audio only. Your
+  voice goes to your gateway, which may send it on to a paid service, as with gateway dictation. The
+  microphone asks for permission the first time.
 - **Images from the Bot.** When a reply names an image (a screenshot, a chart, a generated
   picture), it shows inline. Two or more pictures that come together show as a pile: the first
   in front, the others behind it, and a count. Tap or click the pile to open those pictures. A
@@ -907,8 +915,7 @@ Bot's name above the chat):
 ## Dictation and voice calls
 
 - **Dictation.** Tap the mic beside Send and speak; your words go after anything already in the
-  box. On the Mac the mic stays in the box when there's a draft; **Dictate** is also in the **+**
-  menu, and ⌘D starts it too. On iPhone the keyboard goes down, and your words appear as you talk, recognised on
+  box. On the Mac the mic stays in the box when there's a draft, and ⌘D starts it too. On iPhone the keyboard goes down, and your words appear as you talk, recognised on
   the device when it can, above a row of ✕, the bars of your voice, Stop and Send. The first few
   times, the empty box says **Stop to edit. ✕ to discard.** The box grows a
   line at a time up to three, then shows the newest. **Preparing…** shows until the
@@ -924,11 +931,6 @@ Bot's name above the chat):
   typing while you dictate stops it, so your typing stays; tap the mic again to add more after it.
   On iPhone the keyboard is away while you dictate, until Stop brings it back. On the Mac,
   ⌘D starts it too: press it again to stop, or hold ⌘D while you talk and let go to stop.
-- **Hold to talk (iPhone).** Hold the mic instead of tapping it: it listens while you hold, and
-  sends what it heard when you let go, in chats and rooms alike. The bar says **Let go to send.
-  Slide away to cancel.** Slide your finger away and it says **Let go to cancel**; slide back to
-  send. During the hold the bar shows your voice and the held button, not ✕ and Send. The keyboard
-  stays as it was: up if you were typing, down if it was down, and the mic stays under your finger.
 - **Push to talk (Mac).** In **Settings › General › Push to Talk**, choose a key to hold: Right ⌥,
   Right ⌘, Right ⌃ or Fn. Hold it in any app and talk; a pill near the bottom of the screen shows
   who's listening and your words so far, with a red dot while the microphone is on. Let go to send.
@@ -955,7 +957,7 @@ Bot's name above the chat):
   more when that could work; the words land in the box unsent. It never falls back to your device
   on its own. On iPhone, dictation stops when Usual Bot leaves the screen; the words stay in the
   box, and gateway dictation transcribes what it recorded.
-- **Voice calls.** Press the waveform button at the top right of the chat to call the Bot. It hears you, answers aloud as it writes, and stops when
+- **Voice calls.** Press the call button at the top right of the chat (a phone on iPhone) to call the Bot. It hears you, answers aloud as it writes, and stops when
   you talk over it. The conversation is saved in the chat as usual. In an
   On-device or Gateway call the Bot answers briefly, for speaking (Hermes 1.0.3 or later), and the
   chat keeps your words as you said them.
@@ -1261,8 +1263,7 @@ like "Forge, Atlas & Scribe".
   go with a message, each up to 15 MB and 25 MB in all. Every Bot in the room gets them. Pictures
   show in the conversation; click one, or a file, to open it, share it or save it on the Mac. This
   needs Hermes 0.22.7 or later on the gateway; on an older one rooms are text only. A long paste
-  goes as a file and a document scan as a PDF, as in a chat. Voice notes are for chats with one
-  Bot: a room has no one Bot to transcribe them. The ⌥Space panel sends text, long pastes and
+  goes as a file and a document scan as a PDF, as in a chat. Voice notes work here too. The ⌥Space panel sends text, long pastes and
   pictures from the screen only.
 
 On a gateway with Hermes 0.23.3 or later a room updates as soon as something happens in it. On an
@@ -1738,6 +1739,11 @@ same groups. Preferences stay on this device.
   **Wake a Bot after you change its artifact** adds a switch to each [artifact](#artifacts)'s menu. It's off unless you
   turn it on, and each time a Bot is woken costs a turn.
 
+  On iPhone, **Dictate with TinyASR** has Telegram's own speech-to-text write down what you dictate, in place of
+  what's chosen in **Voice**. It runs on the iPhone, so what you say stays there. Turning it on downloads 30 to 40 MB from
+  Hugging Face for your iPhone's language, which sees the iPhone's address; until that's done, dictation works as
+  before. Turning it off deletes it. Calls and voice notes don't use it.
+
   On the Mac, **Routines calendar** makes the [Routines page](#a-bots-profile-routines-skills-apps-vault-allowed-phone-and-machine) a calendar instead of a list. It's
   off unless you turn it on. **Calendar** shows a week from today, with each run under **Morning**, **Afternoon** or
   **Evening** and its Bot's picture; the arrows go on to later weeks. One that runs more than four times a day is
@@ -1964,6 +1970,7 @@ On the Mac these are also in the menu bar (File, View, Go and Window), and **Hel
 | ⌘/ | Mac | Show the keyboard shortcuts |
 | ⇧⌘M | Mac, while recording diagnostics | Mark a slow moment |
 | ⌘D | Mac message box | Dictate: press to start and again to stop, or hold while you talk and let go |
+| ⇧⌘D | Mac message box | Record a voice note: Return sends it, Esc pauses |
 | The key chosen in Settings (hold) | Anywhere (Mac) | Push to talk: let go to send, Esc to cancel |
 | Return | Message box | Send by default, or pick from the open `/` or `@` menu |
 | ⌘Return | Mac message box | Send when chosen in Settings |

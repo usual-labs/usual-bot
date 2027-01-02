@@ -41,6 +41,11 @@ export function voiceNoteMessage(text: string, transcript: string | null): strin
   return trimmed === '' ? line : `${trimmed}\n\n${line}`
 }
 
+/** As `splitVoiceNote`, where a message's files come beside its text: a room's. */
+export function splitNoteBeside(text: string, fileNames: readonly string[]): { text: string; transcript: string | null } {
+  return fileNames.some(isVoiceNote) ? splitVoiceNote(text) : { text, transcript: null }
+}
+
 /** Takes the transcript line off the end of a message's text (its attachments already split off): what you wrote, and what your voice note said. */
 export function splitVoiceNote(text: string): { text: string; transcript: string | null } {
   const lines = text.split('\n')

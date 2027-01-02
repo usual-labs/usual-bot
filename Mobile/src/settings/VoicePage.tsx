@@ -4,6 +4,7 @@ import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useModel } from '@/model/observable'
 import { useActiveGateway } from '@/model/react'
 import { allBotsVoice, type VoiceBot } from '@/model/voice/allBotsVoice'
+import { labsWords, useLabs } from '@/model/settings/labs'
 import { voicePreferences } from '@/model/voice/callSettings'
 import { dictationProviders, displayProvider, displayVoice, namedBots } from '@/model/voice/voiceConfig'
 import { EngineRow, engineAbout, LanguageRow, SpeedRow, VoiceRow } from '../call/speaking'
@@ -26,6 +27,7 @@ type Ears = 'phone' | 'automatic' | `gateway.${string}`
 
 function BotVoices({ gateway }: { gateway: GatewayModel }) {
   const voice = useModel(allBotsVoice(gateway))
+  const labs = useLabs()
   const [here, setHere] = useState(dictationEars)
   const online = gateway.isDemo || gateway.linkState.kind === 'online'
   useEffect(() => {
@@ -54,7 +56,7 @@ function BotVoices({ gateway }: { gateway: GatewayModel }) {
       />
     )
   return (
-    <Group title="Voice and Dictation" footer={`For every Bot.${here === 'gateway' ? ' Dictation goes to your gateway and may cost money.' : ''}`}>
+    <Group title="Voice and Dictation" footer={`For every Bot.${here === 'gateway' ? ' Dictation goes to your gateway and may cost money.' : ''}${labs.tinyDictation ? ` ${labsWords.tinyDictation} is on in Labs, so dictation uses that.` : ''}`}>
       {spoken ? <Picker label="Voice" value={spoken.voice} disabled={isHeld} options={voice.voiceChoices.map((value) => ({ value, label: displayVoice(value) }))} onChange={(next) => void voice.setVoice(next)} /> : online && voice.unread.length === 0 && <Busy label="Reading your Bots’ voices…" />}
       {differs(voice.voiceDiffers, 'voice')}
       <Picker<Ears>

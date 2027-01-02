@@ -12,7 +12,7 @@ import type { DraftQuote } from '@/model/drafts'
 export interface AttachmentSending {
   attachments: Attachment[]
   add: (files: Attachment[]) => void
-  /** What a paste gave, read, with why the rest of it isn't attached. */
+  /** What a paste or a picker gave, read, with why the rest of it isn't attached. */
   take: (intake: AttachmentIntake) => void
   /** Why what was dropped or pasted last isn't attached; `clearNotice` puts it away. */
   notice: string | null
@@ -25,8 +25,6 @@ export interface AttachmentSending {
   /** Between turns, or into the queue behind a reply, and not already uploading. */
   canSend: boolean
   isUploading: boolean
-  /** Chats: Record Voice Note in the + menu. */
-  takesVoiceNotes?: boolean
   send: (text: string, files: Attachment[]) => Promise<boolean>
   sent: (files: Attachment[]) => void
 }

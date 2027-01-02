@@ -198,13 +198,18 @@ what a page can't do on a Mac. How to work in it: [Desktop/AGENTS.md](../../Desk
 
 **One helper, only for what Electron can't do** (`helper/`): a modifier key held on its own, the front
 app's window number and selected text, the app lock's prompt, Apple's speech recognition and voices, the
-app's memory, and telling WidgetKit to draw again. It stops when its standard input closes, so it can't
+app's memory, telling WidgetKit to draw again, and Apple's photo picker. It stops when its standard input closes, so it can't
 outlive the app. It sits in `Contents/MacOS`, so macOS asks in the app's name.
 
 - **`AVSpeechSynthesizer.write` doesn't say when it's done** on macOS 27.3, and several `write` calls
   waiting on one synthesizer cut each other short. The helper makes one sentence at a time and goes by
   `didFinish`, and so does the iPhone. Nor does a voice's `rate` scale: twice the default is four times
   as fast, so the shared code asks for less (`appleSpeed`).
+
+- **Apple's photo picker is the helper started again** (`Photos.swift`), a process for each time it's open: it
+  needs AppKit, which the one that's always running does without. Its window floats and takes the keyboard without
+  making the app inactive, and isn't the app's own, so it doesn't move with it. Not seen on a real library by
+  an agent: whoever changes it has to pick a photo.
 
 **Share, Shortcuts and the widget are extensions** (`extensions/`): Electron has none of the three. They
 meet the app in one folder, an app group named after the signing team (`<team>.usualbotdesktop`). On the

@@ -60,8 +60,7 @@ declare class PhoneParts extends NativeModule<{ onCode: (code: { text: string })
   scanCode(hint: string): Promise<void>
   scannerSays(words: string): Promise<void>
   closeScanner(): Promise<void>
-  /** The photo library's picker. What you chose is said at once; `takePicked` fetches each, a photo as JPEG where it was HEIC. */
-  pickMedia(limit: number): Promise<{ id: string; isVideo: boolean }[]>
+  /** Fetches what you ticked in `PhotoGrid`, a photo as JPEG where it was HEIC. */
   takePicked(id: string): Promise<MadeFile>
   /** Makes it an `.mp4`, saying how far along it is as `onVideo`. It fails with `code` `stopped`, `cant_convert`, `interrupted` (the app left the screen) or `failed`. */
   exportVideo(id: string, source: string, step: VideoStep): Promise<MadeFile>
@@ -119,3 +118,23 @@ export const MarkupView: ComponentType<MarkupViewProps> | null = markup ? requir
 
 /** Beside a list, it fades what scrolls under the bars. `list` changes when the list is made again. */
 export const ScrollEdges: ComponentType<ViewProps & { list: string }> | null = requireOptionalNativeModule('ScrollEdges') ? requireNativeView('ScrollEdges') : null
+
+export interface PickedPhoto {
+  /** The photo library's own name for it. */
+  id: string
+  isVideo: boolean
+}
+
+export interface PhotoGridProps extends ViewProps {
+  /** How many you can tick. */
+  limit: number
+  /** What's ticked as it opens. */
+  chosen: string[]
+  /** Ticked, but the app couldn't take them: they lose their tick. */
+  gone: string[]
+  /** Everything that's ticked now, in the order you did. */
+  onChoose: (event: { nativeEvent: { photos: PickedPhoto[] } }) => void
+}
+
+/** The photo library's own picker, as part of a page. It needs no permission. */
+export const PhotoGrid: ComponentType<PhotoGridProps> | null = requireOptionalNativeModule('PhotoGrid') ? requireNativeView<PhotoGridProps>('PhotoGrid') : null

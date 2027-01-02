@@ -106,9 +106,23 @@ Confirm a call against a real gateway before building on it.
   messages on Telegram and the other platforms. Unlike gateway dictation this isn't opt-in: the
   audio goes to the gateway either way, and a note the Bot can't read would be no use. It isn't
   the device's own dictation either: without the gateway's words the note goes as audio only, and
-  says so. A `Voice note.*` file shows as a voice note with that line as its transcript. Up to 5
-  minutes, chats only: a room has no one Bot whose speech-to-text should hear it, and shows its
-  files as tiles.
+  says so in the message box. A `Voice note.*` file shows as a voice note with that line as its transcript.
+  Up to 5 minutes. In a room the gateway's own profile hears it, as it does dictation there.
+- **On iPhone a voice note is the mic, held** (December 2026), as in Telegram, and a tap dictates. Holding used
+  to send dictated words, and notes were in the + menu: two ways to talk that sent at once, with nothing to
+  tell them apart. A note goes alone, so the draft, quotes and files stay. It records from the first touch, and a
+  tap drops that and starts dictation.
+- **On the Mac a voice note is in the mic's menu, and nothing is held** (December 2026). Messages, WhatsApp, Slack and
+  Telegram's web app all start with a click and end with buttons; holding a mouse button while you talk is tiring.
+  So a click dictates, and a right-click, a long press or ⇧⌘D records. Return sends, Esc only pauses, and the bin
+  alone throws it away. Rooms have it too.
+- **+ on the Mac is a menu, with no photo grid in it.** Choose Photos is Apple's picker, as it asks for no access to
+  the library. Windows are listed by name only once macOS lets Usual Bot record the screen; until then Picture of
+  a Window opens macOS's own chooser, which needs no permission, so + never asks by being opened.
+- **+ on iPhone is Telegram's sheet with Apple's photo grid in it.** The picker runs outside the app, so it needs no
+  permission; a grid of our own would look closer to Telegram's and have to ask for the whole library. So the
+  camera is a button at the top, not the grid's first tile. A tick is a tile in the message box at once, which is
+  why closing the sheet loses nothing.
 - **Every file on the gateway loads whole through `/api/fs/download?profile=`,** pictures included.
   Hermes's other routes fall short: `/api/media` serves only the default profile's image folders,
   `/api/fs/read-data-url` caps at 16 MB and base64s everything, and the official app's
@@ -707,7 +721,7 @@ How each app gets at the microphone and the speakers is in [mac.md](mac.md) (Spe
 - The stream opens with the ordinary `/api/auth/ws-ticket` ticket, not the Webapp's named
   `/api/webapp/socket-ticket` one: Hermes accepts an unnamed ticket for every socket but the host
   terminal (source finding). If it's refused, the recording is uploaded.
-- **Send while dictating, and push to talk, are dictation that sends:** stop, wait for the last words
+- **Send while dictating, and the Mac's push to talk, are dictation that sends:** stop, wait for the last words
   (the recognizer's final result, or 2 s; the gateway's transcript), then send once. ✕ still cancels
   while it waits. Send is on while dictating even with an empty box, since the words are coming;
   nothing heard sends nothing, and on failure the reason shows and nothing is sent. This replaced two
@@ -719,8 +733,11 @@ How each app gets at the microphone and the speakers is in [mac.md](mac.md) (Spe
   with the time and bars, and typing stops a take. On iPhone the keys go away so the words have the
   screen, and Stop brings them back to edit; Send and ✕ leave them down. The first three takes there
   say what Stop and ✕ do.
-- **iPhone's push to talk is the same mic, held:** letting go sends, sliding away cancels. It leaves the
-  keys as they are, as their move would take the mic from under the finger.
+- **TinyASR (Labs, iPhone) takes the place of whatever Settings › Voice says,** once its model is there. It's
+  Telegram's recognizer (`dkaraush/tinyasr`, Rust, Apache-2.0), built by `Mobile/scripts/tinyasr.sh` and committed, 2 MB a
+  platform, as nobody publishes one for iOS. The models stay on Hugging Face, pinned to a revision and checked by
+  hash, one for the phone's language: it takes exactly one language and never guesses. A model is loaded for each
+  take (about 120 MB of memory) and let go after. The Mac isn't done: upstream's WebAssembly build could serve it.
 - **The Mac's push-to-talk key is a modifier held alone** (Right ⌥, ⌘ or ⌃, or Fn), as a system-wide
   hot key needs another key with it. Watching one needs Input Monitoring, not Accessibility, asked for
   only when a key is chosen. It never alters or swallows a key, so Esc, another key or a click while

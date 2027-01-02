@@ -164,6 +164,35 @@ export class Microphone {
     }
   }
 
+  /** Hears and records nothing until `resume()`. */
+  pause() {
+    this.muted = true
+    this.stream.getAudioTracks().forEach((track) => (track.enabled = false))
+    if (this.recorder?.state === 'recording') this.recorder.pause()
+  }
+
+  resume() {
+    this.stream.getAudioTracks().forEach((track) => (track.enabled = true))
+    if (this.recorder?.state === 'paused') this.recorder.resume()
+    this.muted = false
+  }
+
+  /** What's recorded so far, to listen to while it's paused. */
+  async soFar(): Promise<Blob | null> {
+    const recorder = this.recorder
+    if (recorder && recorder.state !== 'inactive') {
+      const rest = new Promise((resolve) => recorder.addEventListener('dataavailable', resolve, { once: true }))
+      recorder.requestData()
+      await rest
+    }
+    return this.recorded()
+  }
+
+  private recorded(): Blob | null {
+    if (!this.chunks.length) return null
+    return new Blob(this.chunks, { type: (this.recordingType || this.chunks[0]!.type || 'audio/webm').split(';')[0] })
+  }
+
   /** Stops the microphone; the recording, if one was kept, is complete. */
   async stop(): Promise<Blob | null> {
     const recorder = this.recorder
@@ -177,8 +206,7 @@ export class Microphone {
         : Promise.resolve()
     await finished
     this.close()
-    if (!this.chunks.length) return null
-    return new Blob(this.chunks, { type: (this.recordingType || recorder?.mimeType || 'audio/webm').split(';')[0] })
+    return this.recorded()
   }
 
   /** Lets the microphone go, and the page's audio with it. */

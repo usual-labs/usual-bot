@@ -71,7 +71,7 @@ function MediaProblem({ name, message, retry }: { name: string; message: string;
 const speeds = [1, 1.5, 2]
 
 /** A player in the message: play, where it's at, how fast, and for a voice memo what it says. Fetched when you first press play. */
-function AudioMessage({ path, isVoice, transcript }: { path: string; isVoice: boolean; transcript?: string }) {
+export function AudioMessage({ path, isVoice, transcript }: { path: string; isVoice: boolean; transcript?: string }) {
   const name = fileName(path)
   const [wanted, setWanted] = useState(false)
   const { phase, retry } = useGatewayFile(path, wanted)

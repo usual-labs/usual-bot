@@ -9,7 +9,7 @@ import type { GatewaySummary } from '@shared/api'
 import { useApp } from '@/model/react'
 import { watch } from '@/model/watch/watch'
 import './help/requests'
-import { PageScreen, type PageScreens, SheetScreen, usePages } from './kit/pages'
+import { PageScreen, type PageScreens, sheetHeights, SheetScreen, usePages } from './kit/pages'
 import { navigation } from './navigation'
 import { useAccepted } from './start/accepted'
 import { addressPage, FindHermes } from './start/FindHermes'
@@ -32,7 +32,7 @@ export function Connect({ onDemo }: { onDemo: () => void }) {
       <Stack.Navigator screenOptions={{ title: '', headerTransparent: true, headerShadowVisible: false, headerBackButtonDisplayMode: 'minimal' }}>
         <Stack.Screen name="Start">{() => <Start onDemo={onDemo} />}</Stack.Screen>
         <Stack.Screen name="Page" component={PageScreen} />
-        <Stack.Screen name="Sheet" component={SheetScreen} options={({ route }) => ({ headerShown: false, presentation: 'formSheet', sheetAllowedDetents: route.params.fits ? 'fitToContents' : [1], sheetGrabberVisible: route.params.fits, contentStyle: { backgroundColor: theme.window } })} />
+        <Stack.Screen name="Sheet" component={SheetScreen} options={({ route }) => ({ headerShown: false, presentation: 'formSheet', ...sheetHeights(route.params), contentStyle: { backgroundColor: theme.window } })} />
       </Stack.Navigator>
     </NavigationContainer>
   )

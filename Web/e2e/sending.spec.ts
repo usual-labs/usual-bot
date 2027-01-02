@@ -63,22 +63,27 @@ test('a log pasted earlier shows as pasted text', async ({ page }) => {
 })
 
 test.describe('voice notes', () => {
-  test('records a note, shows what the Bot heard, and sends it with the transcript', async ({ page }) => {
+  test('records a note from the mic’s menu, plays it while paused, and sends it alone with its transcript', async ({ page }) => {
     await page.goto('/g/demo-work/c/tutor')
     const main = chat(page, 'Tutor')
-    await main.getByRole('button', { name: 'Attach' }).click()
+    await main.getByRole('textbox', { name: 'Ask Tutor' }).fill('Still writing this')
+    await main.getByRole('button', { name: /^Dictate/ }).click({ button: 'right' })
     await page.getByRole('menuitem', { name: 'Record Voice Note' }).click()
     await expect(main.getByRole('status', { name: /^Recording a voice note, / })).toBeVisible()
     await page.waitForTimeout(1_500)
-    await main.getByRole('button', { name: 'Stop recording' }).click()
-
-    // The demo's speech-to-text answers after a moment.
-    await expect(main.getByRole('img', { name: /^Voice note, 0:0\d\. “Can you check whether last night’s backup finished\?”$/ })).toBeVisible()
-    await main.getByRole('textbox', { name: 'Ask Tutor' }).fill('Did I say this right?')
+    await page.keyboard.press('Escape')
+    await expect(main.getByRole('status', { name: /^Voice note paused, / })).toBeVisible()
+    await main.getByRole('button', { name: 'Play', exact: true }).click()
+    await expect(main.getByRole('button', { name: 'Stop playing' })).toBeVisible()
+    await main.getByRole('button', { name: 'Go on recording' }).click()
     await page.keyboard.press('Enter')
+
+    // The note goes alone, with what the demo's speech-to-text heard.
+    await expect(main.getByRole('textbox', { name: 'Ask Tutor' })).toHaveValue('Still writing this')
     const sent = main.getByRole('article', { name: /^You, / }).last()
+    // It takes a moment to be heard. Until then the last message is an earlier note.
+    await expect(sent).not.toContainText('Did I say this right?')
     await expect(sent.getByRole('group', { name: 'Voice memo' })).toBeVisible()
-    await expect(sent).toContainText('Did I say this right?')
     await sent.getByRole('button', { name: 'Show transcript' }).click()
     await expect(sent).toContainText('Can you check whether last night’s backup finished?')
   })
@@ -130,7 +135,7 @@ test('adds a picture of what you share on screen', async ({ page }) => {
   await page.goto('/g/demo-work/c/tutor')
   const main = chat(page, 'Tutor')
   await main.getByRole('button', { name: 'Attach' }).click()
-  await page.getByRole('menuitem', { name: 'Add What’s on Screen' }).click()
+  await page.getByRole('menuitem', { name: 'Picture of a Window' }).click()
   await expect(main.getByRole('button', { name: /^Remove (Screen|Window|Browser tab)\.png$/ })).toBeVisible()
   await expect(main.getByRole('textbox', { name: 'Ask Tutor' })).toBeFocused()
 })

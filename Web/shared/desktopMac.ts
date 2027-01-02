@@ -39,6 +39,23 @@ export type DesktopGrab =
   /** `nothing`: no app was in front, or nothing was selected. */
   | { kind: 'failed'; why: 'nothing' | 'gone' | 'noHelper' | 'failed'; app?: string | null }
 
+/** A window or a screen to take a picture of. */
+export interface DesktopView {
+  id: string
+  /** The window's title; "Whole Screen", or which one. */
+  name: string
+  kind: 'window' | 'screen'
+  /** Its app's icon, a PNG data URL. */
+  icon: string | null
+}
+
+/** What was picked in Apple's photo picker. */
+export type DesktopPhotos =
+  /** `data` is `null` for one over the most a file may be. `failed`: ones Photos couldn't give. */
+  | { kind: 'picked'; files: Array<{ name: string; data: Uint8Array | null }>; failed: number }
+  | { kind: 'cancelled' }
+  | { kind: 'failed' }
+
 /** For the menu bar item and the widget. Bots' names stay in the app and in its own folder: never in the log. */
 export interface DesktopGlance {
   signedIn: boolean
@@ -189,6 +206,11 @@ export interface DesktopMac {
   /** How tall the card is, in the page's own pixels, which the app's zoom makes bigger than a window's. */
   sizePanel(height: number): void
   grab(what: DesktopGrabKind): Promise<DesktopGrab>
+  /** What there is to picture, front first; `null` until macOS lets the app record the screen. An app from before these three has none. */
+  views?(): Promise<DesktopView[] | null>
+  pictureOf?(id: string): Promise<DesktopGrab>
+  /** Opens Apple's photo picker over this window. `coming` says how many were picked, as they may have to come from iCloud. */
+  photos?(coming: (count: number) => void): Promise<DesktopPhotos>
   /** Has macOS ask, or opens its settings when it already did. */
   allow(permission: DesktopPermission): Promise<boolean>
   /** Shows the main window at an address of the page's. */

@@ -10,6 +10,7 @@ import { Extras } from './extras.js'
 import { glanceFrom, noGlance, widgetGlance } from './glance.js'
 import { Grabs } from './grabs.js'
 import { Helper, helperPath } from './helper.js'
+import { Photos } from './photos.js'
 import type { LinkQueue } from './incoming.js'
 import { talkKeyLabels } from './holdTimer.js'
 import { startAtMac } from './atMac.js'
@@ -96,6 +97,7 @@ export function startMac(options: MacOptions): MacParts {
   const grabs: Grabs = new Grabs(ipc, helper, panel, settings, (permission) => {
     if (permission === 'inputMonitoring') talk.checkAgain()
   })
+  new Photos(ipc)
   const openPath = (path: string) => {
     if (!/^\/(?!\/)/.test(path)) return
     panel.close('open')

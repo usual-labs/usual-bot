@@ -102,8 +102,7 @@ public final class PhonePartsModule: Module {
 
     // MARK: Photos and videos to send
 
-    AsyncFunction("pickMedia") { (limit: Int) async throws -> [[String: Any]] in try await PhotoPick.shared.run(limit: limit) }
-    AsyncFunction("takePicked") { (id: String) async throws -> [String: Any] in try await PhotoPick.shared.take(id) }
+    AsyncFunction("takePicked") { (id: String) async throws -> [String: Any] in try await PhotoPick.take(id) }
     // How far along it is comes as `onVideo`.
     AsyncFunction("exportVideo") { (id: String, source: URL, step: VideoStepRecord) async throws -> [String: Any] in
       try await Videos.export(id, source: source, step: step)

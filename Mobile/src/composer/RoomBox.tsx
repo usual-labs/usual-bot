@@ -1,4 +1,4 @@
-/** A room's message box: `@` names its members, and `/` their skills. It has no queue, call or voice notes, which are with one Bot. */
+/** A room's message box: `@` names its members, and `/` their skills. It has no queue or call, which are with one Bot. */
 import { useEffect, useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { useComposerState } from '@/features/composer/composerState'
@@ -82,7 +82,7 @@ function Ready({ gateway, contact, room, onSent }: { gateway: GatewayModel; cont
         stop={() => room.stop()}
         send={(words) => room.send(words)}
         queue={null}
-        files={takesFiles(room) ? { canSend: room.canSend, isUploading: room.pending.some((message) => (message.files?.length ?? 0) > 0), takesVoiceNotes: false, fileLimit: maxRoomFileBytes, messageLimit: maxRoomMessageBytes, problem: filesProblem, send: (words, files) => sendWithFiles(room, words, files) } : null}
+        files={takesFiles(room) ? { to: room, canSend: room.canSend, isUploading: room.pending.some((message) => (message.files?.length ?? 0) > 0), fileLimit: maxRoomFileBytes, messageLimit: maxRoomMessageBytes, problem: filesProblem, send: (words, files) => sendWithFiles(room, words, files) } : null}
         commands={commands}
         mentions={mentions}
         // A message that didn't send comes back here.

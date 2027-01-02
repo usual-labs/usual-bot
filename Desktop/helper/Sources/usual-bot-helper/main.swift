@@ -188,6 +188,9 @@ final class Helper {
 
 // The app may be gone when a line is written; the closed input ends the helper just after.
 signal(SIGPIPE, SIG_IGN)
+if CommandLine.arguments.dropFirst().first == "photos" {
+    Photos.run(Array(CommandLine.arguments.dropFirst(2)))
+}
 let helper = Helper()
 helper.start()
 RunLoop.main.run()

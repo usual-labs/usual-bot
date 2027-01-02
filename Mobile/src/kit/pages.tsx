@@ -19,10 +19,15 @@ export interface Page {
   render: (close: () => void) => ReactNode
   /** A sheet over the whole screen, with no swiping it away: a finger draws on this one. */
   isFull?: boolean
+  /** A sheet over half the screen, to pull up over the rest. */
+  isHalf?: boolean
   options?: NativeStackNavigationOptions
 }
 
-export type PageScreens = { Page: { id: number }; Sheet: { id: number; fits: boolean; isFull?: boolean } }
+export type PageScreens = { Page: { id: number }; Sheet: { id: number; fits: boolean; isFull?: boolean; isHalf?: boolean } }
+
+/** How tall a sheet opens and how far it can be pulled. */
+export const sheetHeights = ({ fits, isHalf = false }: PageScreens['Sheet']): NativeStackNavigationOptions => ({ sheetAllowedDetents: fits ? 'fitToContents' : isHalf ? [0.6, 1] : [1], sheetGrabberVisible: fits || isHalf })
 
 const pages = new Map<number, Page>()
 let next = 1
@@ -37,7 +42,7 @@ function keep(page: Page): number {
 export function openSheet(page: Page, fits = false) {
   watch('sheet.opened', { name: page.name })
   // `navigate` from a sheet would only rename the one that's open.
-  if (navigation.isReady()) navigation.dispatch(StackActions.push('Sheet', { id: keep(page), fits, isFull: page.isFull }))
+  if (navigation.isReady()) navigation.dispatch(StackActions.push('Sheet', { id: keep(page), fits, isFull: page.isFull, isHalf: page.isHalf }))
 }
 
 /** `page` as a step on from the screen you're on, to go back from with a swipe; over a sheet, in one of its own. */

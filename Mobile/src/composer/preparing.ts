@@ -22,6 +22,8 @@ export interface Preparing {
   seconds: number | null
   /** Its first moments, a file. */
   picture: string | null
+  /** Which one in the photo library it is. */
+  asset?: string
 }
 
 /** Where a video goes once it's ready, and how much room there is. */
@@ -75,9 +77,9 @@ export class PreparingVideos extends Observable {
   }
 
   /** `load` hands over the original as a file, which is this one's to delete. */
-  add(name: string, room: VideoRoom, load: () => Promise<string>) {
+  add(name: string, room: VideoRoom, load: () => Promise<string>, asset?: string) {
     this.problems.delete(room.chat)
-    const work: Work = { item: { id: uuid(), name, phase: 'loading', share: 0, seconds: null, picture: null }, room, source: null }
+    const work: Work = { item: { id: uuid(), name, phase: 'loading', share: 0, seconds: null, picture: null, asset }, room, source: null }
     if (!hasRoom(budgetIn(room))) return this.refuse(work, noRoomLeft)
     this.works = [...this.works, work]
     this.tell()
@@ -163,7 +165,7 @@ export class PreparingVideos extends Observable {
   }
 
   private finish(work: Work, made: MadeFile): boolean {
-    const file = attachment(made.uri, `${work.item.name}.mp4`)
+    const file = { ...attachment(made.uri, `${work.item.name}.mp4`), asset: work.item.asset }
     const problem = work.room.problem?.([...attached.of(work.room.chat), file])
     if (problem) {
       erase(made.uri)
