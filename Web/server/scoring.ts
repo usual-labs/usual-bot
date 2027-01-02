@@ -1,8 +1,9 @@
 /**
  * Asks a decision model about a reply (shared/scoring.ts). The page loads nothing from other sites (its
- * Content-Security-Policy), and the key stays with the sign-ins (`StateStore`), so this server asks.
+ * Content-Security-Policy), and the key stays with the sign-ins (`SavedState`), so this server asks. The
+ * iPhone app asks with the same code, and no server (`Mobile/src/phone/api.ts`).
  */
-import type { Context } from 'hono'
+import { GatewayError } from './gateway.js'
 import { isScoringService, type ScoringAnswers, type ScoringKeys, type ScoringRequest, type ScoringService, testRequest } from '../shared/scoring.js'
 import type { SavedState } from './savedState.js'
 
@@ -37,41 +38,34 @@ export async function savedKeys(state: SavedState): Promise<ScoringKeys> {
  * Keeps a key once it has scored something. Asking the service about the key isn't enough: a good one can
  * belong to an account that has no credit, or may not use the model.
  */
-export async function saveKey(c: Context, state: SavedState, ask: typeof fetch = fetch): Promise<Response> {
-  const service = c.req.param('service')
-  if (!isScoringService(service)) return noService(c)
-  const body = await c.req.json<{ key?: unknown }>().catch(() => null)
-  const key = typeof body?.key === 'string' ? body.key.trim() : ''
+export async function saveKey(state: SavedState, service: string, typed: unknown, ask: typeof fetch = fetch): Promise<ScoringKeys> {
+  if (!isScoringService(service)) throw noService()
+  const key = typeof typed === 'string' ? typed.trim() : ''
   // A key goes in a header, which takes no spaces or line breaks.
-  if (!/^[\x21-\x7e]{8,500}$/.test(key)) return c.json({ error: 'bad_key', message: 'That isn’t a key. Paste the whole key and nothing else.' }, 400)
-  const { trouble } = await answersFrom(service, key, testRequest, ask)
-  if (trouble) return failed(c, trouble)
+  if (!/^[\x21-\x7e]{8,500}$/.test(key)) throw new GatewayError(400, 'bad_key', 'That isn’t a key. Paste the whole key and nothing else.')
+  await answersFrom(service, key, testRequest, ask)
   await state.update((saved) => {
     saved.scoringKeys = { ...saved.scoringKeys, [service]: key }
   })
-  return c.json(await savedKeys(state))
+  return savedKeys(state)
 }
 
-export async function removeKey(c: Context, state: SavedState): Promise<Response> {
-  const service = c.req.param('service')
-  if (!isScoringService(service)) return noService(c)
+export async function removeKey(state: SavedState, service: string): Promise<ScoringKeys> {
+  if (!isScoringService(service)) throw noService()
   await state.update((saved) => {
     delete saved.scoringKeys?.[service]
   })
-  return c.json(await savedKeys(state))
+  return savedKeys(state)
 }
 
-/** Asks `:service` what the page sends, and hands back only the answers. */
-export async function score(c: Context, state: SavedState, ask: typeof fetch = fetch): Promise<Response> {
-  const service = c.req.param('service')
-  if (!isScoringService(service)) return noService(c)
+/** Asks `service` what the page sends, and hands back only the answers. */
+export async function score(state: SavedState, service: string, sent: unknown, ask: typeof fetch = fetch): Promise<{ answers: ScoringAnswers }> {
+  if (!isScoringService(service)) throw noService()
   const key = (await state.read()).scoringKeys?.[service]
-  if (!key) return c.json({ error: 'no_key', message: `Add a key for ${services[service].name}.` }, 401)
-  const text = await c.req.text()
-  const request = parsed(text) as Partial<ScoringRequest> | null
-  if (text.length > longestRequest || !request?.state || !request.questions) return c.json({ error: 'bad_request', message: 'That can’t be scored.' }, 400)
-  const { answers, trouble } = await answersFrom(service, key, { state: request.state, questions: request.questions }, ask)
-  return trouble ? failed(c, trouble) : c.json({ answers })
+  if (!key) throw new GatewayError(401, 'no_key', `Add a key for ${services[service].name}.`)
+  const request = sent as Partial<ScoringRequest> | null
+  if (!request?.state || !request.questions || JSON.stringify(request).length > longestRequest) throw new GatewayError(400, 'bad_request', 'That can’t be scored.')
+  return { answers: await answersFrom(service, key, { state: request.state, questions: request.questions }, ask) }
 }
 
 interface Trouble {
@@ -81,8 +75,9 @@ interface Trouble {
   message: string
 }
 
-async function answersFrom(service: ScoringService, key: string, request: ScoringRequest, ask: typeof fetch): Promise<{ answers: ScoringAnswers; trouble?: undefined } | { answers?: undefined; trouble: Trouble }> {
+async function answersFrom(service: ScoringService, key: string, request: ScoringRequest, ask: typeof fetch): Promise<ScoringAnswers> {
   const { asks, body } = services[service]
+  const signal = AbortSignal.timeout(20_000)
   let answer: Response
   try {
     answer = await ask(asks, {
@@ -91,16 +86,17 @@ async function answersFrom(service: ScoringService, key: string, request: Scorin
       body: JSON.stringify({ ...body, ...request }),
       // The key never follows a redirect somewhere else.
       redirect: 'error',
-      signal: AbortSignal.timeout(20_000)
+      signal
     })
   } catch (error) {
-    return { trouble: troubleOf(service, (error as Error | null)?.name === 'TimeoutError' ? 504 : 0) }
+    // iPhone's `fetch` doesn't say in its error that it was the time.
+    throw failure(troubleOf(service, signal.aborted || (error as Error | null)?.name === 'TimeoutError' ? 504 : 0))
   }
   const said = (await answer.json().catch(() => null)) as { answers?: ScoringAnswers; error?: ServiceError } | null
-  if (answer.ok && said?.answers && typeof said.answers === 'object') return { answers: said.answers }
+  if (answer.ok && said?.answers && typeof said.answers === 'object') return said.answers
   // OpenRouter can answer 200 with what went wrong inside.
   const status = answer.ok ? (typeof said?.error?.code === 'number' ? said.error.code : 502) : answer.status
-  return { trouble: troubleOf(service, status, said?.error) }
+  throw failure(troubleOf(service, status, said?.error))
 }
 
 interface ServiceError {
@@ -129,13 +125,5 @@ function notAllowed(name: string, error?: ServiceError): string {
   return `${name} won’t let this key score replies. Check the key’s limits and your account.`
 }
 
-const noService = (c: Context) => c.json({ error: 'no_service', message: 'No such service.' }, 404)
-const failed = (c: Context, { status, error, message }: Trouble) => c.json({ error, message }, status)
-
-function parsed(text: string): unknown {
-  try {
-    return JSON.parse(text)
-  } catch {
-    return null
-  }
-}
+const noService = () => new GatewayError(404, 'no_service', 'No such service.')
+const failure = ({ status, error, message }: Trouble) => new GatewayError(status, error, message)

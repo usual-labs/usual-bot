@@ -373,6 +373,9 @@ How the apps are built, and the traps that come with that, are in [mac.md](mac.m
   before Show All, is counted with nothing marked. Find would need the rows' state.
 - **A date split by formatting is found in pieces** (from the source, `Web/src/model/chat/detectedText.ts`):
   `Thursday at **3 PM**` is a day, and a time today. It's looked for in the Markdown as written.
+- **A date in a reply may not be underlined on iPhone,** so it can't be tapped. Seen once, in the Simulator (iOS 27.2, January
+  2027), with "14 March 2027 at 3 PM" among links: `detectedText.ts` finds it in the tests, and the Markdown view was given
+  it as `linkRecognition` and drew it plain. Not looked into, and not tried on an iPhone.
 
 ## Inline widgets talking back
 

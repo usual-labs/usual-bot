@@ -2,6 +2,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { announce } from '@/components/announce'
 import { composerShown } from '@/features/composer/composerState'
+import { useAsked } from '@/features/thread/replyShading'
+import { AskedContext } from '@/features/thread/shadeMarks'
 import type { MessageRef } from '@/model/links/messageRef'
 import { appearedAnnouncement, type WaitingCards } from '@/features/thread/announcements'
 import { useRowStatus } from '@/features/status/useChatStatus'
@@ -105,6 +107,7 @@ export function BotChat({ gateway, contact, thread, item, link, taken, asked }: 
   const capsule = (showCards: () => void) => <StatusCapsule gateway={gateway} contact={contact} thread={thread} showsGoal={showsGoal} toggleGoal={() => setShowsGoal(!showsGoal)} showCards={showCards} />
   // Older messages coming in at the top aren't news.
   const received = useMemo(() => receivedCount(recent), [recent])
+  const askedBefore = useAsked(items)
   const replies = useMemo(() => replyCount(recent), [recent])
 
   // MARK: What the rows share
@@ -138,7 +141,9 @@ export function BotChat({ gateway, contact, thread, item, link, taken, asked }: 
           <Bots.Provider value={gateway.contacts}>
             <WaitingAsks.Provider value={asks}>
               <TheBot.Provider value={contact}>
-                <Frame chat={id} asksAt={asksAt} load={load} lineLoads={thread.lineLoads} asked={asked} rows={rows} renderRow={(row) => <Row row={row} special={special} />} received={received} replies={replies} isRunning={isRunning} target={target} onJumped={onJumped} marks={marks} header={header} onStart={thread.hasEarlier && !thread.earlierFailed ? loadEarlier : undefined} top={<FindBars gateway={gateway} contact={contact} finder={finder} />} floating={statusPlace === 'capsule' ? capsule : undefined} bottom={(sent) => <ChatBox onSent={sent} showsGoal={showsGoal} />} />
+                <AskedContext.Provider value={askedBefore}>
+                  <Frame chat={id} asksAt={asksAt} load={load} lineLoads={thread.lineLoads} asked={asked} rows={rows} renderRow={(row) => <Row row={row} special={special} />} received={received} replies={replies} isRunning={isRunning} target={target} onJumped={onJumped} marks={marks} header={header} onStart={thread.hasEarlier && !thread.earlierFailed ? loadEarlier : undefined} top={<FindBars gateway={gateway} contact={contact} finder={finder} />} floating={statusPlace === 'capsule' ? capsule : undefined} bottom={(sent) => <ChatBox onSent={sent} showsGoal={showsGoal} />} />
+                </AskedContext.Provider>
               </TheBot.Provider>
             </WaitingAsks.Provider>
           </Bots.Provider>

@@ -1,6 +1,8 @@
 /** The person's own key for scoring replies (server/scoring.ts): checked before it's kept, never sent back, and only to its service. */
 import { Hono } from 'hono'
+import type { ContentfulStatusCode } from 'hono/utils/http-status'
 import { describe, expect, it, vi } from 'vitest'
+import { GatewayError } from '../../server/gateway'
 import type { SavedState, State } from '../../server/savedState'
 import { removeKey, saveKey, savedKeys, score } from '../../server/scoring'
 import { testRequest } from '../../shared/scoring'
@@ -12,9 +14,10 @@ function server(answer: () => Response | Promise<Response>, state: State = { ver
   const ask = vi.fn(async (_url: unknown, _init?: RequestInit) => answer())
   const app = new Hono()
     .get('/', async (c) => c.json(await savedKeys(store)))
-    .put('/:service/key', (c) => saveKey(c, store, ask as typeof fetch))
-    .delete('/:service/key', (c) => removeKey(c, store))
-    .post('/:service', (c) => score(c, store, ask as typeof fetch))
+    .put('/:service/key', async (c) => c.json(await saveKey(store, c.req.param('service'), (await c.req.json<{ key?: unknown }>()).key, ask as typeof fetch)))
+    .delete('/:service/key', async (c) => c.json(await removeKey(store, c.req.param('service'))))
+    .post('/:service', async (c) => c.json(await score(store, c.req.param('service'), await c.req.json(), ask as typeof fetch)))
+  app.onError((error, c) => (error instanceof GatewayError ? c.json({ error: error.code, message: error.message }, error.status as ContentfulStatusCode) : c.text(String(error), 500)))
   const send = (method: string, path: string, body?: unknown) => app.request(path, { method, body: body === undefined ? undefined : JSON.stringify(body) })
   return { ask, state, send }
 }

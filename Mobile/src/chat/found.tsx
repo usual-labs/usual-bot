@@ -7,6 +7,7 @@ import { type StyleProp, Text, type TextStyle } from 'react-native'
 import { phraseRanges } from '@/model/search/findPhrase'
 import type { Theme } from '../theme'
 import { inlinePieces } from './inline'
+import { paragraphsOf } from './paragraphs'
 import { PlaceContext } from './place'
 
 export interface Found {
@@ -52,55 +53,11 @@ export function markedText(text: string, from: number, ranges: readonly { start:
   return parts
 }
 
-const opening = /^[ >]*(`{3,}|~{3,})/
-/** What a line starts with that isn't drawn as its words. */
-const lead = /^[ \t>]*(?:#{1,6}[ \t]+|(?:[-*+]|\d{1,9}[.)])[ \t]+(?:\[[ xX]\][ \t]+)?)?/
-/** Where one text ends and another starts, as Find counts them (`drawnTexts.ts`). */
-const starts = /^[ \t>]*(?:#{1,6}|[-*+]|\d{1,9}[.)])[ \t]/
-
 /** `markdown` with `phrase` marked in its paragraphs, list items and headings. A block of code can't be: the bar beside the message says it's in there. */
 export function markFound(markdown: string, phrase: string): string {
-  const marks: [from: number, to: number][] = []
-  let paragraph = ''
-  /** Where each character of `paragraph` was written. */
-  let places: number[] = []
-  const close = () => {
-    if (paragraph !== '') marks.push(...marksIn(paragraph, places, phrase))
-    paragraph = ''
-    places = []
-  }
-  let fence: string | null = null
-  let isFormula = false
-  let wasQuoted = false
-  let at = 0
-  for (const line of markdown.split('\n')) {
-    const from = at
-    at += line.length + 1
-    const mark = opening.exec(line)?.[1]
-    if (fence !== null || mark) {
-      if (fence === null) close()
-      fence = fence === null ? mark! : mark?.startsWith(fence) ? null : fence
-      continue
-    }
-    if (/^[ >]*\$\$\s*$/.test(line)) isFormula = !isFormula
-    const isQuoted = /^\s*>/.test(line)
-    if (isFormula || /^[ >]*(?:\$\$.*|-{3,}|\*{3,}|_{3,}|={3,}|)\s*$/.test(line) || isQuoted !== wasQuoted || starts.test(line)) close()
-    wasQuoted = isQuoted
-    if (isFormula || /^[ >]*\$\$/.test(line)) continue
-    const skipped = lead.exec(line)![0].length
-    if (skipped === line.length) continue
-    if (paragraph !== '') {
-      paragraph += '\n'
-      places.push(from - 1)
-    }
-    paragraph += line.slice(skipped)
-    for (let index = skipped; index < line.length; index++) places.push(from + index)
-    if (/^[ \t>]*#/.test(line)) close()
-  }
-  close()
   let marked = ''
   let done = 0
-  for (const [from, to] of marks) {
+  for (const [from, to] of paragraphsOf(markdown).flatMap(({ text, places }) => marksIn(text, places, phrase))) {
     marked += `${markdown.slice(done, from)}==${markdown.slice(from, to)}==`
     done = to
   }

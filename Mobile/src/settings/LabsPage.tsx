@@ -1,7 +1,8 @@
-/** Settings › Labs: what's being tried out, in one list. Shading replies and the routines calendar are only on the Mac. */
+/** Settings › Labs: what's being tried out, in one list. The routines calendar is only on the Mac. */
 import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { labsWords, statusPlaces, useLabs } from '@/model/settings/labs'
 import { Group, PageScroll, Picker, Toggle } from '../kit/rows'
+import { ReplyShading } from './ReplyShading'
 
 export function LabsPage() {
   const labs = useLabs()
@@ -16,6 +17,7 @@ export function LabsPage() {
         <Toggle label={labsWords.artifactWakes} detail={labsWords.artifactWakesNote} isOn={labs.artifactWakes} onChange={(on) => labs.setArtifactWakes(on)} />
         <Toggle label={labsWords.xPosts} detail={labsWords.xPostsNote('iPhone')} isOn={chats.showsXPosts} onChange={(on) => chats.set('showsXPosts', on)} />
       </Group>
+      <ReplyShading />
     </PageScroll>
   )
 }

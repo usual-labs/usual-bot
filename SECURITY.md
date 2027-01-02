@@ -62,7 +62,7 @@ releases don't get separate patches.
 - **The Mac app is signed and notarized.** It takes an update only from the same Apple team. The iPhone app comes through
   Apple's TestFlight, and takes new screens only when they're signed with a key that isn't on our servers.
 - **Every version is tagged** in this repository, and the plugin the apps install is named by its exact commit.
-- **Reply shading is off until you turn it on** (Mac, Settings › Labs). It sends long replies, each with your message
+- **Reply shading is off until you turn it on** (Settings › Labs, on each device). It sends long replies, each with your message
   before it, to the service you choose there, with your own key, and asks that nothing be kept. The key is stored
-  with your sign-ins.
+  with your sign-ins on that device.
 - **Diagnostics are off until you turn them on,** stay on the device, and hold no message text, names or addresses.

@@ -153,7 +153,7 @@ function Item({ row }: { row: ItemRow }) {
       return (
         <Said item={item} text={content.text} author={actions.agentName} reads>
           <BotSide>
-            <Reply text={content.text} item={item.id} said={item.date} spoken={row.spoken} joinsAbove={row.joinsAbove} joinsBelow={row.joinsBelow} />
+            <Reply text={content.text} item={item.id} said={item.date} spoken={row.spoken} shades joinsAbove={row.joinsAbove} joinsBelow={row.joinsBelow} />
             <XPosts text={content.text} />
             <NamedCards text={content.text} date={item.date} />
             <ArtifactCards cards={row.cards} date={item.date} />
@@ -252,7 +252,7 @@ function Member({ row, text, id }: { row: ItemRow; text: string; id: string }) {
             <Text style={{ color: ink, fontSize: 14, fontWeight: '600' }}>{name}</Text>
             {text !== '' && (
               <IsMember.Provider value>
-                <Reply text={text} item={item.id} author={id} said={item.date} />
+                <Reply text={text} item={item.id} author={id} said={item.date} shades />
               </IsMember.Provider>
             )}
             {row.files.length > 0 && <RoomFiles files={row.files} />}

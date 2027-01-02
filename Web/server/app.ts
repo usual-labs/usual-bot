@@ -185,9 +185,12 @@ export function createApp(store: StateStore) {
 
   // Scoring a long reply's sentences, with the person's own key (server/scoring.ts).
   app.get('/api/scoring', async (c) => c.json(await savedKeys(store)))
-  app.put('/api/scoring/:service/key', (c) => saveKey(c, store))
-  app.delete('/api/scoring/:service/key', (c) => removeKey(c, store))
-  app.post('/api/scoring/:service', (c) => score(c, store))
+  app.put('/api/scoring/:service/key', async (c) => {
+    const body = await c.req.json<{ key?: unknown }>().catch(() => null)
+    return c.json(await saveKey(store, c.req.param('service'), body?.key))
+  })
+  app.delete('/api/scoring/:service/key', async (c) => c.json(await removeKey(store, c.req.param('service'))))
+  app.post('/api/scoring/:service', async (c) => c.json(await score(store, c.req.param('service'), await c.req.json().catch(() => null))))
 
   // The gateway's own HTTP API, with the sign-in attached. Only /api/ paths, never its sign-in.
   app.all('/api/gateways/:id/http/*', async (c) => proxy(c, session(c.req.param('id'))))

@@ -143,7 +143,7 @@ export class Labs extends Observable {
     this.changed()
   }
 
-  /** The service that scores long replies, whose sentences are then shaded by how much they matter; `null` while that's off. The Mac only, for now. */
+  /** The service that scores long replies, whose sentences are then shaded by how much they matter; `null` while that's off. */
   get shades(): ScoringService | null {
     return local.get(shadesKey) === '1' ? this.shadesService : null
   }
@@ -165,6 +165,7 @@ export class Labs extends Observable {
     this.changed()
   }
 
+  /** The Mac only: iPhone's Markdown view has one grey (`Mobile/src/chat/shade.ts`). */
   get shadeCount(): ShadeCount {
     const kept = local.get(countKey)
     return shadeCounts.find(({ value }) => String(value) === kept)?.value ?? 3

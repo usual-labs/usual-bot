@@ -5,6 +5,8 @@ import { composerShown } from '@/features/composer/composerState'
 import { memberColor } from '@/features/rooms/memberColor'
 import { appearedAnnouncement } from '@/features/thread/announcements'
 import { receivedCount } from '@/features/thread/NewMessagesPill'
+import { useAsked } from '@/features/thread/replyShading'
+import { AskedContext } from '@/features/thread/shadeMarks'
 import { widgetSuccession } from '@/features/thread/transcriptRows'
 import type { ReadableItem } from '@/model/chat/readState'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
@@ -90,6 +92,7 @@ export function RoomChat({ gateway, contact, room, item, link, taken, asked }: C
   const needsYou = approvals > 0 || room.retries.length > 0 || pausedIn(room) !== null
   const rows = isOpen ? roomRows(room, said, authorOf, needsYou, goingOut.of(id)) : nothing
   const received = useMemo(() => receivedCount(items), [items])
+  const askedBefore = useAsked(items)
   const replies = useMemo(() => replyCount(items), [items])
 
   const actions = useRoomActions(gateway, contact, room, authorOf)
@@ -130,7 +133,9 @@ export function RoomChat({ gateway, contact, room, item, link, taken, asked }: C
       <Files.Provider value={files}>
         <Widgets.Provider value={widgets}>
           <Bots.Provider value={contacts}>
-            <Frame chat={id} asksAt={clearBox && needsYou ? 'cards' : null} load={0} lineLoads={room.lineLoads} asked={asked} rows={rows} renderRow={(row) => <Row row={row} special={special} />} received={received} replies={replies} isRunning={room.working.size > 0} target={target} onJumped={onJumped} marks={marks} header={header} top={<FindBars gateway={gateway} contact={contact} finder={finder} />} bottom={(sent) => <RoomBox onSent={sent} />} />
+            <AskedContext.Provider value={askedBefore}>
+              <Frame chat={id} asksAt={clearBox && needsYou ? 'cards' : null} load={0} lineLoads={room.lineLoads} asked={asked} rows={rows} renderRow={(row) => <Row row={row} special={special} />} received={received} replies={replies} isRunning={room.working.size > 0} target={target} onJumped={onJumped} marks={marks} header={header} top={<FindBars gateway={gateway} contact={contact} finder={finder} />} bottom={(sent) => <RoomBox onSent={sent} />} />
+            </AskedContext.Provider>
           </Bots.Provider>
         </Widgets.Provider>
       </Files.Provider>

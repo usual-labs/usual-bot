@@ -20,6 +20,13 @@ export class ScoringKeys extends Observable {
   /** The demo keeps no key: any will do, until the page closes. */
   isDemo = false
 
+  useDemo(isDemo: boolean) {
+    if (this.isDemo === isDemo) return
+    this.isDemo = isDemo
+    this.saved = null
+    this.forget()
+  }
+
   load() {
     void this.run(() => (this.isDemo ? Promise.resolve(this.saved ?? { vercel: true, openrouter: true }) : api.scoringKeys()))
   }

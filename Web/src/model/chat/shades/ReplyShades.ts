@@ -93,11 +93,14 @@ export class ReplyShades extends Observable {
     })
   }
 
-  /** The demo: levels made beforehand for its replies, and nothing asked or kept. */
-  useDemo(levels: () => Promise<KeptLevels>) {
+  /** The demo: levels made beforehand for its replies, and nothing asked or kept. `null` leaves it. */
+  useDemo(levels: (() => Promise<KeptLevels>) | null) {
+    if (levels === null && this.demo === null) return
     this.demo = levels
     this.kept.clear()
-    this.read = true
+    this.read = levels !== null
+    // What was asked before is no answer now.
+    this.retry()
   }
 
   /** A reply's levels, a letter a sentence, or `null` when there are none yet. */
@@ -148,13 +151,16 @@ export class ReplyShades extends Observable {
   }
 
   private async score(service: ScoringService, { reply, asked }: Wanted) {
-    const { round } = this
+    const { round, demo } = this
     try {
-      if (this.demo) {
-        const levels = (await this.demo())[reply.id]
+      if (demo) {
+        const levels = (await demo())[reply.id]
+        if (demo !== this.demo) return
         return levels ? this.keep(reply.id, levels) : void this.tries.set(reply.id, mostTries)
       }
       const { answers } = await this.ask(service, scoringRequest(reply.outline, reply.text, asked().slice(0, longestAsked)))
+      // Into or out of the demo meanwhile: its levels aren't kept among yours.
+      if (demo !== this.demo) return
       const levels = levelsFrom(reply.outline, answers)
       if (!levels) throw new ApiFailure(502, 'down', 'A reply came back only half scored.')
       this.keep(reply.id, levels.map((level) => letters[level]).join(''))
