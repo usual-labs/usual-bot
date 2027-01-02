@@ -94,6 +94,13 @@ const heartbeatDeadlineMs = 15_000
 const quickProbeMs = 4_000
 /** How long a connection waits for its ready frame, then for its `client.hello`, as Hermes's own client does (`REPLAY_REQUEST_TIMEOUT_MS`). */
 const helloWaitMs = 10_000
+/**
+ * The longest wait between tries. Hermes takes about a minute to restart, so for two minutes the link
+ * looks often enough to be back within 2 s of it; after that a gateway that's off is tried less.
+ */
+const restartRetryCapMs = 2_000
+const longRetryCapMs = 15_000
+const restartWindowMs = 120_000
 
 /**
  * One gateway's live connection, on the Mac through our server's relay (decisions.md › A bad network):
@@ -118,6 +125,8 @@ export class GatewayLink extends Observable implements Link {
   private networkKind = page.networkKind
   private attempt = 0
   private openedAt: number | null = null
+  /** When the tries since the last connection that held began. `offlineSince` won't do: a relay's short-lived open clears it. */
+  private failingSince: number | null = null
   private timer: ReturnType<typeof setTimeout> | null = null
   private probing: { answer: Promise<boolean>; by: number } | null = null
   private readonly sizes = new ReplySizes()
@@ -290,7 +299,7 @@ export class GatewayLink extends Observable implements Link {
     if (this.stopped || this.status === 'signedOut') return
     if (this.timer) clearTimeout(this.timer)
     this.timer = null
-    this.attempt = 0
+    this.startTriesOver()
     if (this.client.connectionState === 'open') {
       // Ours: the close that follows needs no words.
       this.lastClose = { code: 1000, reason: '' }
@@ -342,8 +351,8 @@ export class GatewayLink extends Observable implements Link {
     }
     if (this.stopped) return
     if (state === 'open') {
+      // Not yet a success: the Mac's relay opens before it knows whether the gateway answers.
       this.openedAt = Date.now()
-      this.attempt = 0
       if (this.waitsForHello()) return
       this.set('online', null)
       return
@@ -363,7 +372,7 @@ export class GatewayLink extends Observable implements Link {
         }
         close = { code: 4502, reason: close.reason }
       }
-      if (isStableOpen(this.openedAt)) this.attempt = 0
+      if (isStableOpen(this.openedAt)) this.startTriesOver()
       this.openedAt = null
       const problem = describeClose(close.code, close.reason, this.gateway(), this.hasNetwork)
       this.set(this.hasNetwork ? 'reconnecting' : 'offline', problem)
@@ -420,9 +429,16 @@ export class GatewayLink extends Observable implements Link {
     this.lastClose = { code, reason }
   }
 
+  private startTriesOver() {
+    this.attempt = 0
+    this.failingSince = null
+  }
+
   private schedule() {
     if (this.stopped || this.timer) return
-    const delay = reconnectBackoffDelayMs(this.attempt++)
+    this.failingSince ??= Date.now()
+    const capMs = Date.now() - this.failingSince < restartWindowMs ? restartRetryCapMs : longRetryCapMs
+    const delay = reconnectBackoffDelayMs(this.attempt++, { capMs })
     this.timer = setTimeout(() => {
       this.timer = null
       void this.open()

@@ -2446,6 +2446,10 @@ told is the skill in `Integrations/usual-bot/skills/artifacts`.
   online probes the socket, which may have died with the old route. iOS often tells the same network again, which
   a link that's up ignores (`networkKind` in `Web/src/lib/page.ts`). Backoff is jittered, so many devices don't
   retry in step.
+- **A restarting Hermes is found within 2 s, without a storm.** Tries are at most 2 s apart for the first two
+  minutes, as a restart takes about one, then at most 15 s. Only a connection that held 5 s starts that over:
+  the Mac's relay opens the page's socket before it knows whether the gateway answers, and counting that as
+  success had each Mac try over 330 times in one restart (2 January 2027).
 - **The roster is read every 30 s,** and every 5 s while a room is on screen or at work where the gateway doesn't
   push `groups.changed`: those rooms learn of new messages only from it. `sessions.changed`, a `groups.changed`
   naming a room not listed yet, and coming back to the app bring the next read forward, never closer than 5 s to
