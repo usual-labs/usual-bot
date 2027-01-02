@@ -113,7 +113,7 @@ export function ReplyTable({ children, node }: { children?: ReactNode; node?: un
     <div
       role="group"
       aria-label="Table"
-      className={cn('relative min-w-0', isCard ? 'my-4 rounded-bubble pt-7 pb-3.5 first:mt-0 last:mb-0' : 'pt-8', isCard && (inBubbles ? 'bg-bubble' : 'border border-border'))}
+      className={cn('relative min-w-0', isCard ? 'rounded-bubble pt-7 pb-3.5 first:mt-0 last:mb-0' : 'pt-8', isCard && (inBubbles ? 'my-[12px]' : 'my-4'), isCard && (inBubbles ? 'bg-bubble' : 'border border-border'))}
     >
       <div className={cn('absolute top-0 flex text-secondary-ink', isCard ? 'right-1.5' : '-right-1.5', isPhone && 'gap-2')}>
         <CardButton label={copied ? 'Copied' : 'Copy Table'} icon={copied ? Check : Copy} onClick={copy} />

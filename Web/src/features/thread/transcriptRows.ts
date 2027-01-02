@@ -154,20 +154,6 @@ export function transcriptRows(items: readonly TranscriptItem[], split: number, 
   return all.filter((row) => (rangeOf(row)?.[1] ?? Number.MAX_SAFE_INTEGER) > start)
 }
 
-/** Whether a reply joins the replies shown either side of it: a date between them parts them, and a hidden tool line doesn't. */
-export function joins(items: readonly TranscriptItem[], index: number, dates: ReadonlyMap<number, string>, kept: ReadonlySet<number> = noneKept): { above: boolean; below: boolean } {
-  const isReply = (item: TranscriptItem | undefined) => item?.content.kind === 'assistant'
-  if (!isReply(items[index])) return { above: false, below: false }
-  // A card between them parts them too.
-  const shown = (item: TranscriptItem) => item.content.kind === 'artifact' || !isHidden(item, kept)
-  const above = items.slice(0, index).findLast(shown)
-  const below = items.slice(index + 1).find(shown)
-  return {
-    above: isReply(above) && !dates.has(items[index].id),
-    below: below !== undefined && isReply(below) && !dates.has(below.id)
-  }
-}
-
 /**
  * Whether the reply at `index` came because a background task or helpers finished, not because someone
  * wrote. What started a turn comes before everything the turn did.

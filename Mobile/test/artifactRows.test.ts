@@ -5,7 +5,7 @@ import type { Artifact } from '@/model/artifacts/artifact'
 import type { Content, TranscriptItem } from '@/model/chat/transcriptItem'
 import { type ChatRow, type ChatSaid, chatSaid, sameRow } from '../src/chat/rows'
 
-const items = (...contents: Content[]): TranscriptItem[] => contents.map((content, index) => ({ id: index + 1, date: (index + 1) * 1_000, content }) as TranscriptItem)
+const items = (...contents: Content[]): TranscriptItem[] => contents.map((content, index) => ({ id: index + 1, rowId: null, date: (index + 1) * 1_000, reactions: [], content }) as TranscriptItem)
 const you = (text: string): Content => ({ kind: 'user', text })
 const bot = (text: string): Content => ({ kind: 'assistant', text })
 const board: Content = { kind: 'artifact', id: 'launch-board', name: 'Launch board', icon: 'board' }
@@ -23,6 +23,8 @@ it('puts a card with the message before it, which it parts from the next', () =>
   expect(second).toMatchObject({ cards: [], joinsAbove: false })
   const [, one, two] = messages(said(items(you('Hello.'), bot('Hi.'), bot('What’s up?'))))
   expect([one, two]).toMatchObject([{ joinsBelow: true }, { joinsAbove: true }])
+  // Yours too.
+  expect(messages(said(items(you('Nice.'), you('Keep watching it.'))))).toMatchObject([{ joinsBelow: true }, { joinsAbove: true }])
 })
 
 it('shows what a turn is making in a row of its own until the turn has said something', () => {

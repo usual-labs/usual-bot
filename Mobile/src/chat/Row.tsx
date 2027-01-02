@@ -146,7 +146,7 @@ function Item({ row }: { row: ItemRow }) {
     case 'user':
       return (
         <Said item={item} text={wordsOf(content.text)} author="You" isMine>
-          <Yours text={content.text} item={item} files={row.files.length > 0 && <RoomFiles files={row.files} />} />
+          <Yours text={content.text} item={item} joinsAbove={row.joinsAbove} joinsBelow={row.joinsBelow} files={row.files.length > 0 && <RoomFiles files={row.files} />} />
         </Said>
       )
     case 'assistant':

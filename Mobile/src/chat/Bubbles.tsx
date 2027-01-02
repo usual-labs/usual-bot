@@ -100,7 +100,7 @@ export function wordsOf(text: string): string {
 const none: readonly DetectedItem[] = []
 
 /** Your message: its files, then what it quotes, each quote with what you said to it. `item`: none while it's on its way. */
-export function Yours({ text: raw, item = null, files }: { text: string; item?: TranscriptItem | null; /** More of its files: a room's come beside its words. */ files?: ReactNode }) {
+export function Yours({ text: raw, item = null, joinsAbove = false, joinsBelow = false, files }: { text: string; item?: TranscriptItem | null; joinsAbove?: boolean; joinsBelow?: boolean; /** More of its files: a room's come beside its words. */ files?: ReactNode }) {
   const theme = useTheme()
   const { text: withNote, attachments } = splitAttachments(raw)
   // What a voice note says rides at the end of the words; it shows under the note instead.
@@ -113,7 +113,7 @@ export function Yours({ text: raw, item = null, files }: { text: string; item?: 
       {attachments.map((file) => !pictures.includes(file) && <Attached key={file.path} file={file} transcript={transcript} />)}
       {files}
       {parts.length > 0 && (
-        <View style={[styles.words, { backgroundColor: theme.userBubble }]}>{parts.map((part, index) => (part.kind === 'quote' ? <Quote key={index} text={part.text} item={item} follows={index > 0 && parts[index - 1]!.kind !== 'quote'} /> : <Plain key={index} text={part.text} items={item ? detected(part.text, item.date) : none} />))}</View>
+        <View style={[styles.words, { backgroundColor: theme.userBubble }, joinsAbove && styles.joinsAbove, joinsBelow && styles.joinsBelow]}>{parts.map((part, index) => (part.kind === 'quote' ? <Quote key={index} text={part.text} item={item} follows={index > 0 && parts[index - 1]!.kind !== 'quote'} /> : <Plain key={index} text={part.text} items={item ? detected(part.text, item.date) : none} />))}</View>
       )}
     </View>
   )
@@ -196,6 +196,8 @@ const styles = StyleSheet.create({
   bar: { position: 'absolute', top: 4, bottom: 4, left: -9, width: 4, borderRadius: 2 },
   yours: { alignItems: 'flex-end', gap: 6, paddingLeft: 56 },
   words: { borderRadius: 18, paddingHorizontal: 14, paddingVertical: 9, gap: 6 },
+  joinsAbove: { borderTopRightRadius: 6 },
+  joinsBelow: { borderBottomRightRadius: 6 },
   quote: { borderLeftWidth: 2, paddingLeft: 8 },
   after: { marginTop: 4 },
   titled: { gap: 6 }

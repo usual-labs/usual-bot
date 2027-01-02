@@ -14,6 +14,7 @@ import { useReducedMotion } from '@/features/shell/navigation'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { TranscriptWindow, windowPage, windowPress, type WindowRows } from '@/model/chat/transcriptWindow'
 import { watch } from '@/model/watch/watch'
+import { useLabs } from '@/model/settings/labs'
 import { cn } from '@/lib/utils'
 import { NeedsYouPill, useAskBelow } from '@/features/thread/askBelow'
 import { foundAnnouncement } from '@/features/thread/announcements'
@@ -134,6 +135,7 @@ export function Transcript({ items, load, lineLoads = 0, rows, counts = everyRow
   const hasLater = built.hasLater(items)
   scroll.follower.endIsBuilt = !hasLater
   const dates = dateLabels(datedItems)
+  const { replyBubbles } = useLabs()
 
   const toLatest = (smooth: boolean) => {
     const replaced = built.needsNewestPage(items)
@@ -272,7 +274,7 @@ export function Transcript({ items, load, lineLoads = 0, rows, counts = everyRow
         tabIndex={-1}
         className="thin-scroll h-[calc(100%+var(--chat-under-box))] overflow-x-hidden overflow-y-auto overscroll-x-contain scroll-pt-(--chat-top) scroll-pb-(--chat-under-box) outline-none [overflow-anchor:none]"
       >
-        <div ref={scroll.setContent} className={cn('relative mx-auto flex w-full max-w-(--column-max) flex-col gap-3 px-4 pt-[calc(var(--chat-top)+16px)] phone:gap-4 phone:px-3', hasCapsule ? 'pb-[calc(var(--chat-under-box)+40px)]' : 'pb-[calc(var(--chat-under-box)+24px)]')}>
+        <div ref={scroll.setContent} className={cn('relative mx-auto flex w-full max-w-(--column-max) flex-col px-4 pt-[calc(var(--chat-top)+16px)] phone:px-3', replyBubbles ? 'gap-[16px]' : 'gap-3 phone:gap-4', hasCapsule ? 'pb-[calc(var(--chat-under-box)+40px)]' : 'pb-[calc(var(--chat-under-box)+24px)]')}>
           <div ref={arrow} hidden aria-hidden="true" className="group/arrow absolute z-0 flex size-8 items-center justify-center text-secondary-ink data-armed:text-ink [&[hidden]]:hidden">
             <Reply className="size-[15px]" strokeWidth={2.5} />
           </div>
@@ -282,7 +284,7 @@ export function Transcript({ items, load, lineLoads = 0, rows, counts = everyRow
             // An exchange folded into one line gets the NEW line when it holds that message.
             const lineAbove = newLine !== null && (row.kind === 'exchange' ? items.slice(row.exchange.start, row.exchange.end).some((item) => item.id === newLine) : id === newLine)
             return (
-              <div key={row.id} data-row="" data-row-id={id ?? undefined} className={cn('relative flex flex-col gap-2 empty:hidden has-[>[data-slot=status-row]]:-mt-3 phone:has-[>[data-slot=status-row]]:-mt-4', id !== null && highlighted === id && 'found-row')}>
+              <div key={row.id} data-row="" data-row-id={id ?? undefined} className={cn('relative flex flex-col gap-2 empty:hidden', replyBubbles ? 'has-[>[data-slot=status-row]]:-mt-[16px]' : 'has-[>[data-slot=status-row]]:-mt-3 phone:has-[>[data-slot=status-row]]:-mt-4', id !== null && highlighted === id && 'found-row')}>
                 {lineAbove && <NewMessagesLine />}
                 <RowBoundary>{renderRow(row, dates)}</RowBoundary>
               </div>
