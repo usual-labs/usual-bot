@@ -953,6 +953,26 @@ the bars stay as they were without it.
 - **Of the past it shows only today's last run of each routine.** Earlier runs take a call per routine
   (`/api/cron/jobs/{id}/runs`), and a past time from the schedule isn't proof it ran.
 
+## Synced settings
+
+Settings stay each device's own, and the person picks which are the same everywhere (January 2027). The plugin keeps those
+(`Integrations/usual-bot/synced.py`), `Web/src/model/settings/Synced.ts` brings the two together, and `syncedList.ts` has which can.
+
+- **The device's copy is the one the app reads.** So nothing waits for the gateway, and without the plugin it's as it was.
+- **Picked per setting, once.** Other devices follow by themselves, until one is told not to. That's remembered with when the
+  entry began (`since`), so syncing it anew later includes that device again.
+- **The newest change wins, by a time that only goes up.** A change is stamped later than the one it replaces, so a slow clock can't undo it.
+  A device that begins to follow takes the gateway's value whatever the times say: a new iPhone mustn't
+  reset the rest, nor a Mac without a key erase it.
+- **Shading syncs with its key, as one,** as pasting the key again on each device was the reason for all this (the owner's call).
+  The key goes between the sign-ins and the gateway in `syncKeys`, never through the page, and the relay refuses the page that route. On
+  the gateway it's plain text in a file only its user can read: the plugin has nothing to seal it with that isn't beside it.
+- **Chosen for each gateway,** so a key isn't put on someone else's gateway by switching to it.
+- **The plugin knows no setting by name,** so adding one needs no new plugin. IDs and keys in `syncedList.ts` must stay, and mean the same in both apps.
+- **Changes arrive with presence,** whose answer has the revision, so nothing else polls.
+- **Not synced:** what depends on the device (zoom, widths, microphone, voice), its notifications, lock, betas and
+  sign-ins. Snoozes and pinned messages aren't settings.
+
 ## Reply shading (Labs)
 
 The owner's idea (December 2026): have a decision model weigh a long reply's sentences, and show what matters
@@ -999,7 +1019,7 @@ in ink and the rest in lighter greys. `Web/src/model/chat/shades/` has the rules
 - **Other limits that come with it on iPhone:** Find has the same highlight, so a message it matches has no shades while
   Find is open. Nothing is under a pointer, so the sheet where you select a message's words is where they're in ink.
   A list's bullets stay as they are. A link around two sentences stays in ink when only one of them steps back.
-- **Each device asks for itself,** with a key pasted there, and keeps its own levels: read on both, a reply is paid for twice.
+- **Each device asks for itself,** with a key pasted there or synced (below), and keeps its own levels: read on both, a reply is paid for twice.
 - **The iPhone's engine has no `Intl.Segmenter`,** so `segmentsByMarks` cuts up sentences there. The two must agree, or the
   demo's levels don't fit and the weights were fitted to other sentences.
 - **Not in the ⌥Space panel, the Inbox or what Bots say to each other,** where little is long or none of it is to you.

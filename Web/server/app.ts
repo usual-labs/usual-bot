@@ -9,7 +9,7 @@ import { config } from './config.js'
 import { carriesSecret, isDesktop } from './desktop.js'
 import { GatewayError, GatewaySession } from './gateway.js'
 import { accountOf, addGateway, removeGateway, renameGateway, saveShared, summaryOf } from './gateways.js'
-import { removeKey, saveKey, savedKeys, score } from './scoring.js'
+import { removeKey, saveKey, savedKeys, score, syncKeys } from './scoring.js'
 import { contentSecurityPolicy, gatewayPathAllowed, refusal } from './security.js'
 import { CodecError, StateLocked, type StateStore } from './state.js'
 import { xPicture, xPost } from './xPosts.js'
@@ -190,6 +190,11 @@ export function createApp(store: StateStore) {
     return c.json(await saveKey(store, c.req.param('service'), body?.key))
   })
   app.delete('/api/scoring/:service/key', async (c) => c.json(await removeKey(store, c.req.param('service'))))
+  // The same keys on all your devices, through the gateway: here, so the page never holds one.
+  app.post('/api/gateways/:id/scoring-keys/sync', async (c) => {
+    const body = await c.req.json<{ joining?: unknown }>().catch(() => null)
+    return c.json(await syncKeys(store, session(c.req.param('id')), body?.joining === true))
+  })
   app.post('/api/scoring/:service', async (c) => c.json(await score(store, c.req.param('service'), await c.req.json().catch(() => null))))
 
   // The gateway's own HTTP API, with the sign-in attached. Only /api/ paths, never its sign-in.

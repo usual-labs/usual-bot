@@ -1,5 +1,5 @@
 """The routes Usual Bot calls: its devices, the chats it opened, a Bot's browser (``browser_api.py``),
-a shell for its terminal (``terminal_api.py``), the room Bots take (``storage_api.py``) and their artifacts
+the settings your devices share (``synced_api.py``), a shell for its terminal (``terminal_api.py``), the room Bots take (``storage_api.py``) and their artifacts
 (``artifacts_api.py``). The dashboard's own sign-in guards them all."""
 
 from __future__ import annotations
@@ -102,6 +102,7 @@ except ImportError as error:  # No aiohttp: everything but the browser view stil
     logging.getLogger(__name__).warning("usual-bot: no browser view: %s", error)
 router.include_router(_load("usual_bot_terminal_api", _here / "terminal_api.py").router)
 router.include_router(_load("usual_bot_storage_api", _here / "storage_api.py").router)
+router.include_router(_load("usual_bot_synced_api", _here / "synced_api.py").router)
 router.include_router(_load("usual_bot_artifacts_api", _here / "artifacts_api.py").router)
 
 # What Hermes names sessions with, and no more: the ID becomes a key in a file.
@@ -164,6 +165,8 @@ def read_settings() -> dict:
         "devices": [store.public(key, value, plugin.phone.bot()) for key, value in store.devices().items()],
         # A list: the app's decoder would rewrite a dictionary's keys.
         "alerts": [{"chat": chat} | entry for chat, entry in store.alerts().items()],
+        # There at all: this plugin keeps the settings your devices share. It changes when they do.
+        "synced": plugin.synced.rev(),
     }
 
 
@@ -216,7 +219,7 @@ def presence(new: Presence) -> dict:
     plugin.push.present(new.device, new.chat, new.active, tuple(new.shows[:20]))
     if new.names is not None:
         store.set_names(new.names)
-    return {"ok": True}
+    return {"ok": True, "synced": plugin.synced.rev()}
 
 
 @router.post("/test")

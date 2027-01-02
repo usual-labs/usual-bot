@@ -15,6 +15,11 @@ export const chatPreferenceKeys = {
 export type ChatPreference = keyof typeof chatPreferenceKeys
 
 export class ChatPreferences extends Observable {
+  constructor() {
+    super()
+    for (const key of Object.values(chatPreferenceKeys)) local.onChange(key, () => this.changed())
+  }
+
   get showsXPosts(): boolean {
     return local.get(chatPreferenceKeys.showsXPosts) !== '0'
   }

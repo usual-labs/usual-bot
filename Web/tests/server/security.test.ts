@@ -31,6 +31,11 @@ describe('refusal', () => {
 })
 
 describe('gatewayPathAllowed', () => {
+  it('keeps synced keys from the page', () => {
+    expect(gatewayPathAllowed('/api/plugins/usual-bot/synced')).toBe(true)
+    for (const path of ['/api/plugins/usual-bot/synced/shades/secrets', '/api/plugins/usual-bot/synced/shades/%73ecrets', '/api/plugins/usual-bot/Synced/shades/secrets/']) expect(gatewayPathAllowed(path), path).toBe(false)
+  })
+
   it('passes the gateway’s API', () => {
     expect(gatewayPathAllowed('/api/sessions/20261107_190336_63b5a5')).toBe(true)
     expect(gatewayPathAllowed('/api/plugins/usual-bot/settings')).toBe(true)

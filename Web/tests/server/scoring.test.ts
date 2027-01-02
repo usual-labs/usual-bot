@@ -4,7 +4,7 @@ import type { ContentfulStatusCode } from 'hono/utils/http-status'
 import { describe, expect, it, vi } from 'vitest'
 import { GatewayError } from '../../server/gateway'
 import type { SavedState, State } from '../../server/savedState'
-import { removeKey, saveKey, savedKeys, score } from '../../server/scoring'
+import { removeKey, saveKey, savedKeys, score, syncKeys } from '../../server/scoring'
 import { testRequest } from '../../shared/scoring'
 
 const request = { state: { person_asked: 'Hi', assistant_replied: 'Hello.' }, questions: { one: { type: 'choice', instructions: 'Which?', criteria: { s0: 'Hello.' } } } }
@@ -101,5 +101,59 @@ describe('scoring', () => {
     const { ask, send } = server(() => json({}), state())
     expect((await send('POST', '/vercel', { state: {} })).status).toBe(400)
     expect(ask).not.toHaveBeenCalled()
+  })
+})
+
+describe('keys synced through the gateway', () => {
+  type Shared = Record<string, { at: number; value: string | null }>
+  const sync = async (state: State, shared: Shared, joining: boolean) => {
+    const store: SavedState = { read: async () => state, update: async (change) => change(state) }
+    const sent: Shared[] = []
+    const gateway = {
+      fetch: async (path: string, init?: RequestInit) => {
+        expect(path).toBe('/api/plugins/usual-bot/synced/shades/secrets')
+        if (init?.method === 'PUT') sent.push((JSON.parse(String(init.body)) as { secrets: Shared }).secrets)
+        return json(shared)
+      }
+    }
+    return { saved: await syncKeys(store, gateway, joining), sent }
+  }
+  const at = expect.any(Number)
+  const mine = (times?: State['scoringKeyTimes']): State => ({ version: 1, gateways: [], scoringKeys: { vercel: 'vck_mine-here' }, scoringKeyTimes: times })
+
+  it('go up from the first device, and come down to one that joins', async () => {
+    const first = mine()
+    expect((await sync(first, {}, true)).sent).toEqual([{ vercel: { at, value: 'vck_mine-here' } }])
+    const empty: State = { version: 1, gateways: [] }
+    const { saved, sent } = await sync(empty, { vercel: { at: 5, value: 'vck_shared-one' } }, true)
+    expect([saved, sent]).toEqual([{ vercel: true, openrouter: false }, []])
+    expect(empty).toMatchObject({ scoringKeys: { vercel: 'vck_shared-one' }, scoringKeyTimes: { vercel: 5 } })
+  })
+
+  it('are the gateway’s as a device joins, even when its own is newer', async () => {
+    const state = mine({ vercel: 900 })
+    expect((await sync(state, { vercel: { at: 5, value: 'vck_shared-one' } }, true)).sent).toEqual([])
+    expect(state.scoringKeys).toEqual({ vercel: 'vck_shared-one' })
+  })
+
+  it('aren’t taken from a device that joins after one was removed', async () => {
+    const state = mine()
+    const { sent } = await sync(state, { vercel: { at: 7, value: null } }, true)
+    expect(sent).toEqual([{ vercel: { at, value: 'vck_mine-here' } }])
+  })
+
+  it('go everywhere once they’re removed, and the newest change wins', async () => {
+    const state = mine({ vercel: 5 })
+    expect((await sync(state, { vercel: { at: 7, value: null } }, false)).saved.vercel).toBe(false)
+    expect(state.scoringKeys).toEqual({})
+    const removedHere: State = { version: 1, gateways: [], scoringKeyTimes: { vercel: 9 } }
+    expect((await sync(removedHere, { vercel: { at: 7, value: 'vck_shared-one' } }, false)).sent).toEqual([{ vercel: { at: 9, value: null } }])
+  })
+
+  it('stay as they are when the gateway doesn’t answer', async () => {
+    const state = mine({ vercel: 5 })
+    const store: SavedState = { read: async () => state, update: async (change) => change(state) }
+    await expect(syncKeys(store, { fetch: async () => json({}, 500) }, true)).rejects.toThrow('couldn’t sync')
+    expect(state.scoringKeys).toEqual({ vercel: 'vck_mine-here' })
   })
 })

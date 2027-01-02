@@ -28,7 +28,7 @@ beforeEach(() => {
 describe('Settings › General in Usual Bot', () => {
   it('has the Mac’s own sections, and zoom', async () => {
     await general()
-    expect(sections()).toEqual(['Appearance', 'Chat', 'Hidden Bots', 'Quick Message', 'This Mac', 'Updates'])
+    expect(sections()).toEqual(['Appearance', 'Chat', 'Your devices', 'Hidden Bots', 'Quick Message', 'This Mac', 'Updates'])
     expect(section('Appearance').textContent).toContain('100%')
   })
 

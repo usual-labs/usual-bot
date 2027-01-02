@@ -13,6 +13,7 @@ import { keepPlugin } from '@/model/checkup/keepPlugin'
 import { updateWait } from '@/model/checkup/updateWait'
 import { offlineCache } from '@/model/offline/OfflineCache'
 import { traceApp } from '@/model/report/trace'
+import { keepSynced } from '@/model/settings/Synced'
 import { watchApp } from '@/model/watch/gatewayWatch'
 import { stopwatch, watch } from '@/model/watch/watch'
 import { shareKnownBots } from './knownBots'
@@ -49,6 +50,7 @@ async function startApp(): Promise<AppModel> {
   followSignIns(app)
   app.start()
   keepPlugin(app)
+  leaveSynced = keepSynced(app)
   updateWait.begin(app)
   leaveOutside = followOutside(app)
   watch('app.brain', { ms: ms() })
@@ -57,6 +59,7 @@ async function startApp(): Promise<AppModel> {
 
 let running: Promise<AppModel> | null = null
 let leaveOutside: (() => void) | null = null
+let leaveSynced: (() => void) | null = null
 
 /** The one app this process runs: its screens and an answer from a notification share it, whichever comes first. */
 export function runningApp(): Promise<AppModel> {
@@ -73,6 +76,8 @@ export async function stopApp() {
   running = null
   leaveOutside?.()
   leaveOutside = null
+  leaveSynced?.()
+  leaveSynced = null
   app?.stop()
 }
 

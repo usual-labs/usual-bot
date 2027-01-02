@@ -55,6 +55,8 @@ export interface GatewayModelEvents {
   /** The link came up (again). */
   online: undefined
   rosterRead: undefined
+  /** The plugin's revision of the settings you sync (`model/settings/Synced.ts`), each time it says. */
+  settingsSynced: number
   /** The gateway's sign-in ended (the relay closed with 4401), in words. `AppModel` handles it. */
   signInEnded: string
 }

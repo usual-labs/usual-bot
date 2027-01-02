@@ -34,6 +34,8 @@ export interface State {
   gateways: SavedGateway[]
   /** The person's own keys for scoring replies (server/scoring.ts). */
   scoringKeys?: Partial<Record<ScoringService, string>>
+  /** When each was last changed here, in ms: one with a time and no key was removed. None for a key from before they could sync. */
+  scoringKeyTimes?: Partial<Record<ScoringService, number>>
 }
 
 /** Where the sign-ins are kept: `StateStore`'s file here, the Keychain in the iPhone app. */

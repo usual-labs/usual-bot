@@ -12,6 +12,7 @@ A Hermes plugin with what Usual Bot needs from your gateway:
 - **Artifacts.** Lets a Bot make pages with data of their own, such as a board or a dashboard, which
   open in Usual Bot and its routines keep up to date.
 - **Storage.** Says how much room each Bot and Hermes itself take on your gateway's disk.
+- **Synced settings.** Keeps the app's settings you chose to have the same on all your devices.
 - **Where the Bot is.** Tells a Bot, in the chats Usual Bot opened, that it's talking through
   Usual Bot and what shows there.
 - **Secrets.** Lets a Bot ask you for an API key or a token in a masked field, in the chats Usual
@@ -109,6 +110,19 @@ device.
 A device signed in to two gateways gives each one its own ID, which the plugin seals into every
 notification, so the app can tell your gateways' `default` Bots apart and switch to the right
 gateway when you tap.
+
+## Synced settings
+
+What you sync in Usual Bot is in `~/.hermes/usual-push/synced.json`, readable only by your user. That includes your API key for
+shading replies, if you sync that. The plugin keeps names and values and knows none of them.
+
+- `GET /api/plugins/usual-bot/synced` lists them, never with a key. `PUT` says what a device follows, with its values, and what it
+  stopped following. The newest change wins, and a setting no device follows is deleted, its keys too. A device that hasn't connected for 90 days
+  doesn't count.
+- `GET` and `PUT /api/plugins/usual-bot/synced/<setting>/secrets` are a setting's keys.
+- `DELETE /api/plugins/usual-bot/synced/devices/<id>` is a device that signs out.
+
+`GET …/settings` and `PUT …/presence` answer with `synced`, a number that changes when any of it does.
 
 ## Phone access
 

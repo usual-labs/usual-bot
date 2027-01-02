@@ -73,6 +73,11 @@ export function resolveCallEngine(choice: CallEngineChoice, status: VoiceLiveSta
 
 /** The per-browser choices, shared by Settings › Voice and the controls inside a call. */
 export class VoicePreferences extends Observable {
+  constructor() {
+    super()
+    for (const key of [keys.speed, keys.language]) local.onChange(key, () => this.changed())
+  }
+
   get engine(): CallEngineChoice {
     const value = local.get(keys.engine)
     return value === 'apple' || value === 'gateway' || value === 'gpt-live' ? value : ''

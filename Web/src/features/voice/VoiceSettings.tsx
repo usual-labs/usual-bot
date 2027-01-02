@@ -90,6 +90,7 @@ export function VoiceSettings() {
           <>
             <SettingsPicker
               label="Language"
+              sync="language"
               value={preferences.language}
               onChange={(value) => (preferences.language = value)}
               disabled={!voices.length}
@@ -166,7 +167,7 @@ function EveryBotsVoice({ gateway }: { gateway: GatewayModel }) {
         choices={(voice.voiceChoices.includes(spoken) ? voice.voiceChoices : [spoken, ...voice.voiceChoices]).map((choice) => ({ value: choice, label: displayVoice(choice) }))}
       />
       <Differs bots={voice.voiceDiffers} kind="voice" disabled={!canWrite} onUse={() => setConfirming('voice')} />
-      <SettingsPicker label="Speed" value={String(preferences.speed)} onChange={(value) => (preferences.speed = Number(value))} choices={callSpeeds.map((speed) => ({ value: String(speed), label: speedLabel(speed) }))} />
+      <SettingsPicker label="Speed" sync="speed" value={String(preferences.speed)} onChange={(value) => (preferences.speed = Number(value))} choices={callSpeeds.map((speed) => ({ value: String(speed), label: speedLabel(speed) }))} />
       <SettingsPicker
         label="Dictation"
         value={hearsItself ? thisMac : dictation}

@@ -1615,7 +1615,7 @@ has Gateway, Usage, Storage and Connect Apps; then Help & About. On the Mac the 
 run down a sidebar, with **Search** above them to find a setting by name and open its page there, and
 **Ask Hermes** below them. On iPhone the gear sits at the top of the list, with a dot for the
 connection, and Settings opens with your gateways at the top (the one in use opens Gateway), then the
-same groups. Preferences stay on this device.
+same groups. Preferences stay on this device, except those you [sync](#the-same-settings-on-all-your-devices).
 
 - **General:** choose a light or dark **Theme**, or follow the system. On the Mac, **Zoom** makes
   everything in the window bigger or smaller, from 67% to 200%; **View › Zoom In** (⌘+), **Zoom Out**
@@ -1623,7 +1623,8 @@ same groups. Preferences stay on this device.
   Display & Brightness or Accessibility settings. On the
   Mac, choose Return or ⌘Return to send messages, and turn **Check spelling while typing** off or on.
   **Hidden Bots** lists the Bots you've hidden, with **Show** to put each back in the sidebar. They keep
-  working meanwhile, but don't notify you. Under **This Mac**, choose whether to open at login and to
+  working meanwhile, but don't notify you. **Synced settings** lists what can be
+  [the same on all your devices](#the-same-settings-on-all-your-devices). Under **This Mac**, choose whether to open at login and to
   show Usual Bot in the menu bar (without it, a closed window opens again from the Dock). **Updates**
   shows the version and an update on its way; **Update automatically** puts a downloaded update in
   while you're away from your Mac for 15 minutes with no call or dictation on, and otherwise it goes
@@ -1757,7 +1758,8 @@ same groups. Preferences stay on this device.
   what's wrong, such as an account without credit. **Test** (**Test Key** on iPhone) tries it again later. Vercel only promises not to
   keep replies on a paid plan or with credit you bought, so a free account's key doesn't work. Long replies in the chats and rooms you open then go to that service to be scored, each
   with your message before it, and it's asked not to keep them. It bills your account; 80 replies cost about
-  one US cent when we tried it. A reply you read on two devices is scored on each. **Remove** (**Remove Key**) takes the key off that device.
+  one US cent when we tried it. A reply you read on two devices is scored on each. **Remove** (**Remove Key**) takes the key off that
+  device, or off all your devices if you [sync](#the-same-settings-on-all-your-devices) this setting.
 - **Gateway:** see [Settings › Gateway](#settings--gateway) below.
 - **Usage:** see what your Bots spent over the last 7, 30 or 90 days, or how many tokens they used when
   Hermes doesn't know the cost: a bar a day, for which days were busy, and the share each Bot used. The
@@ -1785,6 +1787,29 @@ same groups. Preferences stay on this device.
 
 Usual Bot doesn't set up models or provider keys: those stay in Hermes, and your main Bot can change
 them for you.
+
+### The same settings on all your devices
+
+Each setting is this device's own until you sync it. Then it's the same on every Mac and iPhone signed in to
+the gateway, and a change on one shows on the others: within seconds while you use them, or when they next connect.
+
+- **One setting:** on the Mac, point at it and click the devices icon after its name. On iPhone, touch and hold it, or open its
+  menu. Choose **All My Devices**. The icon stays there while it's synced. **Only This Mac** or **Only This iPhone** lets
+  this device have its own again; the others stay as they are.
+- **All of them:** open **Synced settings** in Settings › General and choose **Sync All**.
+
+You choose once: your other devices follow by themselves, and so does one you add later. The first device's value is the one they
+all get. After that the newest change wins.
+
+These can sync: the theme, how messages are sent and the routines calendar (Mac only), the export format, the voice's speed and language, and in
+Labs the Bot status, reply bubbles, nothing above the message box, posts from X and shading long replies.
+What depends on the device doesn't, such as zoom, the microphone, notifications and the lock.
+
+**Shade long replies** syncs with your API key, so you paste it once. The key is kept on your gateway, where anyone who can sign in to
+that gateway, or use its computer as you, could read it. Removing the key on one device removes it from all of them.
+
+Syncing goes through the [Usual Bot plugin](../../Integrations/usual-bot/README.md), and is chosen for each gateway.
+Without the plugin, or offline, every setting still works on its own.
 
 ### Settings › Gateway
 

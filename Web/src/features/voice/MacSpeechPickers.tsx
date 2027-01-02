@@ -38,6 +38,7 @@ export function SpeechLanguagePicker({ mac, first }: { mac: MacSpeech; first: st
   return (
     <SettingsPicker
       label="Language"
+      sync="language"
       value={preferences.language}
       onChange={(value) => (preferences.language = value)}
       choices={[{ value: '', label: first }, ...(mac.lists?.languages ?? []).map(({ tag, name }) => ({ value: tag, label: name }))]}

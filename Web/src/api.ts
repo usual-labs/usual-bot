@@ -62,6 +62,8 @@ export const api = {
   saveScoringKey: (service: ScoringService, key: string) => call<ScoringKeys>(`/api/scoring/${service}/key`, { method: 'PUT', ...json({ key }) }),
   removeScoringKey: (service: ScoringService) => call<ScoringKeys>(`/api/scoring/${service}/key`, { method: 'DELETE' }),
   score: (service: ScoringService, request: ScoringRequest) => call<{ answers: ScoringAnswers }>(`/api/scoring/${service}`, { method: 'POST', ...json(request) }),
+  /** Makes this device's keys and the gateway's the same. `joining`: the gateway's count. */
+  syncScoringKeys: (gatewayId: string, joining: boolean) => call<ScoringKeys>(`/api/gateways/${gatewayId}/scoring-keys/sync`, { method: 'POST', ...json({ joining }) }),
   /** Adds a Hermes Cloud machine that gateway `homeId` lists, signed in with a pass from it. */
   addCloudMachine: (homeId: string, request: AddCloudMachineRequest) =>
     call<GatewaySummary>(`/api/gateways/${homeId}/cloud-machines`, { method: 'POST', ...json(request) })

@@ -21,6 +21,7 @@ import { keepPlugin } from '@/model/checkup/keepPlugin'
 import { updateWait } from '@/model/checkup/updateWait'
 import { firstRun } from '@/model/firstRun'
 import { useModel } from '@/model/observable'
+import { keepSynced } from '@/model/settings/Synced'
 import { gatewaySetups } from '@/model/setup/gatewaySetup'
 import { AppProvider } from '@/model/react'
 import { hostShells } from '@/model/terminal/terminalRelay'
@@ -42,6 +43,7 @@ export function App() {
     let stopKeeping = () => {}
     let stopWaiting = () => {}
     let stopHosting = () => {}
+    let stopSyncing = () => {}
     let cancelled = false
     api.app().then(
       (info) => {
@@ -57,6 +59,7 @@ export function App() {
           stopKeeping = keepPlugin(made)
           stopWaiting = updateWait.begin(made)
           stopHosting = hostShells(made)
+          stopSyncing = keepSynced(made)
         }
         if (made.isDemo) shadeDemo()
         // The demo's switches for You're In and the first Bot (`?demo-youre-in`, `?demo-first-bot`).
@@ -77,6 +80,7 @@ export function App() {
       stopWaiting()
       stopKeeping()
       stopHosting()
+      stopSyncing()
       made?.stop()
     }
   }, [])

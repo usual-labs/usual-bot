@@ -19,6 +19,7 @@ export class ScoringKeys extends Observable {
   problem: string | null = null
   /** The demo keeps no key: any will do, until the page closes. */
   isDemo = false
+  private readonly onKeptHeard = new Set<() => void>()
 
   useDemo(isDemo: boolean) {
     if (this.isDemo === isDemo) return
@@ -32,8 +33,10 @@ export class ScoringKeys extends Observable {
   }
 
   /** Keeps `key` once it has scored something. Resolves to whether it has. */
-  save(service: ScoringService, key: string): Promise<boolean> {
-    return this.try(service, () => (this.isDemo ? pretend({ ...this.saved!, [service]: true }) : api.saveScoringKey(service, key)))
+  async save(service: ScoringService, key: string): Promise<boolean> {
+    const works = await this.try(service, () => (this.isDemo ? pretend({ ...this.saved!, [service]: true }) : api.saveScoringKey(service, key)))
+    if (works) this.kept()
+    return works
   }
 
   /** Whether the key that's kept still works. */
@@ -61,7 +64,25 @@ export class ScoringKeys extends Observable {
 
   async remove(service: ScoringService) {
     this.works = null
-    await this.run(() => (this.isDemo ? Promise.resolve({ ...this.saved!, [service]: false }) : api.removeScoringKey(service)))
+    if (await this.run(() => (this.isDemo ? Promise.resolve({ ...this.saved!, [service]: false }) : api.removeScoringKey(service)))) this.kept()
+  }
+
+  private kept() {
+    for (const heard of [...this.onKeptHeard]) heard()
+  }
+
+  /** One was saved or removed here. Returns the way to stop. */
+  onKept(heard: () => void): () => void {
+    this.onKeptHeard.add(heard)
+    return () => this.onKeptHeard.delete(heard)
+  }
+
+  /** What there is now, after another device's change came in. */
+  adopt(saved: Saved) {
+    const isNew = Object.entries(saved).some(([service, has]) => has && !this.saved?.[service as ScoringService])
+    this.saved = saved
+    this.changed()
+    if (isNew) replyShades.retry()
   }
 
   /** Another service's row starts without what was said of the last one's. */
