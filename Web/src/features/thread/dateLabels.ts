@@ -6,7 +6,7 @@ import type { TranscriptItem } from '@/model/chat/transcriptItem'
 
 export const quietGap = 3600 * 1000
 
-function sameDay(lhs: Date, rhs: Date): boolean {
+export function sameDay(lhs: Date, rhs: Date): boolean {
   return lhs.getFullYear() === rhs.getFullYear() && lhs.getMonth() === rhs.getMonth() && lhs.getDate() === rhs.getDate()
 }
 

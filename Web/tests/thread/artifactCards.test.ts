@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { BotExchange } from '@/model/chat/botTalk'
 import type { Content, TranscriptItem } from '@/model/chat/transcriptItem'
 import { isOnlyCards, messageBlocks } from '@/features/thread/markdownBlocks'
-import { cardsByRow, joins, liveCards, type ShownCard, transcriptRows } from '@/features/thread/transcriptRows'
+import { cardsByRow, liveCards, type ShownCard, transcriptRows } from '@/features/thread/transcriptRows'
 
 const item = (id: number, content: Content): TranscriptItem => ({ id, content, rowId: null, reactions: [], date: null })
 const you = (id: number) => item(id, { kind: 'user', text: 'Make me a board' })
@@ -41,13 +41,6 @@ describe('the cards of a turn', () => {
   it('show one with no name once writing it has taken a moment', () => {
     expect([liveCards([], false), liveCards([], true).map(({ id, name }) => [id, name])]).toEqual([[], [[null, 'New artifact']]])
     expect(liveCards([{ ...making, id: 'board' }], true)).toHaveLength(1)
-  })
-
-  it('part two replies that would join', () => {
-    const joined = [reply(1), steps(2), reply(3)]
-    expect(joins(joined, 0, new Map())).toEqual({ above: false, below: true })
-    const parted = [reply(1), card(2, 'board'), reply(3)]
-    expect([joins(parted, 0, new Map()).below, joins(parted, 2, new Map()).above]).toEqual([false, false])
   })
 })
 

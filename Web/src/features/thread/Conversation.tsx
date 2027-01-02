@@ -21,6 +21,7 @@ import { type Contact, profileOf } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { cn } from '@/lib/utils'
 import { EndNotes } from '@/features/thread/EndNotes'
+import { apart, messageRuns } from '@/features/thread/messageRuns'
 import { QueuedBubbles } from '@/features/thread/QueuedBubbles'
 import { useChatEnd } from '@/features/thread/useChatEnd'
 import { StatusRow } from '@/features/status/ChatStatus'
@@ -61,7 +62,7 @@ import { startSideChat } from '@/features/sideChats/startSideChat'
 import { isOwnWindow } from '@/lib/ownWindow'
 import { isSideChatId } from '@/model/sideChats/sideChat'
 import { useExportShortcut } from '@/features/thread/ExportChatSheet'
-import { cardsByRow, cardsIndex, isHidden, joins, liveCards, type Row, shownItem, spokenTexts, startedByWork, startsRow, transcriptRows, unansweredFailures, widgetSuccession } from '@/features/thread/transcriptRows'
+import { cardsByRow, cardsIndex, isHidden, liveCards, type Row, shownItem, spokenTexts, startedByWork, startsRow, transcriptRows, unansweredFailures, widgetSuccession } from '@/features/thread/transcriptRows'
 
 export function Conversation({ gateway, contact, thread, openFile }: { gateway: GatewayModel; contact: Contact; thread: ChatThread; openFile: (file: ShownFile) => void }) {
   const route = useShellRoute()
@@ -151,6 +152,12 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
   const readable = thread.readableItems()
   const newLineValue = thread.newLine ? newLineItem(thread.newLine, readable) : null
   const newLine = newLineValue === null ? null : Number(newLineValue)
+  const { statusPlace, clearBox, replyBubbles } = useLabs()
+  const { replyTimes } = thread.state
+  const runs = useMemo(
+    () => messageRuns(items, { kept: keptFailures, exchanges, inBubbles: replyBubbles, newLine, cardsAt, hasLineUnder: ({ id }, index) => updates.has(index) || (replyTimes[id] !== undefined && isWorthALine(replyTimes[id])) }),
+    [items, keptFailures, exchanges, replyBubbles, newLine, cardsAt, updates, replyTimes]
+  )
 
   const actions = useChatActions(gateway, contact, thread)
   const pictures = usePictureViewer(items, agentName, contact.id)
@@ -213,7 +220,6 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
 
   /** What you wrote offline, at the end of the chat (`OutboxBubbles`). */
   const outbox = thread.outbox
-  const { statusPlace, clearBox } = useLabs()
   const end = useChatEnd(contact.id, thread)
   const liveScreen = useLiveScreen(mediaHub(useApp()), gateway, bot, thread)
   const hasStatusRow = statusPlace === 'row' && (items.length > 0 || running)
@@ -261,7 +267,7 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
         const item = items[row.index]
         const date = dates.get(item.id)
         const shown = shownItem(items, row.index)
-        const joined = joins(items, row.index, dates, keptFailures)
+        const joined = runs.get(item.id) ?? apart
         const isLast = row.index === items.length - 1
         const failure = thread.state.failure
         const time = thread.state.replyTimes[item.id]

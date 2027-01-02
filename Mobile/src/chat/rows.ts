@@ -5,6 +5,7 @@
  */
 import type { MemberColor } from '@/features/rooms/memberColor'
 import { dateLabels } from '@/features/thread/dateLabels'
+import { apart, messageRuns } from '@/features/thread/messageRuns'
 import { outboxWords } from '@/features/thread/outboxWords'
 import { cardsByRow, cardsIndex, isHidden, isToolActivity, shownItem, type ShownCard, spokenTexts, startedByWork, startsRow, transcriptRows, unansweredFailures, type WorkingWords } from '@/features/thread/transcriptRows'
 import type { ChatEnd } from '@/features/thread/useChatEnd'
@@ -98,25 +99,6 @@ interface Said {
   newLine: number | null
 }
 
-/** Each item's place among the ones shown: whether a reply joins the replies either side of it. `joins` of the web, for all of them in one go. */
-function joining(items: readonly TranscriptItem[], dates: ReadonlyMap<number, string>, kept: ReadonlySet<number>): Map<number, { above: boolean; below: boolean }> {
-  const found = new Map<number, { above: boolean; below: boolean }>()
-  let before: TranscriptItem | null = null
-  for (const item of items) {
-    // A card between two of them parts them.
-    if (item.content.kind !== 'artifact' && isHidden(item, kept)) continue
-    if (item.content.kind === 'assistant') {
-      const above = before?.content.kind === 'assistant' && !dates.has(item.id)
-      if (above) found.get(before!.id)!.below = true
-      found.set(item.id, { above, below: false })
-    }
-    before = item
-  }
-  return found
-}
-
-const apart = { above: false, below: false }
-
 export interface ChatSaid extends Said {
   /** How many of the items were there when what waits on you appeared; the cards come after them. */
   cardsAt: number
@@ -130,17 +112,20 @@ export interface ChatSaid extends Said {
   turnStart?: number
   /** The Bot's, for what its routines did to them. */
   artifacts?: readonly Artifact[]
+  /** Settings › Labs. */
+  inBubbles?: boolean
 }
 
 /** A Bot's chat: what's been said, with a place for its cards. */
-export function chatSaid({ items, load, newLine, cardsAt, failure, times, isRunning, isForABot, making = none, turnStart, artifacts = none }: ChatSaid): ChatRow[] {
+export function chatSaid({ items, load, newLine, cardsAt, failure, times, isRunning, isForABot, making = none, turnStart, artifacts = none, inBubbles = true }: ChatSaid): ChatRow[] {
   const kept = unansweredFailures(items, isRunning)
   const dates = dateLabels(items.filter((item) => !isHidden(item, kept)))
-  const joined = joining(items, dates, kept)
   const exchanges = allExchanges(items)
   const isStart = startsRow(items, exchanges, kept)
   const cards = cardsByRow(items, exchanges, kept, making, turnStart)
   const runs = runLines(items, artifacts, (_, index) => isStart(index))
+  const showsTime = (id: number) => times[id] !== undefined && isWorthALine(times[id])
+  const joined = messageRuns(items, { kept, exchanges, inBubbles, newLine, cardsAt, hasLineUnder: ({ id }, index) => runs.has(index) || showsTime(id) })
   const beside = (id: number, index: number): With => ({ cards: cards.get(id) ?? none, runs: runs.get(index) ?? none })
   return transcriptRows(items, cardsAt, 0, exchanges, kept).flatMap((row): ChatRow[] => {
     if (row.kind === 'cards') return [{ kind: 'cards', key: 'cards' }]
@@ -154,9 +139,8 @@ export function chatSaid({ items, load, newLine, cardsAt, failure, times, isRunn
     if (failure?.noticeId === row.id) return [{ kind: 'failure', key: `failure:${row.id}`, failure, date }]
     const item = shownItem(items, row.index)
     const { above, below } = joined.get(row.id) ?? apart
-    const time = times[row.id]
-    const showsTime = time !== undefined && isWorthALine(time)
-    return withLine(row.id === newLine, { kind: 'item', key: `${load}:${row.id}`, item, date, joinsAbove: above, joinsBelow: below, author: null, answers: null, files: none, time: showsTime ? time : null, afterWork: showsTime && startedByWork(items, row.index), spoken: spokenTexts(item, items, row.index), ...beside(row.id, row.index) })
+    const time = showsTime(row.id) ? times[row.id]! : null
+    return withLine(row.id === newLine, { kind: 'item', key: `${load}:${row.id}`, item, date, joinsAbove: above, joinsBelow: below, author: null, answers: null, files: none, time, afterWork: time !== null && startedByWork(items, row.index), spoken: spokenTexts(item, items, row.index), ...beside(row.id, row.index) })
   })
 }
 

@@ -935,7 +935,12 @@ the bars stay as they were without it.
   dropped them for plain words across the column (#360) while iPhone kept them. The choice is each device's own.
 - **Off, only what's around the words goes.** On iPhone they keep a bubble's space above and below, or messages in a row
   would read as one.
-- On the Mac a reply's files sit between its bubbles, on iPhone inside them. The Mac's bubbles share no corner.
+- On the Mac a reply's files sit between its bubbles, on iPhone inside them.
+- **Messages in a row from one side sit close and share a corner, yours too** (the owner's call, 2 January 2027;
+  `messageRuns.ts`, for both apps). A run ends where something stands between two bubbles, such as a table or a card, and
+  after 15 minutes without a word, as in Telegram's desktop app: the next message gets the usual gap and no label. The date
+  line still waits an hour. Rooms have no runs: each Bot's message has its name over it, and yours would move as the
+  room takes it.
 - **On the Mac a message's actions are beside its bubble, and under it with bubbles off** (the owner's call, 31 December
   2026). Beside, there's room for React, Reply and ⋯, which takes the time, Copy and Read Aloud. Your own messages follow
   the same choice, so a chat has one place for them. A command's output and pictures alone have no bubble and take the
