@@ -23,10 +23,15 @@
   <a href="https://scorecard.dev/viewer/?uri=github.com/usual-labs/usual-bot"><img alt="OpenSSF Scorecard" src="https://api.scorecard.dev/projects/github.com/usual-labs/usual-bot/badge"></a>
 </p>
 
-[![Forge asks to run a database migration on the Mac. The same request arrives as an iPhone notification.](docs/media/mac-approval.webp)](#see-it-in-action)
+<picture>
+  <source media="(max-width: 600px) and (prefers-reduced-motion: reduce)" srcset="docs/media/tour-compact-poster.webp">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/tour-poster.webp">
+  <source media="(max-width: 600px)" srcset="docs/media/tour-compact.webp">
+  <img src="docs/media/tour.webp" width="960" alt="The Launch crew prepares for Thursday. Three Bots answer in a room, check the search index, ask for approval and report back in the same chat on Mac and iPhone.">
+</picture>
 
 <p align="center">
-  <a href="#see-it-in-action">See how an approval works</a> · <a href="docs/media/approval.mp4?raw=true">Download the 12-second demo (MP4)</a>
+  <a href="docs/media/tour.mp4?raw=true">Watch the 40-second product tour (MP4)</a> · <a href="#see-it-in-action">Explore the features</a>
 </p>
 
 Usual Bot connects to the Hermes gateway you already run and works with Hermes
@@ -73,6 +78,8 @@ real app: enter your gateway's address, for example `https://hermes.example.com`
 
 ## See it in action
 
+### Approving a command
+
 Forge needs your OK to run a database migration. Choose **Show Command** to check what will run,
 then **Allow Once** to let Forge run it just this time.
 
@@ -83,7 +90,7 @@ then **Allow Once** to let Forge run it just this time.
   <img src="docs/media/approval.webp" width="880" alt="The command opens in the chat. After a one-time approval, Forge reports that search is live on staging and shares the test results.">
 </picture>
 
-[Replay or download the demo (MP4)](docs/media/approval.mp4?raw=true) · [Read about approvals](docs/guides/user-guide.md#approvals-and-questions)
+[Watch the 12-second walkthrough (MP4)](docs/media/approval.mp4?raw=true) · [Read about approvals](docs/guides/user-guide.md#approvals-and-questions)
 
 ### On Mac
 
@@ -99,8 +106,8 @@ Open a Bot’s [profile](docs/guides/user-guide.md#the-side-pane-mac) to see its
 Press [⌥Space](docs/guides/user-guide.md#quick-message-mac) anywhere to send a message or answer an approval.
 
 <p align="center">
-  <img src="docs/media/mac-profile.webp" width="400" alt="The Profile tab for Ops shows the model, thinking level and how much chat memory is in use.">
-  <img src="docs/media/mac-quick-message.webp" width="400" alt="The quick message panel shows Scribe’s question and buttons to allow or deny Forge’s command.">
+  <img src="docs/media/mac-profile.webp" width="400" alt="The Ops profile shows a background task, the model, a thinking slider set to Medium and chat memory usage.">
+  <img src="docs/media/mac-quick-message.webp" width="400" alt="The quick message panel shows two requests from Scribe and buttons to allow or deny Forge’s command.">
 </p>
 
 ### On iPhone
@@ -117,7 +124,7 @@ Type `/` in a chat to find [skills and commands](docs/guides/user-guide.md#skill
   <img src="docs/media/iphone-approval-dark.webp" width="324" alt="In dark mode, Forge asks for permission to read and change the launch site folder.">
 </p>
 
-The illustrations and film use made-up conversations with the demo Bots.
+The illustrations and videos use made-up conversations with the demo Bots.
 
 ## Features
 
