@@ -104,7 +104,7 @@ function Ready({ gateway, contact, thread, onSent, showsGoal }: { gateway: Gatew
         send={send}
         // An edit replaces the message and what follows it; it isn't one to queue.
         queue={thread.canQueue && !isEditing ? (words) => thread.enqueue(words) : null}
-        files={{ canSend: thread.takesAttachments, isUploading: thread.isUploading, takesVoiceNotes: true, fileLimit: sizeLimit({ name: '' }), send: (words, going) => thread.sendWithAttachments(words, going) }}
+        files={{ to: thread, canSend: thread.takesAttachments, isUploading: thread.isUploading, fileLimit: sizeLimit({ name: '' }), send: (words, going) => thread.sendWithAttachments(words, going) }}
         editing={edited ? { label: (edited.id === thread.lastSent?.id ? null : thread.rewindUnavailable) ?? editingLabel(thread.rewindCost(edited)), stop: () => composer.stopEditing() } : null}
         commands={{ list: thread.commands, load: () => void thread.loadCommands() }}
         prefill={{ text: thread.prefill, take: () => (thread.prefill = null), ahead: !isEditing }}

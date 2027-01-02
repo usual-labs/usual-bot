@@ -2,15 +2,20 @@
 import { useEffect, useMemo } from 'react'
 import { AppState } from 'react-native'
 import { announce } from '@/components/announce'
+import type { Attachment } from '@/model/chat/attachment'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useModel } from '@/model/observable'
 import { voiceServices } from '@/model/voice/services'
 import { VoiceNoteRecorder } from '@/model/voice/voiceNoteRecorder'
 import { watch } from '@/model/watch/watch'
 import { calls } from '../call/current'
+import { goingOut } from '../chat/going'
+import { noteMessaged } from '../outside/suggestions'
 import { PhoneMicrophone } from '../phone/microphone'
 import { openPhoneSocket } from '../phone/openSocket'
-import { attached, madeFile } from './attached'
+import { attached, madeFile, type PhoneAttachment } from './attached'
+import type { BoxFiles } from './Box'
+import { sendFiles } from './send'
 
 export function useVoiceNotes(gateway: GatewayModel, chat: string, profile: string | null) {
   // Another box is another recorder: a note's words stay with the box it was made in.
@@ -33,14 +38,31 @@ export function useVoiceNotes(gateway: GatewayModel, chat: string, profile: stri
     if (recorder.problem !== null) watch('problem.voice_note', { words: recorder.problem })
   }, [recorder.problem])
 
-  const start = () =>
-    recorder.start(voiceServices(gateway, openPhoneSocket).transcriber, profile, (notes) => {
-      for (const { id, name, data } of notes) {
-        void data.arrayBuffer().then((bytes) => {
-          watch('voice_note.made', { kb: Math.round(bytes.byteLength / 1024), seconds: Math.round(recorder.durations.get(id) ?? 0) })
-          attached.add(chat, [madeFile(name, new Uint8Array(bytes), id)])
-        })
-      }
-    })
-  return { recorder, start }
+  const kept = async ({ id, name, data }: Attachment): Promise<PhoneAttachment> => {
+    const bytes = new Uint8Array(await data.arrayBuffer())
+    watch('voice_note.made', { kb: Math.round(bytes.byteLength / 1024), seconds: Math.round(recorder.durations.get(id) ?? 0) })
+    return madeFile(name, bytes, id)
+  }
+  const toBox = (notes: Attachment[]) => notes.forEach((note) => void kept(note).then((file) => attached.add(chat, [file])))
+  return {
+    recorder,
+    start: () => recorder.start(voiceServices(gateway, openPhoneSocket).transcriber, profile, toBox),
+    /** Stops and sends the note alone, at once: what's in the box stays there. It's in the box too when it can't go. */
+    send: (files: BoxFiles | null, sent: () => void) =>
+      void recorder.finish((notes) => {
+        if (!files?.canSend) return toBox(notes)
+        for (const made of notes) void kept(made).then((note) => sendNote(note, files, sent))
+      })
+  }
+
+  async function sendNote(note: PhoneAttachment, files: BoxFiles, sent: () => void) {
+    void noteMessaged(gateway, chat)
+    // In the chat while the Bot's speech-to-text hears it and it goes up.
+    const going = goingOut.start(chat, '', [note])
+    goingOut.hand(chat, going, files.to)
+    sent()
+    const isSent = await sendFiles(await recorder.message('', [note]), [note], files.send)
+    if (!isSent) attached.add(chat, [note])
+    goingOut.end(chat, going)
+  }
 }

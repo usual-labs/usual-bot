@@ -1,5 +1,5 @@
 /**
- * What you shared from another app, on its way: yours at the end of its chat from the moment it
+ * What you shared from another app, or a voice note, on its way: yours at the end of its chat from the moment it
  * opens, until the gateway has it. It doesn't go through the message box: that looked as though it
  * waited for you to press Send, and what you were writing there had to step aside.
  */

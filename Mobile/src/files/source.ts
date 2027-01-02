@@ -22,6 +22,8 @@ export interface FileSource {
   sessionId: string | null
   /** Pictures you sent, by gateway path, before the gateway has them. */
   sentImages?: ReadonlyMap<string, Blob>
+  /** Gets what a path can't name: a room's file. */
+  own?: () => Promise<File>
   /** Shows a picture among the chat's others. */
   openPicture: (path: string, profile: string | null) => void
   /** Shows a pile's pictures, from its first. */
@@ -49,6 +51,7 @@ export const sentPicture = (source: FileSource, path: string): File | undefined 
 export function getFile(source: FileSource, path: string, fresh = false): Promise<File> {
   const sent = sentPicture(source, path)
   if (sent) return Promise.resolve(sent)
+  if (source.own) return source.own()
   if (source.isDemo) return Promise.reject(new Error('This file isn’t in the demo.'))
   const key = `${source.gatewayId}\n${source.profile}\n${path}`
   const known = fresh ? undefined : got.get(key)

@@ -130,7 +130,7 @@ function CallButton({ gateway, contact }: { gateway: GatewayModel; contact: Cont
   const isOnCall = useModel(calls).isWith(gateway.id, contact.id)
   useAskedAhead(gateway, contact, thread?.state.isRunning ?? false)
   if (isOnCall) return <HeaderButton symbol="phone.down.fill" label="End Call" tone={theme.danger} onPress={() => calls.hangUp()} />
-  return <HeaderButton symbol="waveform" label="Voice Call" disabled={thread?.phase !== 'ready'} onPress={() => calls.start(gateway, contact.id)} />
+  return <HeaderButton symbol="phone" label="Voice Call" disabled={thread?.phase !== 'ready'} onPress={() => calls.start(gateway, contact.id)} />
 }
 
 const styles = StyleSheet.create({

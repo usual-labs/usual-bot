@@ -6,6 +6,7 @@ import type { ChatStatus } from '@/model/chat/chatStatus'
 import { fromRoutine } from '@/model/chat/gatewayTurn'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import type { QueuedMessage } from '@/model/chat/queuedMessage'
+import { splitNoteBeside } from '@/model/chat/voiceNote'
 import { canChangeUnsent } from '@/model/chat/threadOutbox'
 import type { BotMachine } from '@/model/screen/setUpAsk'
 import { useLabs } from '@/model/settings/labs'
@@ -87,9 +88,10 @@ export const Row = memo(
         return <QueuedBubbles />
       case 'sending': {
         const files = row.message.files ?? []
+        const { text } = splitNoteBeside(row.message.text, files)
         return (
           <View style={[styles.row, styles.sending]} accessible accessibilityLabel={files.length > 0 ? `${sendingFilesWords(files)} ${row.message.text}` : `Sending: ${row.message.text}`}>
-            {row.message.text !== '' && <Yours text={row.message.text} />}
+            {text !== '' && <Yours text={text} />}
             {files.length > 0 && <Under>{sendingFilesWords(files)}</Under>}
           </View>
         )
@@ -143,12 +145,20 @@ function Item({ row }: { row: ItemRow }) {
   const { item } = row
   const { content } = item
   switch (content.kind) {
-    case 'user':
+    case 'user': {
+      const { text, transcript } = splitNoteBeside(content.text, row.files.map(({ name }) => name))
       return (
         <Said item={item} text={wordsOf(content.text)} author="You" isMine>
-          <Yours text={content.text} item={item} files={row.files.length > 0 && <RoomFiles files={row.files} />} />
+          <Yours
+            text={text}
+            item={item}
+            joinsAbove={row.joinsAbove}
+            joinsBelow={row.joinsBelow}
+            files={row.files.length > 0 && <RoomFiles files={row.files} transcript={transcript} />}
+          />
         </Said>
       )
+    }
     case 'assistant':
       return (
         <Said item={item} text={content.text} author={actions.agentName} reads>

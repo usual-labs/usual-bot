@@ -65,11 +65,10 @@ export interface ItemViewProps {
 
 /**
  * A Bot's message: in bubbles as wide as its text, or, with those off in Labs, its words on the pane, the column's width.
- * On a phone, bubbles in a row share a corner where they meet; on a wide page each message's bar is beside it.
+ * Bubbles in a row share a corner where they meet (`messageRuns`); on a wide page each message's bar is beside it.
  * `bare`: only pictures that came together, which need none.
  */
 export function AgentBubble({ joinsAbove = false, joinsBelow = false, found = false, bare = false, children }: { joinsAbove?: boolean; joinsBelow?: boolean; found?: boolean; bare?: boolean; children: ReactNode }) {
-  const { isPhone } = useShell()
   const { replyBubbles } = useLabs()
   const inBubbles = replyBubbles && !bare
   return (
@@ -77,8 +76,8 @@ export function AgentBubble({ joinsAbove = false, joinsBelow = false, found = fa
       <div
         // What a jump to this message outlines (`.found-row` in thread.css).
         data-found-bubble={found || undefined}
-        data-joins-above={(isPhone && joinsAbove) || undefined}
-        data-joins-below={(isPhone && joinsBelow) || undefined}
+        data-joins-above={joinsAbove || undefined}
+        data-joins-below={joinsBelow || undefined}
         className={cn('min-w-0 text-ink', inBubbles ? 'bot-side self-start max-w-[min(var(--bubble-max),100%)] rounded-bubble' : 'w-full rounded-lg')}
       >
         {children}
@@ -87,12 +86,12 @@ export function AgentBubble({ joinsAbove = false, joinsBelow = false, found = fa
   )
 }
 
-/** An item of the conversation. With bubbles off, a turn on a wide page starts further down: the rows' own spacing, and as much again unless it joins the reply above. */
+/** An item of the conversation. In bubbles, one that joins the message above is 4 px under it, not the rows' 16. With them off, a turn on a wide page starts further down: the rows' own spacing, and as much again unless it joins the reply above. */
 export const ItemView = memo(function ItemView(props: ItemViewProps) {
   const { isPhone } = useShell()
   const { replyBubbles } = useLabs()
   return (
-    <div className={cn('flex w-full min-w-0 flex-col', !isPhone && !replyBubbles && !props.joinsAbove && 'pt-3')}>
+    <div className={cn('flex w-full min-w-0 flex-col', replyBubbles ? props.joinsAbove && '-mt-[12px]' : props.joinsAbove ? 'phone:-mt-2' : !isPhone && 'pt-3')}>
       <ItemContent {...props} />
       {props.cards && props.item.content.kind !== 'assistant' && <CardsBelow cards={props.cards} date={props.item.date} />}
     </div>
@@ -106,12 +105,12 @@ function ItemContent({ item, scope, agentName, joinsAbove = false, joinsBelow = 
     case 'user':
       return (
         <MessageRow item={item} text={messageParts(splitAttachments(content.text).text).flatMap((part) => (part.kind === 'text' ? [part.text] : [])).join('\n\n')} author="You" isMine readingKey={readingKey} files={files}>
-          <UserBubbleContent text={content.text} itemId={item.id} detects={!writing} said={item.date} />
+          <UserBubbleContent text={content.text} itemId={item.id} detects={!writing} said={item.date} joinsAbove={joinsAbove} joinsBelow={joinsBelow} />
         </MessageRow>
       )
     case 'assistant':
       return (
-        <div className={cn('w-full', joinsAbove && 'phone:-mt-2')}>
+        <div className="w-full">
           <MessageRow item={item} text={content.text} author={agentName} isMine={false} readsAloud readingKey={readingKey} hasBubble={!isOnlyPictures(content.text)}>
             {/* Each at its own width, and never wider than the row. */}
             <div className="flex w-full min-w-0 flex-col items-start gap-2">
@@ -216,7 +215,7 @@ function BotAskRow({ item }: { item: TranscriptItem }) {
 
 /** Your message as wide as its text: attachments above the bubble, and inside it what it quotes, each quote with what you said to it. */
 /** Your message as wide as its text: attachments above the bubble, and inside it what it quotes. `itemId`: the message it is, for a quote in it to come back to; absent while it's being sent. */
-export function UserBubbleContent({ text, itemId = null, detects = false, said = null }: { text: string; itemId?: number | null; detects?: boolean; said?: number | null }) {
+export function UserBubbleContent({ text, itemId = null, detects = false, said = null, joinsAbove = false, joinsBelow = false }: { text: string; itemId?: number | null; detects?: boolean; said?: number | null; joinsAbove?: boolean; joinsBelow?: boolean }) {
   const finder = useChatFinder()
   const { text: withQuote, attachments } = splitAttachments(text)
   // A voice note's transcript rides at the end of the text; it shows under the note instead.
@@ -241,7 +240,7 @@ export function UserBubbleContent({ text, itemId = null, detects = false, said =
         </div>
       )}
       {parts.length > 0 && (
-        <div className="message-text flex min-w-0 flex-col gap-1.5 rounded-[18px] bg-user-bubble px-3 py-[9px] text-user-bubble-ink select-text phone:px-3.5" style={{ overflowWrap: 'anywhere' }}>
+        <div className={cn('message-text flex min-w-0 flex-col gap-1.5 rounded-[18px] bg-user-bubble px-3 py-[9px] text-user-bubble-ink select-text phone:px-3.5', joinsAbove && 'rounded-tr-[6px]', joinsBelow && 'rounded-br-[6px]')} style={{ overflowWrap: 'anywhere' }}>
           {parts.map((part, index) =>
             part.kind === 'quote' ? (
               // In a chat or room it shows the message it came from, with a way back.

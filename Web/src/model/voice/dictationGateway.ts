@@ -6,7 +6,7 @@ import { type Microphone, MicrophoneProblem, type MicrophoneOptions } from '@/mo
 import { GatewayTranscriber, type TranscriptionStream } from '@/model/voice/transcription'
 import { mergeWords } from '@/model/voice/utterances'
 
-export type OpenMicrophone = (options: MicrophoneOptions) => Promise<Pick<Microphone, 'onPCM' | 'onLevel' | 'seconds' | 'stop' | 'close'> & Partial<Pick<Microphone, 'keepListening'>>>
+export type OpenMicrophone = (options: MicrophoneOptions) => Promise<Pick<Microphone, 'onPCM' | 'onLevel' | 'seconds' | 'stop' | 'close'> & Partial<Pick<Microphone, 'keepListening' | 'pause' | 'resume' | 'soFar'>>>
 
 /**
  * The box with the live words after `prefix`, while it's as they last left it. Typed in since, it's

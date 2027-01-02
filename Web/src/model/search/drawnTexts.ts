@@ -5,7 +5,7 @@
  */
 import { splitAttachments } from '@/model/chat/attachment'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
-import { isVoiceNote, splitVoiceNote } from '@/model/chat/voiceNote'
+import { splitVoiceNote } from '@/model/chat/voiceNote'
 import { drawnLineWords } from '@/model/chat/drawnLine'
 
 /** What a message draws; none for what Find skips: tool steps, command output and Hermes's notes. */
@@ -28,8 +28,8 @@ export function drawnTexts(item: TranscriptItem): string[] {
 
 /** Your words as typed, without the attachment lines, a voice note's transcript, or what you quoted. */
 function yours(text: string): string[] {
-  const { text: words, attachments } = splitAttachments(text)
-  const spoken = attachments.some((file) => isVoiceNote(file.path)) ? splitVoiceNote(words).text : words
+  // A room's files, a voice note too, come beside its words, not in them.
+  const spoken = splitVoiceNote(splitAttachments(text).text).text
   const parts: string[] = []
   let current: string[] = []
   const close = () => {

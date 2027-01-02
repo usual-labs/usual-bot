@@ -2,6 +2,7 @@ import { useContext, useMemo } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { sendingFilesWords } from '@/features/rooms/roomFileWords'
 import { outboxWords } from '@/features/thread/outboxWords'
+import { isVoiceNote } from '@/model/chat/voiceNote'
 import { fileKind } from '@/features/files/fileKind'
 import { FileTile, FileView } from '../files/FileView'
 import { PicturePile } from '../files/PicturePile'
@@ -10,7 +11,7 @@ import { useTheme } from '../theme'
 import { Yours } from './Bubbles'
 import type { Going } from './going'
 
-/** Yours from another app, as it will look once it's in the chat, drawn from this phone's own files. */
+/** Yours on its way, from another app or a voice note, as it will look once it's in the chat, drawn from this phone's own files. */
 export function GoingRow({ going: { text, files, isSending } }: { going: Going }) {
   const theme = useTheme()
   const chat = useContext(Files)
@@ -30,7 +31,7 @@ export function GoingRow({ going: { text, files, isSending } }: { going: Going }
             files={
               <>
                 {pictures.length > 1 ? <PicturePile paths={pictures.map(({ uri }) => uri)} isYours /> : pictures.map(({ uri }) => <FileView key={uri} path={uri} />)}
-                {files.map((file) => !pictures.includes(file) && (['audio', 'video'].includes(fileKind(file.uri)) ? <FileView key={file.uri} path={file.uri} /> : <FileTile key={file.uri} path={file.uri} name={file.name} />))}
+                {files.map((file) => !pictures.includes(file) && (['audio', 'video'].includes(fileKind(file.uri)) ? <FileView key={file.uri} path={file.uri} voice={isVoiceNote(file.name)} /> : <FileTile key={file.uri} path={file.uri} name={file.name} />))}
               </>
             }
           />

@@ -8,6 +8,8 @@ import { Observable } from '@/model/observable'
 /** `uri` is where the phone has it, for showing it before it goes. */
 export interface PhoneAttachment extends Attachment {
   uri: string
+  /** Which one in the photo library it is, when it was ticked there. */
+  asset?: string
 }
 
 export function attachment(uri: string, name: string): PhoneAttachment {
@@ -46,7 +48,7 @@ class Attached extends Observable {
   replace(chat: string, id: string, file: PhoneAttachment) {
     this.byChat.set(
       chat,
-      this.of(chat).map((other) => (other.id === id ? file : other))
+      this.of(chat).map((other) => (other.id === id ? { ...file, asset: other.asset } : other))
     )
     this.changed()
   }

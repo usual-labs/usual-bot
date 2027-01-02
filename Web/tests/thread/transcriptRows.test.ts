@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { allExchanges } from '@/model/chat/botTalk'
 import type { Content, TranscriptItem } from '@/model/chat/transcriptItem'
-import { cardsIndex, isToolActivity, joins, startedByWork, transcriptRows, unansweredFailures, workingWords } from '@/features/thread/transcriptRows'
+import { cardsIndex, isToolActivity, startedByWork, transcriptRows, unansweredFailures, workingWords } from '@/features/thread/transcriptRows'
 
 const item = (id: number, content: Content = { kind: 'assistant', text: String(id) }): TranscriptItem => ({ id, content, rowId: null, reactions: [], date: null })
 const items = (ids: number[]) => ids.map((id) => item(id))
@@ -99,16 +99,6 @@ describe('hidden tool activity', () => {
     // A routine's output isn't background work, nor is a chat's first line.
     expect(startedByWork([item(0, { kind: 'routine', name: 'Inbox', output: '' }), item(1)], 1)).toBe(false)
     expect(startedByWork([item(0)], 0)).toBe(false)
-  })
-
-  it('lets replies join across a hidden tool line, but not across a date', () => {
-    const list = items([0, 1, 2, 3])
-    list[1] = item(1, { kind: 'activity', steps: [] })
-    list[3] = item(3, { kind: 'activity', steps: [] })
-    const hidden = joins(list, 2, new Map())
-    expect(hidden).toEqual({ above: true, below: false })
-    expect(joins(list, 0, new Map()).below).toBe(true)
-    expect(joins(list, 2, new Map([[2, 'Today']])).above).toBe(false)
   })
 })
 

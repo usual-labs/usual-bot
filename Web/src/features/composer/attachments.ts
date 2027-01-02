@@ -134,8 +134,8 @@ export interface AttachmentIntake {
  * goes would find nothing. A file over the limit isn't read at all: a screen recording can be
  * gigabytes. `limit` is the most any one file may take there (a room takes less than a chat).
  */
-export async function takeIn(files: readonly File[], { folders = [], pasted = false, limit = Infinity }: { folders?: readonly string[]; pasted?: boolean; limit?: number } = {}): Promise<AttachmentIntake> {
-  const problems: AttachmentProblem[] = folders.map((name) => ({ name, reason: { kind: 'folder' } }))
+export async function takeIn(files: readonly File[], { folders = [], pasted = false, limit = Infinity, problems: known = [] }: { folders?: readonly string[]; pasted?: boolean; limit?: number; problems?: readonly AttachmentProblem[] } = {}): Promise<AttachmentIntake> {
+  const problems: AttachmentProblem[] = [...known, ...folders.map((name): AttachmentProblem => ({ name, reason: { kind: 'folder' } }))]
   const read = await Promise.all(
     files.map(async (file): Promise<Attachment | AttachmentProblem> => {
       const name = attachmentName(file, pasted)

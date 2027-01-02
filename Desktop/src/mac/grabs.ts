@@ -3,13 +3,14 @@ import { randomUUID } from 'node:crypto'
 import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
-import { app, desktopCapturer, type NativeImage, nativeImage, shell, systemPreferences } from 'electron'
-import type { DesktopGrab, DesktopGrabKind, DesktopPermission } from '../../../Web/shared/desktopMac.js'
+import { app, BrowserWindow, desktopCapturer, type NativeImage, nativeImage, shell, systemPreferences } from 'electron'
+import type { DesktopGrab, DesktopGrabKind, DesktopPermission, DesktopView } from '../../../Web/shared/desktopMac.js'
 import { stopwatch, watch } from '../../../Web/src/model/watch/watch.js'
 import type { PageIPC } from '../fromPage.js'
 import type { SettingsFile } from '../settings.js'
 import type { Helper } from './helper.js'
 import type { QuickPanel } from './quickPanel.js'
+import { pictureable } from './views.js'
 
 /** Enough to read a window of text, and well under the gateway's limits. */
 const maxPixels = 2560
@@ -33,7 +34,8 @@ function png(image: NativeImage): Buffer {
 
 /**
  * What the panel can add from the screen, only when you ask: the text selected in the app you were
- * in, a picture of its window, or an area you drag out. The helper reads the text; the window's
+ * in, a picture of its window, or an area you drag out. A chat's message box has the area too, and a
+ * window or screen picked by name. The helper reads the text; the window's
  * picture is Electron's, which pictures every window to give one, so its time is in the log; macOS's
  * own `screencapture` picks the area, as Electron can't draw over other apps' screens as well.
  */
@@ -60,6 +62,8 @@ export class Grabs {
       })
       return grab
     })
+    ipc.handle<DesktopView[] | null>('desktop:views', [], () => this.views())
+    ipc.handle<DesktopGrab>('desktop:picture-of', { kind: 'failed', why: 'failed' }, (id) => (typeof id === 'string' ? this.pictureOf(id) : { kind: 'failed', why: 'failed' }))
     ipc.handle('desktop:allow', false, (permission) => (isPermission(permission) ? this.panel.holding(() => this.allow(permission)) : false))
   }
 
@@ -91,6 +95,29 @@ export class Grabs {
     } catch {
       return { kind: 'failed', why: 'failed' }
     }
+  }
+
+  private async views(): Promise<DesktopView[] | null> {
+    if (systemPreferences.getMediaAccessStatus('screen') !== 'granted') return null
+    const ms = stopwatch()
+    // No pictures yet: only what's picked has one taken.
+    const sources = await desktopCapturer.getSources({ types: ['window', 'screen'], thumbnailSize: { width: 0, height: 0 }, fetchWindowIcons: true }).catch(() => [])
+    const own = BrowserWindow.getAllWindows().map((window) => window.getMediaSourceId())
+    const views = pictureable(
+      sources.map(({ id, name, appIcon }) => ({ id, name, icon: appIcon && !appIcon.isEmpty() ? appIcon.resize({ width: 32, height: 32, quality: 'best' }).toDataURL() : null })),
+      own
+    )
+    watch('grab.views', { count: views.length, ms: ms() })
+    return views
+  }
+
+  private async pictureOf(id: string): Promise<DesktopGrab> {
+    const ms = stopwatch()
+    const sources = await desktopCapturer.getSources({ types: [id.startsWith('screen:') ? 'screen' : 'window'], thumbnailSize: { width: maxPixels, height: maxPixels } }).catch(() => [])
+    const source = sources.find((candidate) => candidate.id === id)
+    watch('grab.picture_of', { found: source !== undefined, ms: ms() })
+    if (!source || source.thumbnail.isEmpty()) return { kind: 'failed', why: 'gone' }
+    return { kind: 'picture', png: source.thumbnail.toPNG(), app: null }
   }
 
   /** The panel steps aside while you drag. The picture is a file only for as long as it takes to read it. */

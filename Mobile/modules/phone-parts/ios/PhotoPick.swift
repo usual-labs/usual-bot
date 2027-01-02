@@ -4,47 +4,75 @@ import PhotosUI
 import UIKit
 import UniformTypeIdentifiers
 
-/// The photo library's own picker, which needs no permission. What you chose is said at once and
-/// each is fetched after: a long video can take a while to come from iCloud.
-@MainActor final class PhotoPick: NSObject, PHPickerViewControllerDelegate, UIAdaptivePresentationControllerDelegate {
-  static let shared = PhotoPick()
-  private var done: CheckedContinuation<[PHPickerResult], Never>?
-  private var chosen: [String: NSItemProvider] = [:]
+/// The photo library's own picker as a part of a page (`PhotoGrid` in `index.ts`). It runs outside the app,
+/// so it needs no permission: the app gets the photos you tick, and never sees the others.
+public final class PhotoGridModule: Module {
+  public func definition() -> ModuleDefinition {
+    Name("PhotoGrid")
+    View(PhotoGridView.self) {
+      Events("onChoose")
+      Prop("limit") { (view: PhotoGridView, limit: Int) in view.limit = limit }
+      // What's ticked as it opens; after that the picker keeps count itself.
+      Prop("chosen") { (view: PhotoGridView, chosen: [String]) in view.chosen = chosen }
+      Prop("gone") { (view: PhotoGridView, gone: [String]) in view.untick(gone) }
+    }
+  }
+}
 
-  func run(limit: Int) async throws -> [[String: Any]] {
-    guard done == nil else { return [] }
-    var ask = PHPickerConfiguration()
+final class PhotoGridView: ExpoView, PHPickerViewControllerDelegate {
+  var limit = 10
+  var chosen: [String] = []
+  private let onChoose = EventDispatcher()
+  private var picker: PHPickerViewController?
+
+  override func didMoveToWindow() {
+    super.didMoveToWindow()
+    guard window != nil, picker == nil, let page = sequence(first: self as UIResponder, next: \.next).lazy.compactMap({ $0 as? UIViewController }).first else { return }
+    // With the library named, each photo has an ID to tick it by next time. Naming it asks for nothing.
+    var ask = PHPickerConfiguration(photoLibrary: .shared())
+    ask.selection = .continuousAndOrdered
     ask.selectionLimit = limit
+    ask.preselectedAssetIdentifiers = chosen
     ask.filter = .any(of: [.images, .videos])
     // As stored: a video is made smaller here anyway, and Photos converting it first would only add a wait.
     ask.preferredAssetRepresentationMode = .current
+    ask.disabledCapabilities = [.selectionActions, .stagingArea]
+    ask.edgesWithoutContentMargins = .all
     let picker = PHPickerViewController(configuration: ask)
     picker.delegate = self
-    picker.presentationController?.delegate = self
-    try await present(picker)
-    return await withCheckedContinuation { done = $0 }.map { result in
-      let id = UUID().uuidString
-      chosen[id] = result.itemProvider
-      // A Live Photo is a photo.
-      let isVideo = result.itemProvider.hasItemConformingToTypeIdentifier(UTType.movie.identifier) && !result.itemProvider.hasItemConformingToTypeIdentifier(UTType.image.identifier)
-      return ["id": id, "isVideo": isVideo]
-    }
+    page.addChild(picker)
+    picker.view.frame = bounds
+    picker.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    addSubview(picker.view)
+    picker.didMove(toParent: page)
+    self.picker = picker
+  }
+
+  func untick(_ gone: [String]) {
+    if !gone.isEmpty { picker?.deselectAssets(withIdentifiers: gone) }
   }
 
   func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
-    picker.dismiss(animated: true)
-    finish(results)
+    onChoose(["photos": results.compactMap(PhotoPick.remember)])
   }
+}
 
-  func presentationControllerDidDismiss(_ presentationController: UIPresentationController) { finish([]) }
+/// The photos and videos you ticked. Each is fetched after: a long video can take a while to come from iCloud.
+@MainActor enum PhotoPick {
+  private static var chosen: [String: NSItemProvider] = [:]
 
-  private func finish(_ results: [PHPickerResult]) {
-    done?.resume(returning: results)
-    done = nil
+  static func remember(_ result: PHPickerResult) -> [String: Any]? {
+    guard let id = result.assetIdentifier else { return nil }
+    let provider = result.itemProvider
+    // One ticked before the picker opened has nothing to give; the app has it already.
+    if !provider.registeredTypeIdentifiers.isEmpty { chosen[id] = provider }
+    // A Live Photo is a photo.
+    let isVideo = provider.hasItemConformingToTypeIdentifier(UTType.movie.identifier) && !provider.hasItemConformingToTypeIdentifier(UTType.image.identifier)
+    return ["id": id, "isVideo": isVideo]
   }
 
   /// A copy of its file. HEIC and TIFF photos come as JPEG, which every model reads.
-  func take(_ id: String) async throws -> [String: Any] {
+  static func take(_ id: String) async throws -> [String: Any] {
     guard let provider = chosen.removeValue(forKey: id) else { throw PhonePartsFailure(words: "That isn’t there any more. Choose it again.") }
     let types = provider.registeredTypeIdentifiers.compactMap(UTType.init)
     let isVideo = !types.contains { $0.conforms(to: .image) }

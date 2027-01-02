@@ -47,6 +47,9 @@ export const labsWords = {
   artifactWakesNote: 'Adds a switch to each artifact’s menu. With it on, the Bot hears about your changes five minutes after the last one, and each time costs a turn.',
   /** `device`: "Mac" or "iPhone". */
   xPostsNote: (device: string) => `X sees this ${device}’s address.`,
+  tinyDictation: 'Dictate with TinyASR',
+  /** What it is and what turning it on does. */
+  tinyDictationNote: (megabytes: number) => `Telegram’s, on this iPhone. Downloads ${megabytes} MB from Hugging Face.`,
   shadeReplies: 'Shade long replies',
   /** Where they go, said before it's turned on. */
   shadeRepliesNote: (service: string) => `Sends them and your messages to ${service}.`,
@@ -59,6 +62,7 @@ const bubblesKey = 'labs.replyBubbles'
 const clearBoxKey = 'labs.clearBox'
 const calendarKey = 'labs.routineCalendar'
 const screenKey = 'labs.liveScreen'
+const tinyKey = 'labs.tinyDictation'
 const wakesKey = 'labs.artifactWakes'
 const shadesKey = 'labs.shades'
 const servicesKey = 'labs.shades.service'
@@ -69,7 +73,7 @@ export class Labs extends Observable {
   constructor() {
     super()
     // A chat in a window of its own follows too.
-    for (const key of [placeKey, bubblesKey, clearBoxKey, calendarKey, screenKey, wakesKey, shadesKey, servicesKey, countKey, fadeKey]) local.onChange(key, () => this.changed())
+    for (const key of [placeKey, bubblesKey, clearBoxKey, calendarKey, screenKey, wakesKey, tinyKey, shadesKey, servicesKey, countKey, fadeKey]) local.onChange(key, () => this.changed())
   }
 
   get statusPlace(): StatusPlace {
@@ -129,6 +133,17 @@ export class Labs extends Observable {
   setLiveScreen(on: boolean) {
     if (this.liveScreen === on) return
     local.set(screenKey, on ? 'on' : null)
+    this.changed()
+  }
+
+  /** Dictation is TinyASR's (`Mobile/src/phone/tinyEars.ts`), whatever Settings › Voice says. iPhone only, for now. */
+  get tinyDictation(): boolean {
+    return local.get(tinyKey) === 'on'
+  }
+
+  setTinyDictation(on: boolean) {
+    if (this.tinyDictation === on) return
+    local.set(tinyKey, on ? 'on' : null)
     this.changed()
   }
 

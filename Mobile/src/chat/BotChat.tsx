@@ -92,11 +92,11 @@ export function BotChat({ gateway, contact, thread, item, link, taken, asked }: 
   const artifacts = useArtifactList(gateway, contact)
   const making = liveCards(madeArtifacts, usePassed(live.artifacts.writingSince, 1500))
   const turnStart = items.length - recent.length + turnStartIndex
+  const { statusPlace, clearBox, replyBubbles } = useLabs()
   const said = useMemo(
-    () => chatSaid({ items, load, newLine, cardsAt, failure, times: replyTimes, isRunning, isForABot, making, turnStart, artifacts }),
-    [items, load, newLine, cardsAt, failure, replyTimes, isRunning, isForABot, making, turnStart, artifacts]
+    () => chatSaid({ items, load, newLine, cardsAt, failure, times: replyTimes, isRunning, isForABot, making, turnStart, artifacts, inBubbles: replyBubbles }),
+    [items, load, newLine, cardsAt, failure, replyTimes, isRunning, isForABot, making, turnStart, artifacts, replyBubbles]
   )
-  const { statusPlace, clearBox } = useLabs()
   const status = useRowStatus(gateway, thread)
   const end = useChatEnd(id, thread)
   const liveScreen = useLiveScreen(phoneHub(useApp()), gateway, contact, thread)

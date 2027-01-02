@@ -9,8 +9,6 @@ import type { Dictation } from '@/model/voice/dictation'
 import { Symbol } from '../Symbol'
 import { useTheme } from '../theme'
 import { Voice } from './BoxButtons'
-import type { Hold } from './TalkButton'
-import type { Ears } from './useDictation'
 
 /** The newest lines show; the ones before go up out of sight. */
 const lines = 3
@@ -37,7 +35,7 @@ function useSettled(text: string): number {
   return sameStart(old, text)
 }
 
-export function TakeWords({ dictation, text, hold, ears, lineHeight }: { dictation: Dictation; text: string; hold: Hold; ears: Ears; lineHeight: number }) {
+export function TakeWords({ dictation, text, waits, lineHeight }: { dictation: Dictation; text: string; /** The words may only come once you stop. */ waits: boolean; lineHeight: number }) {
   const theme = useTheme()
   const settled = useSettled(text)
   const [takes] = useState(() => Number(local.get(hints.key) ?? 0))
@@ -60,15 +58,13 @@ export function TakeWords({ dictation, text, hold, ears, lineHeight }: { dictati
   const { kind } = dictation.state
   const seconds = dictation.listened() ?? 0
   const caption =
-    hold === 'away' ? 'Let go to cancel'
-    : hold === 'talking' ? 'Let go to send. Slide away to cancel.'
-    : kind === 'starting' ? 'Preparing…'
+    kind === 'starting' ? 'Preparing…'
     : kind !== 'listening' ? ''
     // A gateway that can't write as you speak sends nothing meanwhile.
-    : ears === 'gateway' && seconds > hints.seconds ? 'Listening. Your words appear when you stop.'
+    : waits && seconds > hints.seconds ? 'Listening. Your words appear when you stop.'
     : isNew && seconds <= hints.seconds ? null
     : ''
-  const style = [styles.caption, { color: hold === 'away' ? theme.danger : theme.secondary, minHeight: lineHeight }]
+  const style = [styles.caption, { color: theme.secondary, minHeight: lineHeight }]
   if (caption !== null) return <Text style={style}>{caption}</Text>
   return (
     <Text style={style} accessibilityLabel="Stop to edit. Cancel to discard.">

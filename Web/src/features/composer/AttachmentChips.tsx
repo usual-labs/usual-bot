@@ -1,26 +1,24 @@
 /**
- * The + at the start of the message box: on a wide page it opens the file picker, or in a chat
- * offers Choose Files, Record Voice Note and Dictate, and Add What's on Screen
- * where the browser can share it (`screenSnapshot.ts`); on a phone it offers Photo Library,
- * Take Photo, Scan Document and Choose Files, and in a chat Record Voice Note, as the iPhone app
- * does. Scan Document is the browser's camera, one photo (`scannedName`). Files
+ * The + at the start of the message box: a menu of what to add. On a phone's width it's Photo Library,
+ * Take Photo, Scan Document and Choose Files; on a wide page Choose Files, and what the Mac has of its own
+ * (`macAttach.ts`). Nothing about voice: that's the mic's (`MicButton`). Files
  * waiting in the box show as tiles above the text, each with a button to remove it; an image as its
  * thumbnail, a video as a still with its length, a long paste as its first line (`PastedTextChip`), and a voice note with what was
  * heard in it (`VoiceNoteChip`). A picture's pencil marks it up before it goes (`MarkupDialog`).
  */
-import { AudioLines, Camera, Mic, MonitorUp, Pencil, ScanLine, FolderOpen, Images, Plus, X } from 'lucide-react'
-import { useMemo, useRef, useState } from 'react'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { AppWindowMac, Camera, FolderOpen, Images, MonitorUp, Pencil, Plus, ScanLine, SquareDashed, X } from 'lucide-react'
+import { Fragment, useMemo, useRef, useState } from 'react'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { attachmentsFrom, scannedName, tooLargeNote } from '@/features/composer/attachments'
 import { AttachmentTile } from '@/features/composer/AttachmentTile'
 import { composerButtonLooks, roundButton } from '@/features/composer/ComposerButtons'
+import type { MacAttach } from '@/features/composer/macAttach'
 import { MarkupDialog } from '@/features/composer/MarkupDialog'
 import { PastedTextChip } from '@/features/composer/PastedTextChip'
 import { VoiceNoteChip } from '@/features/composer/VoiceNoteChip'
 import { PictureViewer } from '@/features/pictures/PictureViewer'
-import { shortcutLabels, shortcuts } from '@/features/shell/keyboard'
 import { type Attachment, attachmentKind } from '@/model/chat/attachment'
 import { Markup } from '@/model/chat/markup'
 import { isPasted, shownFileName } from '@/model/chat/pastedText'
@@ -32,26 +30,20 @@ export function AttachButton({
   size,
   onAdd,
   disabled,
-  onVoiceNote,
-  onDictate,
-  onScreen
+  mac
 }: {
   phone: boolean
   size: number
   onAdd: (files: Attachment[]) => void
   disabled?: boolean
-  /** Record Voice Note, where a note can go: in a chat, with no call, dictation, edit or note already in the box. */
-  onVoiceNote?: (() => void) | null
-  /** Dictate, on a wide page: the box's mic, by name. */
-  onDictate?: (() => void) | null
-  /** Add What's on Screen, on a wide page where the browser shares the screen. */
-  onScreen?: (() => void) | null
+  /** What the Mac adds to it, on a wide page. */
+  mac?: MacAttach | null
 }) {
   const any = useRef<HTMLInputElement>(null)
   const photos = useRef<HTMLInputElement>(null)
   const camera = useRef<HTMLInputElement>(null)
   const scan = useRef<HTMLInputElement>(null)
-  // What's on screen gives the box the keyboard once the picture is in; the closing menu mustn't hand it back to +.
+  // What the Mac adds gives the box the keyboard once it's in; the closing menu mustn't hand it back to +.
   const leavesFocus = useRef(false)
   const take = async (input: HTMLInputElement | null, scanned = false) => {
     if (!input?.files?.length) return
@@ -95,88 +87,83 @@ export function AttachButton({
               <FolderOpen aria-hidden="true" />
               Choose Files
             </DropdownMenuItem>
-            {onVoiceNote && (
-              <>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={onVoiceNote}>
-                  <AudioLines aria-hidden="true" />
-                  Record Voice Note
-                </DropdownMenuItem>
-              </>
-            )}
           </DropdownMenuContent>
         </DropdownMenu>
       </>
     )
   }
-  if (onVoiceNote || onScreen || onDictate) {
-    return (
-      <>
-        {inputs}
-        <DropdownMenu>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <DropdownMenuTrigger asChild disabled={disabled}>
-                <button type="button" aria-label="Attach" className={look} style={{ width: size, height: size }}>
-                  <Plus className="size-[17px]" strokeWidth={2} aria-hidden="true" />
-                </button>
-              </DropdownMenuTrigger>
-            </TooltipTrigger>
-            <TooltipContent side="top">Attach</TooltipContent>
-          </Tooltip>
-          <DropdownMenuContent
-            side="top"
-            align="start"
-            onCloseAutoFocus={(event) => {
-              if (!leavesFocus.current) return
-              leavesFocus.current = false
-              event.preventDefault()
-            }}
-          >
-            <DropdownMenuItem onSelect={() => any.current?.click()}>
-              <FolderOpen aria-hidden="true" />
-              Choose Files
-            </DropdownMenuItem>
-            {onVoiceNote && (
-              <DropdownMenuItem onSelect={onVoiceNote}>
-                <AudioLines aria-hidden="true" />
-                Record Voice Note
-              </DropdownMenuItem>
-            )}
-            {onDictate && (
-              <DropdownMenuItem onSelect={onDictate}>
-                <Mic aria-hidden="true" />
-                Dictate
-                <DropdownMenuShortcut>{shortcutLabels(shortcuts.dictate)[0]}</DropdownMenuShortcut>
-              </DropdownMenuItem>
-            )}
-            {onScreen && (
-              <DropdownMenuItem
-                onSelect={() => {
-                  leavesFocus.current = true
-                  onScreen()
-                }}
-              >
-                <MonitorUp aria-hidden="true" />
-                Add What’s on Screen
-              </DropdownMenuItem>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </>
-    )
+  const leaving = (then: () => void) => () => {
+    leavesFocus.current = true
+    then()
   }
   return (
     <>
       {inputs}
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <button type="button" aria-label="Attach Files" disabled={disabled} onClick={() => any.current?.click()} className={look} style={{ width: size, height: size }}>
-            <Plus className="size-[17px]" strokeWidth={2} aria-hidden="true" />
-          </button>
-        </TooltipTrigger>
-        <TooltipContent side="top">Attach Files</TooltipContent>
-      </Tooltip>
+      <DropdownMenu onOpenChange={(opens) => opens && mac?.look()}>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <DropdownMenuTrigger asChild disabled={disabled}>
+              <button type="button" aria-label="Attach" className={look} style={{ width: size, height: size }}>
+                <Plus className="size-[17px]" strokeWidth={2} aria-hidden="true" />
+              </button>
+            </DropdownMenuTrigger>
+          </TooltipTrigger>
+          <TooltipContent side="top">Attach</TooltipContent>
+        </Tooltip>
+        <DropdownMenuContent
+          side="top"
+          align="start"
+          onCloseAutoFocus={(event) => {
+            if (!leavesFocus.current) return
+            leavesFocus.current = false
+            event.preventDefault()
+          }}
+        >
+          <DropdownMenuItem onSelect={() => any.current?.click()}>
+            <FolderOpen aria-hidden="true" />
+            Choose Files
+          </DropdownMenuItem>
+          {mac?.choosePhotos && (
+            <DropdownMenuItem onSelect={leaving(mac.choosePhotos)}>
+              <Images aria-hidden="true" />
+              Choose Photos
+            </DropdownMenuItem>
+          )}
+          {(mac?.pictureArea || mac?.pictureAny) && <DropdownMenuSeparator />}
+          {mac?.pictureArea && (
+            <DropdownMenuItem onSelect={leaving(mac.pictureArea)}>
+              <SquareDashed aria-hidden="true" />
+              Picture of an Area
+            </DropdownMenuItem>
+          )}
+          {mac?.views ? (
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger className="gap-2">
+                <AppWindowMac className="size-4 text-muted-foreground" aria-hidden="true" />
+                Picture of a Window
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="max-w-[280px]">
+                {mac.views.map((view, index) => (
+                  <Fragment key={view.id}>
+                    {view.kind === 'screen' && index > 0 && mac.views![index - 1]!.kind === 'window' && <DropdownMenuSeparator />}
+                    <DropdownMenuItem onSelect={leaving(() => mac.picture(view))}>
+                      {view.icon ? <img src={view.icon} alt="" className="size-4 shrink-0" /> : view.kind === 'screen' ? <MonitorUp aria-hidden="true" /> : <AppWindowMac aria-hidden="true" />}
+                      <span className="truncate">{view.name}</span>
+                    </DropdownMenuItem>
+                  </Fragment>
+                ))}
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+          ) : (
+            mac?.pictureAny && (
+              <DropdownMenuItem onSelect={leaving(mac.pictureAny)}>
+                <AppWindowMac aria-hidden="true" />
+                Picture of a Window
+              </DropdownMenuItem>
+            )
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
     </>
   )
 }

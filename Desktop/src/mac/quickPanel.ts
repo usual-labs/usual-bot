@@ -125,8 +125,9 @@ export class QuickPanel {
     if (!app.isActive()) this.lock().restartAway()
   }
 
-  /** Out of the way while `work` runs, then back as it was, with the keyboard. */
+  /** Out of the way while `work` runs, then back as it was, with the keyboard. Closed, it stays so. */
   async aside<T>(work: () => Promise<T>): Promise<T> {
+    if (!this.isOpen) return work()
     this.isAside = true
     this.window?.hide()
     try {

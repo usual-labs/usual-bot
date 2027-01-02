@@ -8,7 +8,9 @@ import { fileSizeWords } from '@/lib/fileSize'
 import { memberColorClass, memberColorStyle, type MemberColor } from '@/features/rooms/memberColor'
 import { cn } from '@/lib/utils'
 import { useChatPicture } from '@/features/thread/chatPicture'
+import { AudioMessage } from '@/features/thread/Media'
 import { useMediaSource } from '@/features/thread/mediaSource'
+import { isVoiceNote } from '@/model/chat/voiceNote'
 import type { ShownFile } from '@/model/pane/tabs'
 import { opensFiles, roomFileAddress } from '@/model/rooms/roomFiles'
 import type { RoomFile } from '@/model/rooms/roomMessages'
@@ -44,12 +46,16 @@ export function RoomReplyQuote({ author, text, color, onShow }: { author: string
 }
 
 /** The files that came with a room message. Yours sit against the trailing edge, as your bubble does. */
-export function RoomFilesRow({ files, room, isMine, openFile }: { files: RoomFile[]; room: RoomThread; isMine: boolean; openFile: (file: ShownFile) => void }) {
+export function RoomFilesRow({ files, transcript = null, room, isMine, openFile }: { files: RoomFile[]; /** What a voice note among them says. */ transcript?: string | null; room: RoomThread; isMine: boolean; openFile: (file: ShownFile) => void }) {
   return (
     <div className={cn('mt-1 flex flex-wrap gap-1.5', isMine ? 'justify-end pl-16' : 'pr-16')} style={isMine ? undefined : { paddingLeft: memberInset }}>
-      {files.map((file) => (
-        <RoomFileTile key={file.attachmentId} file={file} room={room} openFile={openFile} />
-      ))}
+      {files.map((file) =>
+        isVoiceNote(file.name) && opensFiles(room) ? (
+          <AudioMessage key={file.attachmentId} path={roomFileAddress(file)} isVoice transcript={transcript ?? undefined} />
+        ) : (
+          <RoomFileTile key={file.attachmentId} file={file} room={room} openFile={openFile} />
+        )
+      )}
     </div>
   )
 }
