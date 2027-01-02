@@ -6,6 +6,8 @@ import { announce } from '@/components/announce'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { SettingsLink, SettingsNote, SettingsPicker, SettingsRow, SettingsToggle } from '@/features/settings/parts'
+import { Confirm } from '@/features/settings/gateway/Confirm'
+import { useSync } from '@/features/settings/useSync'
 import { MessageMarkdown } from '@/features/thread/MessageText'
 import type { Shading } from '@/features/thread/shadeMarks'
 import { shadeExample } from '@/model/chat/shades/example'
@@ -14,6 +16,7 @@ import { replyShades } from '@/model/chat/shades/ReplyShades'
 import { useModel } from '@/model/observable'
 import { labsWords, type ShadeCount, shadeCounts, type ShadeFade, shadeFades, useLabs } from '@/model/settings/labs'
 import { scoringKeys } from '@/model/settings/scoringKeys'
+import { syncedWords } from '@/model/settings/syncedList'
 
 export function ReplyShadingRows() {
   const labs = useLabs()
@@ -30,7 +33,7 @@ export function ReplyShadingRows() {
   const wrong = keys.problem ?? (hasKey ? problem : null)
   return (
     <>
-      <SettingsToggle label={labsWords.shadeReplies} note={labsWords.shadeRepliesNote(label)} checked={isOn} onChange={(on) => labs.setShades(on)} />
+      <SettingsToggle label={labsWords.shadeReplies} sync="shades" note={labsWords.shadeRepliesNote(label)} checked={isOn} onChange={(on) => labs.setShades(on)} />
       {isOn && (
         <div role="group" aria-label={labsWords.shadeReplies} className="flex flex-col divide-y divide-border pl-3.5">
           <Example count={labs.shadeCount} fade={labs.shadeFade} />
@@ -72,6 +75,9 @@ function Example({ count, fade }: { count: ShadeCount; fade: ShadeFade }) {
 
 function SavedKey({ service, label, works }: { service: ScoringService; label: string; works: boolean }) {
   const { isTrying } = useModel(scoringKeys)
+  const isSynced = useSync('shades')?.isSynced === true
+  const [isAsking, setAsking] = useState(false)
+  const remove = () => void scoringKeys.remove(service)
   return (
     <SettingsRow label="API key">
       {works ? (
@@ -85,9 +91,10 @@ function SavedKey({ service, label, works }: { service: ScoringService; label: s
       <Button type="button" size="sm" variant="outline" disabled={isTrying} aria-label={`Test the ${label} key`} onClick={() => void scoringKeys.test(service).then((works) => works && announce('The key works'))}>
         {isTrying ? 'Testing…' : 'Test'}
       </Button>
-      <Button type="button" size="sm" variant="outline" disabled={isTrying} aria-label={`Remove the ${label} key`} onClick={() => void scoringKeys.remove(service)}>
+      <Button type="button" size="sm" variant="outline" disabled={isTrying} aria-label={`Remove the ${label} key`} onClick={() => (isSynced ? setAsking(true) : remove())}>
         Remove
       </Button>
+      <Confirm open={isAsking} onOpenChange={setAsking} title={syncedWords.removeKey} message={syncedWords.removeKeyNote} verb="Remove" destructive onConfirm={remove} />
     </SettingsRow>
   )
 }

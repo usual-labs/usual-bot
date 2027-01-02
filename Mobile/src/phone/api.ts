@@ -6,7 +6,7 @@
 import { addCloudMachine } from '@server/cloud'
 import { GatewayError, GatewaySession } from '@server/gateway'
 import { accountOf, addGateway, removeGateway, renameGateway, saveShared, summaryOf } from '@server/gateways'
-import { removeKey, saveKey, savedKeys, score } from '@server/scoring'
+import { removeKey, saveKey, savedKeys, score, syncKeys } from '@server/scoring'
 import type { AddCloudMachineRequest, AddGatewayRequest, AppInfo, PasswordSignInRequest, SharedSettings } from '@shared/api'
 import type { ScoringRequest, ScoringService } from '@shared/scoring'
 import { xPostAddress } from '@shared/xPosts'
@@ -72,6 +72,7 @@ export const api = {
   scoringKeys: () => call(() => savedKeys(store)),
   saveScoringKey: (service: ScoringService, key: string) => call(() => saveKey(store, service, key)),
   removeScoringKey: (service: ScoringService) => call(() => removeKey(store, service)),
+  syncScoringKeys: (gatewayId: string, joining: boolean) => call(() => syncKeys(store, session(gatewayId), joining)),
   score: (service: ScoringService, request: ScoringRequest) => call(() => score(store, service, request)),
   /** A post on X. No server of ours is in the middle: this phone asks X. */
   xPost: async (id: string): Promise<unknown> => {

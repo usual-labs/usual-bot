@@ -10,6 +10,7 @@
   artifacts.py              the pages a Bot wrote, each with data of its own (artifact_data.py); what it makes
                             them with (artifact_tools.py), the tabs it opens beside the chat
                             (artifact_tabs.py) and hearing what you changed (artifact_wakes.py)
+  synced.py                 the app's settings that are the same on all of a person's devices
   links.py                  one copy of this plugin, in the main Bot, linked into every other Bot
   dashboard/                the routes the app calls: devices, the chats it opened, the browser feed
 
@@ -58,6 +59,7 @@ from . import (  # noqa: E402 - after `_older_ran`
     push,
     secret_prompt,
     store,
+    synced,  # noqa: F401
 )
 
 log = logging.getLogger(__name__)

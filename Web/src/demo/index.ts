@@ -28,6 +28,7 @@ import '@/demo/inbox'
 import '@/demo/sideChats'
 import '@/demo/storage'
 import '@/demo/artifacts'
+import '@/demo/synced'
 
 export const demoGateways: GatewaySummary[] = [
   { id: 'demo-work', name: 'Work', address: workAddress, signedIn: true },

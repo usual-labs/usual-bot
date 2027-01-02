@@ -5,7 +5,9 @@
  */
 import { type ReactNode, useId } from 'react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { SyncMark } from '@/features/settings/SyncMark'
 import { cn } from '@/lib/utils'
+import type { SyncedId } from '@/model/settings/syncedList'
 
 export function SettingsSection({ title, heading = title, footer, children }: { title: string; /** What's shown over it, when that isn't its name alone. */ heading?: string; footer?: ReactNode; children: ReactNode }) {
   const id = useId()
@@ -46,7 +48,8 @@ export function SettingsPicker({
   choices,
   onChange,
   disabled,
-  note
+  note,
+  sync
 }: {
   label: string
   value: string
@@ -55,14 +58,20 @@ export function SettingsPicker({
   disabled?: boolean
   /** A line under the label, for what the choice changes. */
   note?: ReactNode
+  /** It can be the same on all your devices. */
+  sync?: SyncedId
 }) {
   const id = useId()
   const shown = choices.some((choice) => choice.value === value) ? value : (choices[0]?.value ?? '')
   return (
     <SettingsRow
+      className="group/sync"
       label={
         <span className="flex flex-col gap-0.5">
-          <label id={id}>{label}</label>
+          <span className="flex items-center gap-1">
+            <label id={id}>{label}</label>
+            {sync && <SyncMark id={sync} label={label} />}
+          </span>
           {note && (
             <span id={`${id}-note`} className="text-[12px] leading-snug text-secondary-ink">
               {note}

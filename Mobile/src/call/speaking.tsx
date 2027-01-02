@@ -35,7 +35,7 @@ export function LanguageRow() {
   const languages = voiceLanguages(voices)
     .map(({ tag }) => ({ value: tag, label: languageName(tag) }))
     .sort((a, b) => a.label.localeCompare(b.label))
-  return <Picker label="Language" value={preferences.language || 'system'} options={[{ value: 'system', label: 'Follow System' }, ...languages]} onChange={(next) => (preferences.language = next === 'system' ? '' : next)} />
+  return <Picker label="Language" sync="language" value={preferences.language || 'system'} options={[{ value: 'system', label: 'Follow System' }, ...languages]} onChange={(next) => (preferences.language = next === 'system' ? '' : next)} />
 }
 
 export function VoiceRow() {
@@ -47,7 +47,7 @@ export function VoiceRow() {
 
 export function SpeedRow() {
   const preferences = useModel(voicePreferences)
-  return <Picker label="Speed" value={String(preferences.speed)} options={callSpeeds.map((step) => ({ value: String(step), label: speedLabel(step) }))} onChange={(next) => (preferences.speed = Number(next))} />
+  return <Picker label="Speed" sync="speed" value={String(preferences.speed)} options={callSpeeds.map((step) => ({ value: String(step), label: speedLabel(step) }))} onChange={(next) => (preferences.speed = Number(next))} />
 }
 
 /** iOS's voices, once it has listed them. */

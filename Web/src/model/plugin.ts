@@ -66,6 +66,8 @@ export interface PluginSettings {
   restart_owed?: unknown
   /** Which Hermes process answered, by the plugin's token for it (0.22.0 and later). */
   process?: unknown
+  /** The revision of the settings you sync, from a plugin that keeps them (`model/settings/Synced.ts`). */
+  synced?: unknown
 }
 
 /** Reports go every few seconds while you use the app, so three in a row is a few seconds' worth. */

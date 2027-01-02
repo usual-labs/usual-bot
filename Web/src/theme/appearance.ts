@@ -36,13 +36,19 @@ export function apply() {
 }
 
 media?.addEventListener('change', apply)
+local.onChange(KEY, apply)
+
+function subscribe(listener: () => void) {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
+/** The choice itself, as Settings shows it. */
+export const useAppearance = (): Appearance => useSyncExternalStore(subscribe, appearance)
 
 export function useResolvedAppearance(): 'light' | 'dark' {
   return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener)
-      return () => listeners.delete(listener)
-    },
+    subscribe,
     () => (isDark() ? 'dark' : 'light')
   )
 }

@@ -64,5 +64,6 @@ releases don't get separate patches.
 - **Every version is tagged** in this repository, and the plugin the apps install is named by its exact commit.
 - **Reply shading is off until you turn it on** (Settings › Labs, on each device). It sends long replies, each with your message
   before it, to the service you choose there, with your own key, and asks that nothing be kept. The key is stored
-  with your sign-ins on that device.
+  with your sign-ins on that device. If you choose to sync this setting, the key is also kept on your gateway, in a file only
+  its user can read, and anyone who can sign in to that gateway could get it.
 - **Diagnostics are off until you turn them on,** stay on the device, and hold no message text, names or addresses.

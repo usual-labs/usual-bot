@@ -120,7 +120,7 @@ class LiveReloadTests(unittest.TestCase):
         self._install(older=True)
         _import(HOOKS, self.plugin / "__init__.py", self.plugin)
         old = _import(ROUTE, self.plugin / "dashboard" / "plugin_api.py")
-        self.assertEqual(old.presence(old.Presence(device="mac", chat="forge", active=True)), {"ok": True})
+        self.assertEqual(old.presence(old.Presence(device="mac", chat="forge", active=True))["ok"], True)
         if before_markers:
             # The older plugin was from before 0.22.0, which left no marker behind.
             sys.modules.pop("usual_bot_process", None)
@@ -129,7 +129,7 @@ class LiveReloadTests(unittest.TestCase):
 
     def test_a_remounted_route_reports_presence_with_the_new_code(self):
         new = self._update_under_a_running_hermes(before_markers=False)
-        self.assertEqual(new.presence(new.Presence(device="mac", chat="forge", active=True)), {"ok": True})
+        self.assertEqual(new.presence(new.Presence(device="mac", chat="forge", active=True))["ok"], True)
         presence = json.loads((self.home / "usual-push" / "presence.json").read_text())
         self.assertEqual(presence["mac"]["chat"], "forge")
         self.assertTrue(presence["mac"]["active"])

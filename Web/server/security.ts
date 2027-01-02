@@ -80,6 +80,8 @@ export function gatewayPathAllowed(path: string): boolean {
   const parts = decoded.split('/')
   if (parts[0] !== '' || parts.slice(1).some((part) => part === '' || part === '.' || part === '..')) return false
   const lower = decoded.toLowerCase()
+  // A synced setting's keys: this server reads them, and the page never holds one (`syncKeys`).
+  if (/^\/api\/plugins\/[^/]+\/synced\/[^/]+\/secrets$/.test(lower)) return false
   return lower.startsWith('/api/') && lower !== '/api/auth' && !lower.startsWith('/api/auth/')
 }
 

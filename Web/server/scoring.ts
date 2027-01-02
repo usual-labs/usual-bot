@@ -4,8 +4,8 @@
  * iPhone app asks with the same code, and no server (`Mobile/src/phone/api.ts`).
  */
 import { GatewayError } from './gateway.js'
-import { isScoringService, type ScoringAnswers, type ScoringKeys, type ScoringRequest, type ScoringService, testRequest } from '../shared/scoring.js'
-import type { SavedState } from './savedState.js'
+import { isScoringService, type ScoringAnswers, type ScoringKeys, type ScoringRequest, type ScoringService, scoringServices, testRequest } from '../shared/scoring.js'
+import type { SavedState, State } from './savedState.js'
 
 interface Service {
   name: string
@@ -41,11 +41,11 @@ export async function savedKeys(state: SavedState): Promise<ScoringKeys> {
 export async function saveKey(state: SavedState, service: string, typed: unknown, ask: typeof fetch = fetch): Promise<ScoringKeys> {
   if (!isScoringService(service)) throw noService()
   const key = typeof typed === 'string' ? typed.trim() : ''
-  // A key goes in a header, which takes no spaces or line breaks.
-  if (!/^[\x21-\x7e]{8,500}$/.test(key)) throw new GatewayError(400, 'bad_key', 'That isn’t a key. Paste the whole key and nothing else.')
+  if (!isKey(key)) throw new GatewayError(400, 'bad_key', 'That isn’t a key. Paste the whole key and nothing else.')
   await answersFrom(service, key, testRequest, ask)
   await state.update((saved) => {
     saved.scoringKeys = { ...saved.scoringKeys, [service]: key }
+    stamp(saved, service)
   })
   return savedKeys(state)
 }
@@ -53,9 +53,63 @@ export async function saveKey(state: SavedState, service: string, typed: unknown
 export async function removeKey(state: SavedState, service: string): Promise<ScoringKeys> {
   if (!isScoringService(service)) throw noService()
   await state.update((saved) => {
-    delete saved.scoringKeys?.[service]
+    if (!saved.scoringKeys?.[service]) return
+    delete saved.scoringKeys[service]
+    stamp(saved, service)
   })
   return savedKeys(state)
+}
+
+// A key goes in a header, which takes no spaces or line breaks.
+const isKey = (key: unknown): key is string => typeof key === 'string' && /^[\x21-\x7e]{8,500}$/.test(key)
+
+/** Later than the change before it, whatever this device's clock says. */
+function stamp(saved: State, service: ScoringService, after = 0) {
+  saved.scoringKeyTimes = { ...saved.scoringKeyTimes, [service]: Math.max(Date.now(), (saved.scoringKeyTimes?.[service] ?? 0) + 1, after + 1) }
+}
+
+/** Keys as the gateway's plugin keeps them: `value` is `null` for one that was removed. */
+type SharedKeys = Partial<Record<ScoringService, { at: number; value: string | null }>>
+
+const sharedKeysPath = '/api/plugins/usual-bot/synced/shades/secrets'
+
+/**
+ * Makes this device's keys and the gateway's the same, for someone who syncs Shade long replies: the newest
+ * change to each wins. `joining`: this device has just begun to, so the gateway's key counts, and one it lacks is
+ * this device's to give. It happens here so the page never holds a key. None is tried first: another device did.
+ */
+export async function syncKeys(state: SavedState, gateway: { fetch(path: string, init?: RequestInit): Promise<Response> }, joining: boolean): Promise<ScoringKeys> {
+  const shared = await sharedKeys(gateway)
+  const newer = await state.update((saved) => mergeKeys(saved, shared, joining))
+  if (Object.keys(newer).length) await sharedKeys(gateway, newer)
+  return savedKeys(state)
+}
+
+async function sharedKeys(gateway: Parameters<typeof syncKeys>[1], newer?: SharedKeys): Promise<SharedKeys> {
+  const answer = await gateway.fetch(sharedKeysPath, newer && { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ secrets: newer }) })
+  const said = answer.ok ? ((await answer.json().catch(() => null)) as SharedKeys | null) : null
+  if (!said || typeof said !== 'object') throw new GatewayError(502, 'not_synced', 'Your gateway couldn’t sync the API key.')
+  return said
+}
+
+/** Takes what's newer there into `saved`, and answers what's newer here. */
+function mergeKeys(saved: State, shared: SharedKeys, joining: boolean): SharedKeys {
+  const newer: SharedKeys = {}
+  for (const { value: service } of scoringServices) {
+    const mine = saved.scoringKeys?.[service] ?? null
+    const at = saved.scoringKeyTimes?.[service] ?? 0
+    const there = shared[service]
+    const theirs = isKey(there?.value) ? there.value : null
+    if (there && (joining ? theirs !== null || mine === null : there.at > at)) {
+      if (theirs !== null) saved.scoringKeys = { ...saved.scoringKeys, [service]: theirs }
+      else delete saved.scoringKeys?.[service]
+      saved.scoringKeyTimes = { ...saved.scoringKeyTimes, [service]: there.at }
+    } else if (there ? joining || at > there.at : mine !== null) {
+      if (joining || !at) stamp(saved, service, there?.at)
+      newer[service] = { at: saved.scoringKeyTimes![service]!, value: mine }
+    }
+  }
+  return newer
 }
 
 /** Asks `service` what the page sends, and hands back only the answers. */

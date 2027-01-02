@@ -5,19 +5,24 @@
 import { ExternalLink } from 'lucide-react'
 import { type ReactNode, useId } from 'react'
 import { Switch } from '@/components/ui/switch'
+import { SyncMark } from '@/features/settings/SyncMark'
 import { SettingsPicker, SettingsRow, SettingsSection } from '@/features/voice/SettingsParts'
 import { cn } from '@/lib/utils'
 import { newTab } from '@/lib/desktop'
+import type { SyncedId } from '@/model/settings/syncedList'
 
 export { SettingsPicker, SettingsRow, SettingsSection }
 
 /** A switch with its label: `Toggle` in a Form. The label names the switch; a note describes it. */
-export function SettingsToggle({ label, checked, onChange, disabled, note }: { label: string; checked: boolean; onChange: (on: boolean) => void; disabled?: boolean; note?: ReactNode }) {
+export function SettingsToggle({ label, checked, onChange, disabled, note, sync }: { label: string; checked: boolean; onChange: (on: boolean) => void; disabled?: boolean; note?: ReactNode; /** It can be the same on all your devices. */ sync?: SyncedId }) {
   const id = useId()
   return (
-    <div className={cn('flex min-h-11 items-center gap-3 px-3.5 py-2 text-[13px] text-ink', disabled && 'opacity-60')}>
+    <div className={cn('group/sync flex min-h-11 items-center gap-3 px-3.5 py-2 text-[13px] text-ink', disabled && 'opacity-60')}>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span id={id}>{label}</span>
+        <span className="flex items-center gap-1">
+          <span id={id}>{label}</span>
+          {sync && <SyncMark id={sync} label={label} />}
+        </span>
         {note && (
           <span id={`${id}-note`} className="text-[12px] leading-snug text-secondary-ink">
             {note}

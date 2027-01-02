@@ -351,8 +351,9 @@ export function pluginPresence(model: GatewayModel): PresenceSender {
       const http = model.onlineLink ? model.http : null
       if (!http) throw new Error('offline')
       try {
-        await http(path, { method: 'PUT', body })
+        const answer = await http<{ synced?: unknown } | null>(path, { method: 'PUT', body })
         model.plugin.reported(null)
+        if (typeof answer?.synced === 'number') model.events.emit('settingsSynced', answer.synced)
       } catch (error) {
         if (error instanceof GatewayHTTPFailure) model.plugin.reported(error.status)
         throw error

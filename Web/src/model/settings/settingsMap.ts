@@ -62,6 +62,7 @@ export const settingsEntries: readonly SettingsEntry[] = [
   entry('general', 'Appearance', 'Zoom', { words: 'text size bigger smaller', only: 'mac' }),
   entry('general', 'Chat', 'Send messages with', { words: 'return enter command keyboard', only: 'mac' }),
   entry('general', 'Chat', 'Check spelling while typing', { words: 'spell spellcheck', only: 'mac' }),
+  entry('general', 'Your devices', 'Synced settings', { words: 'sync same share devices mac iphone' }),
   entry('general', 'Quick Message', 'Keyboard shortcut', { words: 'option space panel hotkey', only: 'mac' }),
   entry('general', 'This Mac', 'Open at login', { words: 'launch start login items', only: 'mac' }),
   entry('general', 'This Mac', 'Show in menu bar', { words: 'menubar tray icon', only: 'mac' }),

@@ -2,6 +2,9 @@
 import { Children, Fragment, type ReactNode, type Ref } from 'react'
 import { ActivityIndicator, Linking, Pressable, ScrollView, type ScrollViewProps, StyleSheet, Switch, Text, TextInput, type TextInputProps, View } from 'react-native'
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller'
+import { separator } from '@/components/menu'
+import { useSync } from '@/features/settings/useSync'
+import type { SyncedId } from '@/model/settings/syncedList'
 import { Symbol } from '../Symbol'
 import { useTheme } from '../theme'
 import { Menu, type MenuEntry } from './Menu'
@@ -50,6 +53,8 @@ export function Group({ title, footer, children, trailing }: { title?: string; f
 
 export interface RowProps {
   label: string
+  /** After the label: it's the same on all your devices. */
+  isSynced?: boolean
   /** Under the label. */
   detail?: ReactNode
   /** At the end. */
@@ -73,7 +78,7 @@ export interface RowProps {
   hint?: string
 }
 
-export function Row({ label, detail, value, icon, symbol = symbolOf(icon), leading, trailing, onPress, opens = false, isOn, tone = 'ink', labelColor, disabled = false, isBusy = false, detailLines, speech, hint }: RowProps) {
+export function Row({ label, isSynced = false, detail, value, icon, symbol = symbolOf(icon), leading, trailing, onPress, opens = false, isOn, tone = 'ink', labelColor, disabled = false, isBusy = false, detailLines, speech, hint }: RowProps) {
   const theme = useTheme()
   const color = tone === 'danger' ? theme.danger : tone === 'accent' ? theme.accent : tone === 'needsYou' ? theme.needsYouInk : theme.ink
   return (
@@ -89,7 +94,10 @@ export function Row({ label, detail, value, icon, symbol = symbolOf(icon), leadi
     >
       {leading ?? (symbol ? <Symbol name={symbol} size={21} color={tone === 'ink' ? theme.secondary : color} /> : null)}
       <View style={styles.words}>
-        <Text style={[styles.label, { color: labelColor ?? color }]}>{label}</Text>
+        <View style={styles.name}>
+          <Text style={[styles.label, styles.named, { color: labelColor ?? color }]}>{label}</Text>
+          {isSynced && <Symbol name="macbook.and.iphone" size={17} color={theme.secondary} />}
+        </View>
         {detail !== undefined && detail !== null && detail !== '' && (typeof detail === 'string' ? <Text numberOfLines={detailLines} style={[styles.detail, { color: theme.secondary }]}>{detail}</Text> : detail)}
       </View>
       {value !== undefined && value !== null && (typeof value === 'string' || typeof value === 'number' ? <Text selectable={!onPress} style={[styles.value, { color: theme.secondary }]}>{value}</Text> : value)}
@@ -106,9 +114,21 @@ export const middle = { alignSelf: 'center' } as const
 /** For what scrolls sideways among other things: React Native lets it take any height there is, and a table's card once came out 1,595 points tall. */
 export const asTallAsInside = { flexGrow: 0, flexShrink: 0 } as const
 
-export function Toggle({ label, detail, isOn, onChange, disabled = false }: { label: string; detail?: ReactNode; isOn: boolean; onChange: (isOn: boolean) => void; disabled?: boolean }) {
-  return <Row label={label} detail={detail} disabled={disabled} trailing={<Switch style={middle} value={isOn} onValueChange={onChange} disabled={disabled} accessibilityLabel={label} />} />
+/** `sync`: touch and hold to have it the same on all your devices. */
+export function Toggle({ label, detail, isOn, onChange, disabled = false, sync }: { label: string; detail?: ReactNode; isOn: boolean; onChange: (isOn: boolean) => void; disabled?: boolean; sync?: SyncedId }) {
+  const theme = useTheme()
+  const syncing = useSync(sync)
+  const speech = syncing?.isSynced ? `${label}, ${syncedSpeech}` : label
+  const row = <Row label={label} isSynced={syncing?.isSynced} detail={detail} disabled={disabled} trailing={<Switch style={middle} value={isOn} onValueChange={onChange} disabled={disabled} accessibilityLabel={speech} />} />
+  if (!syncing) return row
+  return (
+    <Menu entries={syncing.entries} holds corner={12} style={{ backgroundColor: theme.group }}>
+      {row}
+    </Menu>
+  )
 }
+
+const syncedSpeech = 'synced'
 
 export interface Option<T extends string> {
   value: T
@@ -117,13 +137,15 @@ export interface Option<T extends string> {
 }
 
 /** One of a few, in iOS's menu. */
-export function Picker<T extends string>({ label, detail, value, options, onChange, disabled = false, placeholder = 'Choose' }: { label: string; detail?: ReactNode; value: T | null; options: Array<Option<T>>; onChange: (value: T) => void; disabled?: boolean; placeholder?: string }) {
+export function Picker<T extends string>({ label, detail, value, options, onChange, disabled = false, placeholder = 'Choose', sync }: { label: string; /** The menu also has it the same on all your devices. */ sync?: SyncedId; detail?: ReactNode; value: T | null; options: Array<Option<T>>; onChange: (value: T) => void; disabled?: boolean; placeholder?: string }) {
   const theme = useTheme()
+  const syncing = useSync(sync)
   const chosen = options.find((option) => option.value === value)?.label ?? placeholder
   const entries: MenuEntry[] = options.map((option) => ({ kind: 'item', label: option.label, detail: option.detail, checked: option.value === value, onSelect: () => onChange(option.value) }))
+  if (syncing) entries.push(separator, ...syncing.entries)
   return (
-    <Menu entries={entries} label={`${label}, ${chosen}`} disabled={disabled}>
-      <Row label={label} detail={detail} disabled={disabled} value={chosen} trailing={<Symbol name="chevron.up.chevron.down" size={13} color={theme.secondary} />} />
+    <Menu entries={entries} label={`${label}, ${chosen}${syncing?.isSynced ? `, ${syncedSpeech}` : ''}`} disabled={disabled}>
+      <Row label={label} isSynced={syncing?.isSynced} detail={detail} disabled={disabled} value={chosen} trailing={<Symbol name="chevron.up.chevron.down" size={13} color={theme.secondary} />} />
     </Menu>
   )
 }
@@ -187,6 +209,8 @@ const styles = StyleSheet.create({
   row: { minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 11 },
   off: { opacity: 0.5 },
   words: { flex: 1, gap: 2 },
+  name: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  named: { flexShrink: 1 },
   label: { fontSize: 17, lineHeight: 22 },
   short: { flexShrink: 0 },
   detail: { fontSize: 14, lineHeight: 19 },

@@ -1,4 +1,4 @@
-/** Settings › General: how the app looks, the Bots you've hidden and betas. */
+/** Settings › General: how the app looks, what's the same on your other devices, the Bots you've hidden and betas. */
 import { useState } from 'react'
 import { ActivityIndicator } from 'react-native'
 import { betaWords } from '@/features/settings/betaWords'
@@ -12,18 +12,20 @@ import { getsBetas, setGetsBetas } from '../betas'
 import { BotAvatar } from '../kit/Avatar'
 import { RowButton } from '../kit/more'
 import { Foot, Group, Note, PageScroll, Picker, Row, Toggle } from '../kit/rows'
-import { appearance, type Look, setAppearance } from '../phone/appearance'
+import { setAppearance, useAppearance } from '../phone/appearance'
 import { look as lookForUpdate } from '../updates'
+import { SyncedRow } from './SyncedPage'
 
 export function GeneralPage() {
   const gateway = useActiveGateway()
-  const [look, setLook] = useState<Look>(appearance)
+  const look = useAppearance()
   const [betas, setBetas] = useState(getsBetas)
   return (
     <PageScroll>
       <Group title="Appearance">
         <Picker
           label="Theme"
+          sync="theme"
           value={look}
           options={[
             { value: 'system', label: 'Follow System' },
@@ -33,10 +35,10 @@ export function GeneralPage() {
           onChange={(next) => {
             watch('look.chosen', { look: next })
             setAppearance(next)
-            setLook(next)
           }}
         />
       </Group>
+      <SyncedRow />
       {gateway && <HiddenBots key={gateway.id} gateway={gateway} />}
       <Group title="Updates">
         <Toggle

@@ -32,7 +32,8 @@ together is in [docs/agents/mac.md](../docs/agents/mac.md), how a gateway is tal
 ## Where things are kept
 
 - **On the gateway:** a Bot's section and pin (`BotMetaWrite`), and each chat's notification level and mute (the
-  plugin's `settings["alerts"]`), so every device agrees.
+  plugin's `settings["alerts"]`), so every device agrees. Also a copy of each setting the person syncs (`src/model/settings/Synced.ts`):
+  one that should be the same everywhere goes in `syncedList.ts`, and whoever shows it listens with `local.onChange`.
 - **With the sign-ins, on this device:** the sections and their order, pinned chats' order, a room's section and
   pin (`/api/gateways/:id/shared`), and the person's keys for scoring replies (`server/scoring.ts`).
 - **On this device** (`src/lib/storage.ts`, and the offline copy in `src/model/offline/`): drafts, the last chat,
@@ -46,7 +47,7 @@ together is in [docs/agents/mac.md](../docs/agents/mac.md), how a gateway is tal
 - Text is 12 (a second line), 13 (rows, controls), 15 (messages, a card's title), 17 or 22 px (titles), and 10 only for a count in
   a small badge. Semibold is for titles at 17 and 22, counts, unread names and a search's matches; the rest is medium.
 - The pointer comes from `src/styles.css`, never a class on a control. Hover is `hover-fill` (`row-fill` for a row whose
-  main button has others beside it). In a row with a switch only the switch and `RowOpener`'s arrow are clickable:
+  main button has others beside it). In a row with a switch only the switch, `RowOpener`'s arrow and `SyncMark` are clickable:
   the words get no `<label>`, pointer or hover.
 - Text follows [writing.md](../docs/guides/writing.md). People see "Bots", never "agents".
 - Every screen handles light and dark, the keyboard and VoiceOver, offline and reconnecting, a reply running.

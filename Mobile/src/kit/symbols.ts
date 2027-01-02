@@ -107,6 +107,7 @@ const symbols: Record<string, string> = {
   Mic: 'mic',
   MicOff: 'mic.slash',
   Monitor: 'display',
+  MonitorSmartphone: 'macbook.and.iphone',
   MonitorUp: 'display',
   Moon: 'moon.zzz',
   MoreHorizontal: 'ellipsis',
