@@ -1,10 +1,9 @@
 /**
  * Ask about what's on your screen, from the message box. The page asks to share a screen, window or tab
  * (`getDisplayMedia`). One frame is kept as a picture for the next message, and the sharing stops at once.
- * Nothing is taken until you pick in the chooser. The ⌥Space panel has its own ways, through macOS: the
- * front window, or an area you drag out.
+ * Nothing is taken until you pick in the chooser. It's the way that needs no permission; with it there are
+ * others (`macAttach.ts`, and the ⌥Space panel's).
  */
-import { toast } from 'sonner'
 import { uuid } from '@/gateway/json'
 import type { Attachment } from '@/model/chat/attachment'
 
@@ -18,7 +17,11 @@ export function canSnapshotScreen(): boolean {
 
 /** "Window.png", "Screen.png" or "Browser tab.png", by what you shared; a number when two would match. */
 export function snapshotName(surface: string | undefined, taken: readonly string[]): string {
-  const base = surface === 'window' ? 'Window' : surface === 'browser' ? 'Browser tab' : 'Screen'
+  return numberedName(surface === 'window' ? 'Window' : surface === 'browser' ? 'Browser tab' : 'Screen', taken)
+}
+
+/** "Area.png", then "Area 2.png". */
+export function numberedName(base: string, taken: readonly string[]): string {
   let name = `${base}.png`
   for (let number = 2; taken.includes(name); number++) name = `${base} ${number}.png`
   return name
@@ -58,15 +61,4 @@ export async function snapshotScreen(taken: readonly string[]): Promise<Attachme
   } finally {
     stream.getTracks().forEach((track) => track.stop())
   }
-}
-
-/** Add What's on Screen: the picture goes in the box beside the files there, and the box gets the typing back. */
-export function addScreenSnapshot(waiting: readonly Attachment[], add: (files: Attachment[]) => void, then: () => void) {
-  snapshotScreen(waiting.map((file) => file.name)).then(
-    (picture) => {
-      if (picture) add([picture])
-      then()
-    },
-    (error: unknown) => toast.error('Couldn’t add what’s on screen', { description: (error as Error).message })
-  )
 }

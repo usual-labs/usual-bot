@@ -229,7 +229,6 @@ function ChatBox({ gateway, thread, draft, contact, goal }: { gateway: GatewayMo
           update: (attachment) => composer.replaceAttachment(attachment),
           canSend: thread.takesAttachments,
           isUploading: thread.isUploading,
-          takesVoiceNotes: true,
           send: (text, files) => thread.sendWithAttachments(text, files),
           sent: (files) => composer.sent(files)
         }}

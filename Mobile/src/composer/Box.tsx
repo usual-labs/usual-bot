@@ -5,28 +5,27 @@
  */
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect'
 import * as Haptics from 'expo-haptics'
-import { type ComponentRef, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
-import { Alert, Keyboard, Linking, StyleSheet, Text, TextInput, type TextInputContentSizeChangeEvent, View } from 'react-native'
+import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from 'react'
+import { Alert, Animated, Keyboard, Linking, StyleSheet, Text, TextInput, type TextInputContentSizeChangeEvent, View } from 'react-native'
 import { announce } from '@/components/announce'
 import { cornerButtons } from '@/features/composer/ComposerButtons'
 import { pastesGoAsText, puttingBack, withPastes } from '@/features/composer/longPaste'
 import { hasReplies, isSameQuote, quotedMessage } from '@/features/composer/quotes'
 import { complete, menuFor, type Mention, slashWord, type Suggestion } from '@/features/composer/slash'
 import { extensionOf } from '@/features/files/fileKind'
+import type { ChatThread } from '@/model/chat/ChatThread'
 import type { SlashCommand } from '@/model/chat/slashCommand'
 import { pictureNotesMessage } from '@/model/chat/markup'
 import type { DraftQuote } from '@/model/drafts'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useModel } from '@/model/observable'
+import type { RoomThread } from '@/model/rooms/RoomThread'
 import { VoiceNoteRecorder } from '@/model/voice/voiceNoteRecorder'
 import { stopwatch, Tally, watch } from '@/model/watch/watch'
-import { native as parts } from '../../modules/phone-parts'
 import { native as pastes } from '../../modules/picture-paste'
 import { PlainButton } from '../Controls'
 import { calls } from '../call/current'
 import { sayProblem } from '../kit/dialogs'
-import { Menu, type MenuEntry } from '../kit/Menu'
-import { icon } from '../kit/symbols'
 import { noteMessaged } from '../outside/suggestions'
 import { QuoteChips } from '../QuoteChips'
 import { Symbol } from '../Symbol'
@@ -34,19 +33,22 @@ import { useTheme } from '../theme'
 import { asks } from './asked'
 import { attached, attachment, pastedText, type PhoneAttachment, wordsIn } from './attached'
 import { AttachedFiles } from './AttachedFiles'
+import { openAttachSheet } from './AttachSheet'
 import { attachFrom, type Source } from './attach'
 import { buttonSize, Recording, RoundButton, SendButtons } from './BoxButtons'
 import type { BoxText } from './boxText'
 import { longDraftLines, openDraftEditor } from './DraftEditor'
+import { HeldMic, HeldRow } from './HeldNote'
 import { longPasteIn } from './longPaste'
 import { openMarkup } from './MarkupSheet'
 import { openPaste } from './PasteSheet'
-import { videos } from './preparing'
+import { photoPicks } from './photoPicks'
+import { type VideoRoom, videos } from './preparing'
 import { sendFiles } from './send'
 import { Suggestions } from './Suggestions'
 import { TakeFill, TakeWords } from './Take'
-import { type Hold, TalkButton } from './TalkButton'
-import { dictationEars, setDictationEars, useDictation } from './useDictation'
+import { type HeldNote, type Hold, TalkButton } from './TalkButton'
+import { earsNow, useDictation } from './useDictation'
 import { longestSeconds } from './videoPlan'
 import { useVoiceNotes } from './voiceNotes'
 
@@ -58,7 +60,8 @@ export interface BoxFiles {
   /** Between turns, or into the queue behind a reply. */
   canSend: boolean
   isUploading: boolean
-  takesVoiceNotes: boolean
+  /** The chat or room they go to. */
+  to: ChatThread | RoomThread
   /** The most one file may take, and a message's in all where that's limited too: what a video is made to fit. */
   fileLimit: number
   messageLimit?: number
@@ -112,25 +115,31 @@ export function Box(props: BoxProps) {
   const text = words.read()
   const files = useModel(attached).of(chat)
   const preparing = useModel(videos).of(chat)
+  const picks = useModel(photoPicks)
   const ask = useModel(asks).of(chat)
   const isOnCall = useModel(calls).current !== null
   const input = useRef<ComponentRef<typeof TextInput>>(null)
   const { dictation, start: startDictation } = useDictation(gateway, props.profile, words)
-  const { recorder, start: startNote } = useVoiceNotes(gateway, chat, props.profile)
-  const [hold, setHold] = useState<Hold>('none')
+  const notes = useVoiceNotes(gateway, chat, props.profile)
+  const { recorder } = notes
+  const [held, setHold] = useState<Hold>('none')
+  const [slide] = useState(() => new Animated.Value(0))
   const [isTyping, setTyping] = useState(false)
   const [lines, setLines] = useState(1)
   const latest = useRef(props)
   latest.current = props
 
   const isDictating = dictation.isActive
-  const isRecording = recorder.isRecording
-  const opened = isDictating || isRecording || (props.opens === true && isTyping)
+  // Until it's a hold, a touch on the mic shows nothing: it may be a tap.
+  const hold: Hold = recorder.isRecording ? held : 'none'
+  const isRecording = hold !== 'none'
+  const isHeld = isRecording && hold !== 'locked'
+  const opened = isDictating || (isRecording && text !== '') || (props.opens === true && isTyping)
   const hasFiles = files.length > 0 || preparing.length > 0
   const hasNothingToSay = text.trim() === '' && !hasReplies(quotes)
   const pastesAsText = sending !== null && !editing && preparing.length === 0 && pastesGoAsText(files, isRunning, sending.canSend)
   // A message goes with every file it has.
-  const canSubmit = !isDictating && !recorder.isSending && preparing.length === 0 && (pastesAsText ? props.canSend : hasFiles && !editing ? sending?.canSend === true : props.canSend && !hasNothingToSay)
+  const canSubmit = !isDictating && !recorder.isSending && preparing.length === 0 && !picks.isLoading(chat) && (pastesAsText ? props.canSend : hasFiles && !editing ? sending?.canSend === true : props.canSend && !hasNothingToSay)
   const isUploading = sending?.isUploading === true || recorder.isSending || dictation.sending !== null
   const { kind } = cornerButtons({
     isUploading,
@@ -195,16 +204,18 @@ export function Box(props: BoxProps) {
     const listener = pastes?.addListener('onPicture', ({ uri }) => attached.add(chat, [attachment(uri, `Image.${extensionOf(uri)}`)]))
     return () => listener?.remove()
   }, [chat, takesFiles])
-  const add = (from: Source) => {
-    if (!sending) return
-    const { fileLimit, messageLimit, problem } = sending
-    attachFrom(from, longestSeconds(fileLimit)).then(
-      (found) => {
-        attached.add(chat, found.files)
-        for (const { name, load } of found.videos) videos.add(name, { chat, fileLimit, messageLimit, problem }, load)
-      },
-      (error: unknown) => sayProblem('Couldn’t add it', error instanceof Error ? error.message : String(error))
-    )
+  const roomOf = ({ fileLimit, messageLimit, problem }: BoxFiles): VideoRoom => ({ chat, fileLimit, messageLimit, problem })
+  const add = async (from: Source): Promise<boolean> => {
+    if (!sending) return false
+    try {
+      const found = await attachFrom(from, longestSeconds(sending.fileLimit))
+      attached.add(chat, found.files)
+      for (const { name, load } of found.videos) videos.add(name, roomOf(sending), load)
+      return found.files.length + found.videos.length > 0
+    } catch (error) {
+      sayProblem('Couldn’t add it', error instanceof Error ? error.message : String(error))
+      return false
+    }
   }
   const remove = (file: PhoneAttachment) => attached.remove(chat, new Set([file.id]))
   const tiles = {
@@ -224,7 +235,6 @@ export function Box(props: BoxProps) {
   // MARK: Sending
 
   const submit = async (queueing = false, keepsKeyboard = false) => {
-    if (recorder.isRecording) return void recorder.finish()
     const box = latest.current
     const going = attached.of(chat)
     const typed = words.read()
@@ -303,47 +313,28 @@ export function Box(props: BoxProps) {
 
   // MARK: The box
 
-  const canRecordNote = sending?.takesVoiceNotes === true && !isOnCall && !isDictating && !editing && !VoiceNoteRecorder.hasNote(files)
-  const ears = dictationEars()
-  const [canScan, setCanScan] = useState(false)
-  useEffect(() => void parts?.canScanDocuments().then(setCanScan), [])
-  const [, redraw] = useState(0)
-  const plus = useMemo<MenuEntry[]>(() => {
-    const choice = (label: string, picture: string, onSelect: () => void): MenuEntry => ({ kind: 'item', label, icon: icon(picture), onSelect })
-    const hear = (label: string, detail: string, own: typeof ears): MenuEntry => ({
-      kind: 'item',
-      label,
-      detail,
-      checked: ears === own,
-      onSelect: () => {
-        setDictationEars(own)
-        redraw((count) => count + 1)
-      }
+  /** Holding the mic records one. It goes on its own, so what's in the box doesn't matter. */
+  const note: HeldNote | null = sending && !editing ? { start: notes.start, drop: () => recorder.cancel(), send: () => notes.send(latest.current.files, () => latest.current.onSent(false)) } : null
+  const openAttaching = () => {
+    if (!sending) return
+    Keyboard.dismiss()
+    openAttachSheet({
+      words,
+      room: roomOf(sending),
+      model: sending.to,
+      accent: props.accent,
+      placeholder: props.placeholder,
+      add,
+      now: () => ({ canSend: latest.current.files?.canSend === true, isQueueing: latest.current.isRunning && latest.current.queue !== null, send: () => pressed.current.press(false) })
     })
-    return [
-      ...(takesFiles
-        ? [
-            choice('Photo or Video', 'photo.on.rectangle', () => add('photos')),
-            choice('Camera', 'camera', () => add('camera')),
-            ...(canScan ? [choice('Scan Document', 'doc.viewfinder', () => add('scan'))] : []),
-            choice('File', 'folder', () => add('files')),
-            choice('Paste a Picture', 'doc.on.clipboard', () => add('paste')),
-            ...(canRecordNote ? [choice('Record Voice Note', 'waveform', startNote)] : []),
-            { kind: 'separator' } as const
-          ]
-        : []),
-      { kind: 'sub', label: 'Dictate With', icon: icon('mic'), entries: [hear('This iPhone', 'What you say stays on it', 'phone'), hear(props.profile === null ? 'Hermes’s Speech' : 'The Bot’s Speech', 'Its own speech-to-text, on your gateway', 'gateway')] }
-    ]
-    // What it does is the same each time it's drawn.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chat, takesFiles, canScan, canRecordNote, ears, props.profile])
+  }
 
   const { state } = dictation
   const videoProblem = videos.problem(chat)
   const problem = state.kind === 'failed' || state.kind === 'denied' ? state.message : null
   const isLong = lines >= longDraftLines && !isDictating && !isRecording
   const sized = ({ nativeEvent }: TextInputContentSizeChangeEvent) => setLines(Math.round(nativeEvent.contentSize.height / lineHeight))
-  const trailing = isRecording ? 1 : (isOnCall ? 0 : 1) + (kind === 'none' ? 0 : kind === 'queueAndSend' ? 2 : 1)
+  const trailing = isHeld ? 1 : isRecording ? 2 : (isOnCall ? 0 : 1) + (kind === 'none' ? 0 : kind === 'queueAndSend' ? 2 : 1)
 
   return (
     <View style={styles.outer}>
@@ -367,7 +358,7 @@ export function Box(props: BoxProps) {
         <View>
           {isDictating && (
             <View style={styles.heard}>
-              <TakeWords dictation={dictation} text={text} hold={hold} ears={ears} lineHeight={lineHeight} />
+              <TakeWords dictation={dictation} text={text} waits={earsNow() === 'gateway'} lineHeight={lineHeight} />
             </View>
           )}
           <TextInput
@@ -375,8 +366,8 @@ export function Box(props: BoxProps) {
             // What the phone's own part looks for (`modules/picture-paste`).
             testID="message-box"
             // The buttons sit over its margins: moving them wouldn't keep the keyboard if the field were made again.
-            // For the same reason it's there, unseen, while you hold to talk.
-            style={[styles.input, { color: theme.ink }, isDictating ? styles.unseen : opened ? styles.wide : { marginLeft: buttonSize + 12, marginRight: trailing * (buttonSize + 6) + 8 }, isLong && styles.under]}
+            // For the same reason it's there, unseen, while you dictate or record.
+            style={[styles.input, { color: theme.ink }, isDictating ? styles.unseen : opened ? styles.wide : { marginLeft: buttonSize + 12, marginRight: trailing * (buttonSize + 6) + 8 }, isLong && styles.under, isRecording && text === '' && styles.clear]}
             accessibilityElementsHidden={isDictating}
             value={text}
             onChangeText={write}
@@ -393,7 +384,7 @@ export function Box(props: BoxProps) {
             </PlainButton>
           )}
           <View style={[styles.buttons, styles.leading]} pointerEvents="box-none">
-            {isRecording ? (
+            {isHeld ? null : isRecording ? (
               <RoundButton
                 symbol="xmark"
                 label="Discard voice note"
@@ -404,36 +395,35 @@ export function Box(props: BoxProps) {
                 }}
               />
             ) : isDictating ? (
-              // A finger holding the mic can't press it.
-              hold === 'none' && <RoundButton symbol="xmark" label="Cancel" hint="Discards what you said" size={14} isQuiet onPress={() => dictation.cancel()} />
+              <RoundButton symbol="xmark" label="Cancel" hint="Discards what you said" size={14} isQuiet onPress={() => dictation.cancel()} />
             ) : (
-              <Menu entries={plus} label="Add a File">
-                <View style={styles.plus}>
-                  <Symbol name="plus" size={20} color={theme.ink} />
-                </View>
-              </Menu>
+              sending && <RoundButton symbol="plus" size={20} label="Add a File" onPress={openAttaching} />
             )}
           </View>
           {isRecording && (
-            <View style={styles.recording} pointerEvents="none">
-              <Recording recorder={recorder} />
+            <View style={[styles.recording, { left: isHeld ? 18 : buttonSize + 18, right: trailing * (buttonSize + 6) + 12 }]} pointerEvents="none">
+              {isHeld ? <HeldRow recorder={recorder} hold={hold} slide={slide} /> : <Recording recorder={recorder} />}
             </View>
           )}
           {isDictating && (
-            <View style={[styles.recording, { right: (hold === 'none' ? trailing : 1) * (buttonSize + 6) + 12 }]} pointerEvents="none">
+            <View style={[styles.recording, { right: trailing * (buttonSize + 6) + 12 }]} pointerEvents="none">
               <TakeFill dictation={dictation} />
             </View>
           )}
           <View style={[styles.buttons, styles.trailing]} pointerEvents="box-none">
-            {isRecording ? (
-              <RoundButton symbol="stop.fill" size={13} label="Stop recording" fill={theme.danger} disabled={recorder.phase !== 'recording'} onPress={() => void recorder.finish()} />
+            {hold === 'locked' ? (
+              <>
+                <RoundButton symbol="stop.fill" size={13} label="Stop recording" hint="Keeps it in the message box" isQuiet disabled={recorder.phase !== 'recording' || VoiceNoteRecorder.hasNote(files)} onPress={() => void recorder.finish()} />
+                <RoundButton symbol={isRunning && queue ? 'text.append' : 'arrow.up'} label={isRunning && queue ? 'Queue voice note' : 'Send voice note'} fill={props.accent} disabled={recorder.phase !== 'recording'} onPress={() => note?.send()} />
+              </>
             ) : (
               <>
                 {!isOnCall && (
                   <TalkButton
                     isListening={dictation.isListening}
-                    hold={hold}
-                    accent={props.accent}
+                    isHeld={isHeld}
+                    note={note}
+                    slide={slide}
                     secondsLeft={dictation.secondsLeft}
                     onStart={startDictation}
                     onTap={() => Keyboard.dismiss()}
@@ -441,12 +431,10 @@ export function Box(props: BoxProps) {
                       editsNext.current = true
                       dictation.stop()
                     }}
-                    onSend={() => submitHeard(false, true)}
-                    onCancel={() => dictation.cancel()}
                     onHold={setHold}
                   />
                 )}
-                {hold === 'none' && <SendButtons
+                {!isRecording && <SendButtons
                   kind={kind}
                   accent={props.accent}
                   canSend={canPress}
@@ -463,6 +451,7 @@ export function Box(props: BoxProps) {
           </View>
         </View>
       </GlassView>
+      {isHeld && <HeldMic recorder={recorder} hold={hold} slide={slide} accent={props.accent} />}
     </View>
   )
 }
@@ -495,6 +484,6 @@ const styles = StyleSheet.create({
   buttons: { position: 'absolute', bottom: 7, flexDirection: 'row', alignItems: 'center', gap: 6 },
   leading: { left: 7 },
   trailing: { right: 7 },
-  plus: { width: buttonSize, height: buttonSize, alignItems: 'center', justifyContent: 'center' },
-  recording: { position: 'absolute', bottom: 7, left: buttonSize + 18, right: buttonSize + 18, height: buttonSize, flexDirection: 'row' }
+  clear: { opacity: 0 },
+  recording: { position: 'absolute', bottom: 7, left: buttonSize + 18, height: buttonSize, flexDirection: 'row' }
 })

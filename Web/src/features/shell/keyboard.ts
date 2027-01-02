@@ -45,6 +45,7 @@ const table = {
   settings: { title: 'Settings', section: 'Essentials', ...command(',') },
   keyboardShortcuts: { title: 'Keyboard shortcuts', section: 'Essentials', mac: [{ key: '?' }, { key: '/', meta: true }], other: [{ key: '?' }, { key: '/', ctrl: true }] },
   dictate: { title: 'Dictate', section: 'Chat', hint: 'Hold to talk', ...command('d') },
+  voiceNote: { title: 'Record a voice note', section: 'Chat', hint: '↵ sends it, Esc pauses', ...command('d', { shift: true }) },
   openEditor: { title: 'Open the draft in the larger editor', section: 'Chat', ...command('e', { alt: true }) },
   replyToSelection: { title: 'Reply to selection', section: 'Chat', ...command('l') },
   findInChat: { title: 'Find in chat', section: 'Chat', hint: '↵ and ⇧↵ go through what it finds', ...command('f') },

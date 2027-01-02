@@ -1,6 +1,6 @@
 /**
- * Where a message's files come from: the photo library, the camera, a scan, Files, or what was
- * copied. Each stays a file on the phone, read only as it's sent.
+ * Where a message's files come from beside the photo library (`photoPicks.ts`): the camera, a scan,
+ * Files, or what was copied. Each stays a file on the phone, read only as it's sent.
  */
 import * as Clipboard from 'expo-clipboard'
 import * as DocumentPicker from 'expo-document-picker'
@@ -12,7 +12,7 @@ import { stopwatch, watch } from '@/model/watch/watch'
 import { native } from '../../modules/phone-parts'
 import { attachment, type PhoneAttachment } from './attached'
 
-export type Source = 'photos' | 'camera' | 'scan' | 'files' | 'paste'
+export type Source = 'camera' | 'scan' | 'files' | 'paste'
 
 /** A file to attach, or a video to make smaller first. */
 export interface Found {
@@ -23,18 +23,6 @@ export interface Found {
 type Picked = { files: Array<{ uri: string; name: string }>; videos?: Found['videos'] }
 
 const inWords: Record<Source, (longestVideo: number) => Promise<Picked>> = {
-  async photos() {
-    if (!native) return { files: [] }
-    const chosen = await native.pickMedia(10)
-    const photos = chosen.filter(({ isVideo }) => !isVideo)
-    const files = await Promise.all(
-      photos.map(async ({ id }, index) => {
-        const { uri } = await native!.takePicked(id)
-        return { uri, name: `Photo ${index + 1}.${endingOf(uri)}` }
-      })
-    )
-    return { files, videos: chosen.filter(({ isVideo }) => isVideo).map(({ id }, index) => ({ name: `Video ${index + 1}`, load: async () => (await native!.takePicked(id)).uri })) }
-  },
   async camera(longestVideo) {
     const { granted } = await ImagePicker.requestCameraPermissionsAsync()
     if (!granted) throw new Error('The camera is off for Usual Bot. Turn it on in Settings › Apps › Usual Bot, then try again.')

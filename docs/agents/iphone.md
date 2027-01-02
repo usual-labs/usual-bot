@@ -19,8 +19,8 @@ React Native and Expo, in `Mobile/`, over the brain in `Web/src/model`. How to w
   which (`webParts`), and gives its drawing libraries as empty stand-ins. One that is only drawing (`webOnly`)
   fails here on purpose; what's worth sharing in it moves to a file of its own.
 - **Swift only where React Native has nothing**, or fell short when tried, and as thin as it goes. Each folder
-  in `modules/` is one such thing: a call's sound, dictation on the phone, the lock, pasting a picture, menus,
-  the log, Tailscale, the calendar and the rest, answers with no window open.
+  in `modules/` is one such thing: a call's sound, dictation on the phone (Apple's, and TinyASR in `tiny-ears`), the lock, pasting a picture, the
+  photo grid, menus, the log, Tailscale, the calendar and the rest, answers with no window open.
 - **Siri's actions and the three extensions belong to the app's own Xcode project** (`plugins/native.js`),
   not to a module: iOS looks for actions in the app's target.
 - **`ios/` isn't committed.** `expo prebuild` makes it from `app.json` and `plugins/`.

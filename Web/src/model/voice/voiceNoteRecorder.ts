@@ -33,7 +33,7 @@ export class VoiceNoteRecorder extends Observable {
   /** One waveform bar per this long, as dictation's. */
   static readonly barIntervalMs = 70
 
-  phase: 'idle' | 'starting' | 'recording' = 'idle'
+  phase: 'idle' | 'starting' | 'recording' | 'paused' = 'idle'
   /** Microphone levels, newest last, for the bars. */
   levels: number[] = []
   seconds = 0
@@ -101,16 +101,48 @@ export class VoiceNoteRecorder extends Observable {
     this.phase = 'recording'
     this.announcement = 'Recording a voice note'
     recording.onLevel = (level) => this.heard(level)
+    this.tick(recording)
+    this.changed()
+  }
+
+  private tick(recording: Recording) {
     this.ticker = setInterval(() => {
       if (this.recording !== recording) return
       this.seconds = recording.seconds
       this.changed()
       if (this.seconds >= VoiceNoteRecorder.limitSeconds) void this.finish()
     }, 250)
+  }
+
+  /** Waits, keeping what's recorded: to listen to it, go on, send it or throw it away. */
+  pause() {
+    const recording = this.recording
+    if (this.phase !== 'recording' || !recording?.pause) return
+    recording.pause()
+    this.stopTicking()
+    this.seconds = recording.seconds
+    this.phase = 'paused'
+    this.announcement = 'Paused'
     this.changed()
   }
 
+  resume() {
+    const recording = this.recording
+    if (this.phase !== 'paused' || !recording?.resume) return
+    recording.resume()
+    this.phase = 'recording'
+    this.announcement = 'Recording'
+    this.tick(recording)
+    this.changed()
+  }
+
+  /** What's recorded so far, while it's paused. */
+  async soFar(): Promise<Blob | null> {
+    return this.phase === 'paused' ? ((await this.recording?.soFar?.()) ?? null) : null
+  }
+
   private heard(level: number, now = performance.now()) {
+    if (this.phase !== 'recording') return
     this.loudest = Math.max(this.loudest, level)
     if (now - this.lastBar < VoiceNoteRecorder.barIntervalMs) return
     this.levels = [...this.levels, this.loudest].slice(-240)
@@ -124,14 +156,14 @@ export class VoiceNoteRecorder extends Observable {
     this.ticker = null
   }
 
-  /** Stops and puts the note in the box, where it waits for Send. */
-  async finish() {
+  /** Stops and puts the note in the box, where it waits for Send; `to` takes it instead. */
+  async finish(to?: (files: Attachment[]) => void) {
     const recording = this.recording
-    if (this.phase !== 'recording' || !recording) return this.cancel()
+    if ((this.phase !== 'recording' && this.phase !== 'paused') || !recording) return this.cancel()
     this.stopTicking()
     this.recording = null
     this.phase = 'idle'
-    const add = this.add
+    const add = to ?? this.add
     this.add = null
     const length = recording.seconds
     this.changed()
@@ -145,7 +177,7 @@ export class VoiceNoteRecorder extends Observable {
     this.durations.set(note.id, length)
     this.transcribe(note)
     add?.([note])
-    this.announcement = 'Voice note added'
+    this.announcement = to ? 'Voice note sent' : 'Voice note added'
     this.changed()
   }
 

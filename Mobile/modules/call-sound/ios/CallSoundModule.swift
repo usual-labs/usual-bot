@@ -35,6 +35,8 @@ public final class CallSoundModule: Module, @unchecked Sendable {
 
     AsyncFunction("open") { [weak self] (cancellingEcho: Bool, recording: Bool) throws -> [String: Any] in
       guard let self else { return [:] }
+      // One nobody closed was dropped, a tap that began as a voice note: so is what it recorded.
+      if let left = self.sound?.recordingFile { try? FileManager.default.removeItem(at: left) }
       self.sound?.close()
       let opened = try CallSound.open(cancellingEcho: cancellingEcho, recording: recording)
       opened.onHeard = { [weak self] level, pcm in

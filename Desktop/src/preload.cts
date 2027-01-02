@@ -27,6 +27,12 @@ const mac: DesktopMac = {
   closePanel: () => ipcRenderer.send('desktop:panel-close'),
   sizePanel: (height) => ipcRenderer.send('desktop:panel-size', height),
   grab: (what) => ipcRenderer.invoke('desktop:grab', what),
+  views: () => ipcRenderer.invoke('desktop:views'),
+  pictureOf: (id) => ipcRenderer.invoke('desktop:picture-of', id),
+  photos: (coming) => {
+    const stop = listen('desktop:photos-coming', coming)
+    return ipcRenderer.invoke('desktop:photos').finally(stop)
+  },
   allow: (permission) => ipcRenderer.invoke('desktop:allow', permission),
   open: (path) => ipcRenderer.send('desktop:open', path),
   onOpen: (handler) => listen('desktop:open', handler),

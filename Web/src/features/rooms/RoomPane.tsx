@@ -26,6 +26,7 @@ import { newLineItem, type ReadableItem } from '@/model/chat/readState'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { type Contact, makeContact, profileOf } from '@/model/contact'
 import { type ShownFile, widgetIn } from '@/model/pane/tabs'
+import { splitNoteBeside } from '@/model/chat/voiceNote'
 import { opensFiles, roomFileAt } from '@/model/rooms/roomFiles'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useGateway, useRoom } from '@/model/react'
@@ -258,16 +259,19 @@ function RoomConversation({ gateway, contact, room, openFile }: { gateway: Gatew
     const item = items[row.index]
     const date = dates.get(item.id)
     const files = room.state.files.get(item.id)
+    // What a voice note says shows under it, not in the bubble.
+    const said = item.content.kind === 'user' && files ? splitNoteBeside(item.content.text, files.map(({ name }) => name)) : null
+    const shown = item.content.kind === 'user' && said?.transcript ? { ...item, content: { ...item.content, text: said.text } } : item
     const quote = item.content.kind === 'member' ? room.state.replyTo(item.id) : undefined
     const quoted = quote && quote.memberId !== null ? author(quote.memberId) : null
     // Files alone are a message: no empty bubble over them.
-    const filesRow = files && <RoomFilesRow files={files} room={room} isMine={item.content.kind === 'user'} openFile={openFile} />
-    const filesOnly = item.content.kind === 'user' && item.content.text === '' && files !== undefined
+    const filesRow = files && <RoomFilesRow files={files} transcript={said?.transcript} room={room} isMine={item.content.kind === 'user'} openFile={openFile} />
+    const filesOnly = shown.content.kind === 'user' && shown.content.text === '' && files !== undefined
     return (
       <>
         {date && <DateLabel text={date} />}
         {quote && <RoomReplyQuote author={quote.memberId === null ? 'You' : (quoted?.name ?? room.state.name(quote.memberId))} text={quote.text} color={quoted?.color ?? null} onShow={() => navigation.openContact(contact.id, { messageId: quote.itemId })} />}
-        {filesOnly ? filesRow : <ItemView item={item} scope={contact.id} agentName={contact.name} author={item.content.kind === 'member' ? author(item.content.id) : null} writing={room.isBusy && row.index === items.length - 1} files={filesRow} />}
+        {filesOnly ? filesRow : <ItemView item={shown} scope={contact.id} agentName={contact.name} author={item.content.kind === 'member' ? author(item.content.id) : null} writing={room.isBusy && row.index === items.length - 1} files={filesRow} />}
       </>
     )
   }

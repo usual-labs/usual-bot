@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Attachment } from '@/model/chat/attachment'
-import { isVoiceNote, splitVoiceNote, voiceNoteFileName, voiceNoteMessage } from '@/model/chat/voiceNote'
+import { isVoiceNote, splitNoteBeside, splitVoiceNote, voiceNoteFileName, voiceNoteMessage } from '@/model/chat/voiceNote'
 import type { MicrophoneOptions } from '@/model/voice/microphone'
 import type { GatewayTranscriber } from '@/model/voice/transcription'
 import { noteClock, transcriptLine, VoiceNoteRecorder } from '@/model/voice/voiceNoteRecorder'
@@ -22,6 +22,9 @@ describe('a voice note', () => {
     expect(splitVoiceNote(message)).toEqual({ text: 'Did I say this right?', transcript: 'Ik wil graag een koffie.' })
     expect(voiceNoteMessage('', 'Hello')).toBe('Voice note transcript: “Hello”')
     expect(voiceNoteMessage('Hi', '  ')).toBe('Hi')
+    // A room's files come beside its words.
+    expect(splitNoteBeside(message, ['Voice note.m4a']).transcript).toBe('Ik wil graag een koffie.')
+    expect(splitNoteBeside(message, ['Plan.pdf'])).toEqual({ text: message, transcript: null })
     expect(splitVoiceNote('Just words')).toEqual({ text: 'Just words', transcript: null })
   })
 
@@ -70,6 +73,42 @@ describe('recording a voice note', () => {
     expect(await recorder.message('Did I say this right?', added)).toBe('Did I say this right?\n\nVoice note transcript: “Ik wil graag een koffie”')
     expect(transcribe).toHaveBeenCalledWith(expect.any(Uint8Array), 'audio/mp4', 'tutor')
     expect(recorder.transcripts.get(added[0].id)).toEqual({ kind: 'heard', words: 'Ik wil graag een koffie' })
+  })
+
+  it('keeps what was said while it’s paused, hears nothing then, and goes on or sends', async () => {
+    const mic = fakeMicrophone(3, new Blob(['sound'], { type: 'audio/mp4' }))
+    const part = new Blob(['so'], { type: 'audio/mp4' })
+    const [pause, resume] = [vi.fn(), vi.fn()]
+    Object.assign(mic.microphone, { pause, resume, soFar: async () => part })
+    const recorder = new VoiceNoteRecorder(mic.open)
+    recorder.start(null, null, () => undefined)
+    await settle()
+    expect(await recorder.soFar()).toBeNull()
+    recorder.pause()
+    expect(recorder.phase).toBe('paused')
+    expect(recorder.isRecording).toBe(true)
+    expect(pause).toHaveBeenCalledOnce()
+    mic.microphone.onLevel?.(0.9)
+    expect(recorder.levels).toEqual([])
+    expect(await recorder.soFar()).toBe(part)
+    recorder.resume()
+    expect(resume).toHaveBeenCalledOnce()
+    expect(recorder.phase).toBe('recording')
+    recorder.pause()
+    const sent = vi.fn()
+    await recorder.finish(sent)
+    expect(sent.mock.calls[0]![0]).toMatchObject([{ name: 'Voice note.m4a' }])
+  })
+
+  it('goes to what asked for it instead of the box', async () => {
+    const mic = fakeMicrophone(3.2, new Blob(['sound'], { type: 'audio/mp4' }))
+    const recorder = new VoiceNoteRecorder(mic.open)
+    const [box, sent] = [vi.fn(), vi.fn()]
+    recorder.start(null, null, box)
+    await settle()
+    await recorder.finish(sent)
+    expect(box).not.toHaveBeenCalled()
+    expect(sent.mock.calls[0]![0]).toMatchObject([{ name: 'Voice note.m4a' }])
   })
 
   it('keeps nothing under half a second, and says why', async () => {

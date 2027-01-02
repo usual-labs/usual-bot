@@ -71,7 +71,8 @@ export function ComposerButton({
   children
 }: {
   label: string
-  tip?: string
+  /** Its name when left out; `null` for none, while a menu of its own is open. */
+  tip?: string | null
   /** More than its name, for a screen reader. */
   description?: string
   look?: ComposerButtonLook
@@ -102,7 +103,7 @@ export function ComposerButton({
           {children}
         </button>
       </TooltipTrigger>
-      <TooltipContent side="top">{tip ?? label}</TooltipContent>
+      {tip !== null && <TooltipContent side="top">{tip ?? label}</TooltipContent>}
     </Tooltip>
   )
 }

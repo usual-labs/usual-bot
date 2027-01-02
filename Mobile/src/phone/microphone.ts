@@ -24,9 +24,16 @@ export class PhoneMicrophone {
   private isMuted = false
   private gaveUp = false
   private closed = false
+  /** How many were opened. Swift has one at a time: opening another closed this one. */
+  private static count = 0
+  private readonly number: number
   private readonly listeners: Array<{ remove(): void }>
 
-  private constructor(readonly cancelsEcho: boolean) {
+  private constructor(
+    readonly cancelsEcho: boolean,
+    number: number
+  ) {
+    this.number = number
     this.listeners = [
       native!.addListener('onHeard', ({ level, pcm }) => {
         this.level = level
@@ -46,9 +53,10 @@ export class PhoneMicrophone {
     if (!native) throw new MicrophoneProblem('This build can’t use the microphone. Install the newest Usual Bot.')
     if (!(await native.askMicrophone())) throw new MicrophoneProblem(off)
     const ms = stopwatch()
+    const number = ++this.count
     const { cancelsEcho } = await native.open(options.echoCancellation, options.record)
     watch('mic.open', { ms: ms(), echo: cancelsEcho, records: options.record })
-    return new PhoneMicrophone(cancelsEcho)
+    return new PhoneMicrophone(cancelsEcho, number)
   }
 
   get muted() {
@@ -90,7 +98,7 @@ export class PhoneMicrophone {
     this.onPCM = null
     this.onLevel = null
     for (const listener of this.listeners) listener.remove()
-    return native!.close()
+    return this.number === PhoneMicrophone.count ? native!.close() : null
   }
 }
 

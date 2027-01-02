@@ -320,7 +320,7 @@ export class Dictation extends Observable {
         // Not one too long for the gateway: that fails the same way again.
         this.retriable = job.hasRecording && !(error instanceof MicrophoneProblem) && !(error instanceof GatewayHTTPFailure && error.status === 413)
         this.failed = this.retriable ? job : null
-        this.set({ kind: 'failed', message: transcriptionProblem(error) })
+        this.set({ kind: 'failed', message: error instanceof MicrophoneProblem ? error.message : transcriptionProblem(error) })
       }
     )
   }

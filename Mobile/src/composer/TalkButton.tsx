@@ -1,60 +1,84 @@
 import * as Haptics from 'expo-haptics'
 import { useRef } from 'react'
-import { type GestureResponderEvent, StyleSheet, View } from 'react-native'
+import { type Animated, type GestureResponderEvent, StyleSheet, View } from 'react-native'
 import { watch } from '@/model/watch/watch'
 import { Dictation } from '@/model/voice/dictation'
 import { Ring } from '../kit/more'
 import { Symbol } from '../Symbol'
 import { useTheme } from '../theme'
-import { markOn } from './BoxButtons'
 
 /** A press shorter than this is a tap. */
-const holdMs = 350
-/** Slid this far from where the finger landed, letting go drops it. */
-const awayPoints = 70
+const holdMs = 300
+/** Slid this far to the left, letting go drops the note; this far up, it goes on without your finger. */
+export const awayPoints = 100
+const lockPoints = 70
 
-export type Hold = 'none' | 'talking' | 'away'
+/** A voice note's finger: on the mic, slid away, or gone, with the note going on until Stop or Send. */
+export type Hold = 'none' | 'held' | 'away' | 'locked'
+
+export interface HeldNote {
+  start: () => void
+  drop: () => void
+  send: () => void
+}
 
 /**
- * Tap to dictate and tap again to stop; hold to talk, let go to send, slide away to drop it. It
- * listens from the first touch, so the start of what you say isn't lost to finding out which it is.
+ * Tap to dictate and tap again to stop; hold to record a voice note, as in Telegram. A note records from the
+ * first touch, so the start of what you say isn't lost to finding out which it is.
  */
-export function TalkButton({ isListening, hold, accent, secondsLeft, onStart, onTap, onStop, onSend, onCancel, onHold }: { isListening: boolean; hold: Hold; accent: string; /** Before it stops by itself, near the end. */ secondsLeft: number | null; onStart: () => boolean; /** The press that started it was a tap: it listens until Stop. */ onTap: () => void; onStop: () => void; onSend: () => void; onCancel: () => void; onHold: (hold: Hold) => void }) {
+export function TalkButton({ isListening, isHeld, note, slide, secondsLeft, onStart, onTap, onStop, onHold }: { isListening: boolean; /** The larger mic is drawn in its place. */ isHeld: boolean; /** None: holding is a tap. */ note: HeldNote | null; /** How far left the finger is. */ slide: Animated.Value; /** Before it stops by itself, near the end. */ secondsLeft: number | null; onStart: () => boolean; onTap: () => void; onStop: () => void; onHold: (hold: Hold) => void }) {
   const theme = useTheme()
-  const touch = useRef({ x: 0, y: 0, at: 0, began: false, isAway: false, timer: null as ReturnType<typeof setTimeout> | null })
+  const touch = useRef({ x: 0, y: 0, at: 0, note: null as HeldNote | null, stops: false, hold: 'none' as Hold, timer: null as ReturnType<typeof setTimeout> | null })
 
+  const turn = (hold: Hold) => {
+    touch.current.hold = hold
+    onHold(hold)
+  }
   const press = ({ nativeEvent: { pageX, pageY } }: GestureResponderEvent) => {
     const now = touch.current
-    now.began = false
-    if (isListening || !onStart()) return
+    Object.assign(now, { x: pageX, y: pageY, at: Date.now(), note: null, stops: isListening, hold: 'none' })
+    if (isListening) return
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
-    Object.assign(now, { x: pageX, y: pageY, at: Date.now(), began: true, isAway: false })
+    if (!note) return
+    now.note = note
+    slide.setValue(0)
+    turn('none')
+    note.start()
     now.timer = setTimeout(() => {
       void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
-      onHold('talking')
+      turn('held')
     }, holdMs)
   }
   const move = ({ nativeEvent: { pageX, pageY } }: GestureResponderEvent) => {
     const now = touch.current
-    if (!now.began || Date.now() - now.at < holdMs) return
-    const isAway = Math.hypot(pageX - now.x, pageY - now.y) > awayPoints
-    if (isAway === now.isAway) return
-    now.isAway = isAway
+    if (now.hold !== 'held' && now.hold !== 'away') return
+    const left = Math.min(0, pageX - now.x)
+    slide.setValue(left)
+    if (now.hold === 'held' && now.y - pageY > lockPoints && left > -awayPoints / 2) {
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
+      return turn('locked')
+    }
+    const next = left < -awayPoints ? 'away' : 'held'
+    if (next === now.hold) return
     void Haptics.selectionAsync()
-    onHold(isAway ? 'away' : 'talking')
+    turn(next)
   }
   const letGo = (isTaken: boolean) => {
     const now = touch.current
     if (now.timer) clearTimeout(now.timer)
     now.timer = null
-    if (!now.began) return isTaken ? undefined : onStop()
-    now.began = false
-    const held = Date.now() - now.at
-    if (!isTaken && held < holdMs) return onTap()
-    watch('talk.let_go', { held_ms: held, away: now.isAway, taken: isTaken })
-    onHold('none')
-    if (now.isAway || isTaken) onCancel()
-    else onSend()
+    if (now.stops) return isTaken ? undefined : onStop()
+    if (now.hold === 'locked') return
+    if (now.hold === 'none') {
+      now.note?.drop()
+      if (!isTaken && onStart()) onTap()
+      return
+    }
+    const isAway = now.hold === 'away'
+    watch('note.let_go', { held_ms: Date.now() - now.at, away: isAway, taken: isTaken })
+    turn('none')
+    if (isAway || isTaken) now.note?.drop()
+    else now.note?.send()
   }
 
   return (
@@ -62,7 +86,12 @@ export function TalkButton({ isListening, hold, accent, secondsLeft, onStart, on
       accessible
       accessibilityRole="button"
       accessibilityLabel={isListening ? 'Stop Dictating' : 'Dictate'}
-      accessibilityHint={isListening ? undefined : 'Hold to talk and send'}
+      accessibilityHint={isListening || !note ? undefined : 'Hold to record a voice note'}
+      accessibilityActions={isListening || !note ? undefined : [{ name: 'note', label: 'Record Voice Note' }]}
+      onAccessibilityAction={() => {
+        note?.start()
+        onHold('locked')
+      }}
       onAccessibilityTap={() => (isListening ? onStop() : void onStart())}
       hitSlop={6}
       onStartShouldSetResponder={() => true}
@@ -71,10 +100,9 @@ export function TalkButton({ isListening, hold, accent, secondsLeft, onStart, on
       onResponderMove={move}
       onResponderRelease={() => letGo(false)}
       onResponderTerminate={() => letGo(true)}
-      // Held, it's Send already: letting go is what it says.
-      style={[styles.button, hold !== 'none' ? { backgroundColor: hold === 'away' ? theme.danger : accent } : isListening && { backgroundColor: theme.chip }]}
+      style={[styles.button, isListening && { backgroundColor: theme.chip }, isHeld && { opacity: 0 }]}
     >
-      {hold !== 'none' ? <Symbol name={hold === 'away' ? 'xmark' : 'arrow.up'} size={16} color={hold === 'away' ? '#ffffff' : markOn(accent, theme)} /> : <Symbol name={isListening ? 'stop.fill' : 'mic'} size={isListening ? 13 : 20} color={theme.ink} />}
+      <Symbol name={isListening ? 'stop.fill' : 'mic'} size={isListening ? 13 : 20} color={theme.ink} />
       {secondsLeft !== null && (
         <View style={styles.left} pointerEvents="none">
           <Ring share={secondsLeft / Dictation.countdown} size={40} width={2} under="transparent" />

@@ -117,7 +117,8 @@ describe('the message box', () => {
     await page.settle()
     expect(page.text()).toContain('Speech recognition is off for Usual Bot.')
     await page.press('Open Settings')
-    expect(desk.did.at(-1)).toEqual(['speechSettings', 'speech'])
+    // The menus can be sent again right after, so it isn't always the last thing done.
+    expect(desk.did).toContainEqual(['speechSettings', 'speech'])
   })
 })
 

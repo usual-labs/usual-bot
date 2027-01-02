@@ -2,19 +2,32 @@
  * While you dictate, ✕ takes `+`'s place and Stop the mic's, and Send stays: it stops and sends
  * what you said. A wide page says how long and how loud beside Stop; a phone fills the row with it.
  */
-import { LoaderCircle, Mic, Square, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { AudioLines, LoaderCircle, Mic, Square, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuShortcut, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { ComposerButton } from '@/features/composer/ComposerButtons'
-import { withShortcut } from '@/features/shell/keyboard'
+import { shortcutLabels, shortcuts, withShortcut } from '@/features/shell/keyboard'
 import { barHeight } from '@/features/voice/waveform'
 import { cn } from '@/lib/utils'
 import { Dictation } from '@/model/voice/dictation'
 import { macSpeech } from '@/model/voice/macSpeech'
 import { noteClock } from '@/model/voice/voiceNoteRecorder'
 
-/** The mic; Stop while it listens, and a spinner while the recording turns into words. */
-export function MicButton({ dictation, start, size }: { dictation: Dictation; start: () => void; size: number }) {
+/** Pressed this long, the mic opens its menu, as a toolbar's buttons do on the Mac. */
+const holdMs = 450
+
+/**
+ * The mic; Stop while it listens, and a spinner while the recording turns into words. A click dictates.
+ * A right-click or a long press has the voice note too (`voiceNote`), so there's one button for talking.
+ */
+export function MicButton({ dictation, start, size, voiceNote = null }: { dictation: Dictation; start: () => void; size: number; voiceNote?: (() => void) | null }) {
+  const [menu, setMenu] = useState(false)
+  const holding = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const wasHeld = useRef(false)
+  /** Run once the menu has gone: until then it keeps the keyboard, which the box is to have. */
+  const chosen = useRef<(() => void) | null>(null)
+  useEffect(() => () => clearTimeout(holding.current), [])
   const sending = dictation.sending !== null
   if (dictation.state.kind === 'transcribing' && !sending) {
     return (
@@ -24,11 +37,66 @@ export function MicButton({ dictation, start, size }: { dictation: Dictation; st
     )
   }
   const stops = dictation.isListening || sending
+  const hasMenu = voiceNote !== null && !stops
   return (
-    <span className="relative inline-flex">
+    <span
+      className="relative inline-flex"
+      onContextMenu={(event) => {
+        if (!hasMenu) return
+        event.preventDefault()
+        clearTimeout(holding.current)
+        setMenu(true)
+      }}
+      onPointerDown={(event) => {
+        wasHeld.current = false
+        if (!hasMenu || event.button !== 0 || event.ctrlKey) return
+        holding.current = setTimeout(() => {
+          wasHeld.current = true
+          setMenu(true)
+        }, holdMs)
+      }}
+      onPointerUp={() => clearTimeout(holding.current)}
+      onPointerLeave={() => clearTimeout(holding.current)}
+      onClickCapture={(event) => {
+        // The long press's own click.
+        if (!wasHeld.current) return
+        wasHeld.current = false
+        event.stopPropagation()
+      }}
+    >
+      {hasMenu && (
+        <DropdownMenu open={menu} onOpenChange={setMenu}>
+          <DropdownMenuTrigger asChild>
+            <span className="pointer-events-none absolute inset-0" aria-hidden="true" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            side="top"
+            align="end"
+            onCloseAutoFocus={(event) => {
+              const run = chosen.current
+              if (!run) return
+              chosen.current = null
+              event.preventDefault()
+              run()
+            }}
+          >
+            <DropdownMenuItem onSelect={() => (chosen.current = start)}>
+              <Mic aria-hidden="true" />
+              Dictate
+              <DropdownMenuShortcut>{shortcutLabels(shortcuts.dictate)[0]}</DropdownMenuShortcut>
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => (chosen.current = voiceNote)}>
+              <AudioLines aria-hidden="true" />
+              Record Voice Note
+              <DropdownMenuShortcut>{shortcutLabels(shortcuts.voiceNote)[0]}</DropdownMenuShortcut>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
       <ComposerButton
         label={stops ? 'Stop dictation' : dictation.ears ? 'Dictate' : 'Dictate with your gateway'}
-        tip={withShortcut(stops ? 'Stop dictation' : 'Dictate', 'dictate')}
+        tip={menu ? null : withShortcut(stops ? 'Stop dictation' : 'Dictate', 'dictate') + (hasMenu ? ` · ${withShortcut('Voice note', 'voiceNote')}` : '')}
+        description={hasMenu ? 'Right-click to record a voice note' : undefined}
         look={stops ? 'take' : 'plain'}
         size={size}
         disabled={sending}

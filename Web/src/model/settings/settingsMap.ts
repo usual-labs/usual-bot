@@ -92,6 +92,7 @@ export const settingsEntries: readonly SettingsEntry[] = [
   entry('labs', labsWords.section, labsWords.shadeReplies, { words: 'reply shading highlight important sentences gray grey fade levels shades strength vercel openrouter key', only: 'mac' }),
   entry('labs', labsWords.section, labsWords.xPosts, { words: 'show twitter links preview tweets' }),
   entry('labs', labsWords.section, labsWords.liveScreen, { words: 'show computer browser live picture watch take over experiment beta' }),
+  entry('labs', labsWords.section, labsWords.tinyDictation, { words: 'telegram speech to text on device offline transcribe voice typing experiment beta', only: 'iphone' }),
   entry('gateway', 'Worth doing', 'Update Hermes', { words: 'checkup update plugin config problems' }),
   entry('gateway', 'Gateways', 'Add Gateway', { words: 'switch sign in another' }),
   entry('gateway', 'Connection', 'Name', { words: 'rename gateway' }),
