@@ -1,8 +1,10 @@
 import '../src/phone/globals'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 import { ActionSheetIOS } from 'react-native'
+import { leaveShadeDemo } from '@/demo/shades'
 import type { AppModel } from '@/model/AppModel'
 import { labs } from '@/model/settings/labs'
+import { scoringKeys } from '@/model/settings/scoringKeys'
 import App from '../App'
 import { startDemo } from '../src/brain'
 import { navigation, openChat } from '../src/navigation'
@@ -15,6 +17,7 @@ beforeEach(() => {
 afterEach(() => {
   labs.setStatusPlace('row')
   labs.setReplyBubbles(true)
+  labs.setShades(false)
   app.stop()
 })
 
@@ -75,4 +78,44 @@ it('ends the chat with the row while the Bot does something, and not while a car
   expect(screen.queryAllByLabelText('Needs you')).toHaveLength(0)
   expect(top()).toBe('Chat')
   await waitFor(() => expect(screen.queryByTestId('status-row')).toBeNull())
+})
+
+describe('reply shading', () => {
+  const openLabs = async () => {
+    await act(async () => openSettings(() => {}))
+    await act(async () => fireEvent.press((await screen.findAllByText('Labs')).at(-1)!))
+  }
+
+  it('is off, says where replies go, and shades a chat’s long replies once it’s on', async () => {
+    await open('scribe')
+    expect(screen.queryAllByText(/==/)).toHaveLength(0)
+    await openLabs()
+    expect(await screen.findByText('Sends them and your messages to Vercel AI Gateway.')).toBeTruthy()
+    expect(screen.queryByText('Fade')).toBeNull()
+    await act(async () => fireEvent(await screen.findByLabelText('Shade long replies'), 'valueChange', true))
+    expect(await screen.findByText('Fade')).toBeTruthy()
+    // The example, and the chat under the page.
+    await waitFor(() => expect(screen.getAllByText(/==/, { includeHiddenElements: true }).length).toBeGreaterThan(1))
+    await act(async () => labs.setShades(false))
+    expect(screen.queryAllByText(/==/, { includeHiddenElements: true })).toHaveLength(0)
+  })
+
+  it('takes a key, tries it, and lets go of it', async () => {
+    await render(<App app={app} />)
+    labs.setShades(true)
+    await openLabs()
+    await act(async () => fireEvent.press(await screen.findByText('Remove Key')))
+    const field = await screen.findByLabelText('Paste your Vercel AI Gateway key')
+    expect(field.props.secureTextEntry).toBe(true)
+    await act(async () => fireEvent.changeText(field, 'made-up-key'))
+    await act(async () => fireEvent.press(screen.getByText('Save')))
+    expect(await screen.findByText('Working')).toBeTruthy()
+    expect(screen.queryByText('Get a key')).toBeNull()
+  })
+
+  it('knows nothing of the demo’s key once you leave it', () => {
+    scoringKeys.saved = { vercel: true, openrouter: true }
+    leaveShadeDemo()
+    expect([scoringKeys.isDemo, scoringKeys.saved]).toEqual([false, null])
+  })
 })

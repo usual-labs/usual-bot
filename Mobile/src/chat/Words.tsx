@@ -14,6 +14,7 @@ import { decodedPath, safeLink } from '@/features/thread/textLinks'
 import { longestLinkLabel } from '@/model/chat/inlineLink'
 import { appLinkParts } from '@/model/links/appLink'
 import { copiedPath, type DetectedItem, detectedEvent, dialled, mapsURL } from '@/model/chat/detectedText'
+import type { ShadeFade } from '@/model/settings/labs'
 import { native as parts } from '../../modules/phone-parts'
 import { pictureOf } from '../files/pictureOf'
 import { Picture } from '../files/Picture'
@@ -30,12 +31,15 @@ import { JSONBlock } from './JSONBlock'
 import { holdLink, linkLook, openLink, useLinkIcons, useLinkStates } from './linkLook'
 import { markdownStyle } from './markdownStyle'
 import { phoneMath } from './math'
+import { fadedInk, type Shaded, useMoreContrast } from './shade'
 import { type Letters, useLetters } from './size'
 import { Table } from './Table'
 import { piecesOf } from './tables'
 
 const none: readonly DetectedItem[] = []
 const marks = { highlight: true }
+/** A labelled link among the words: no shape of its own. */
+const pill = { underline: true, pill: { paddingHorizontal: 0, paddingVertical: 0, borderRadius: 0, borderWidth: 0 } }
 
 /** What Markdown itself doesn't draw. A picture from the web is a link to it: showing it would tell that site you read this. */
 const renderers: MarkdownRenderers = {
@@ -83,8 +87,8 @@ export function linksIn(markdown: string): Map<string, string | null> {
   return found
 }
 
-/** Markdown as it is. `selects`: its words can be picked, and `quote` answers what you pick. */
-export function Text({ text, items = none, selects = false, quote, letters: own }: { text: string; items?: readonly DetectedItem[]; selects?: boolean; quote?: (words: string) => void; /** Its size, where that isn't the chat's. */ letters?: Letters }) {
+/** Markdown as it is. `selects`: its words can be picked, and `quote` answers what you pick. `shaded`: the same words with shades. */
+export function Text({ text, shaded, items = none, selects = false, quote, letters: own }: { text: string; shaded?: Shaded & { fade: ShadeFade }; items?: readonly DetectedItem[]; selects?: boolean; quote?: (words: string) => void; /** Its size, where that isn't the chat's. */ letters?: Letters }) {
   const theme = useTheme()
   const chosen = useLetters()
   const letters = own ?? chosen
@@ -95,27 +99,34 @@ export function Text({ text, items = none, selects = false, quote, letters: own 
   const links = useMemo(() => (selects ? new Map<string, string | null>() : linksIn(text)), [text, selects])
   const states = useLinkStates(links.size === 0 ? '' : text)
   const icons = useLinkIcons()
+  const mark = useFound()
+  const moreContrast = useMoreContrast(shaded !== undefined)
+  // The view has one colour for marks, and while Find is open its phrase has it.
+  const shade = mark || !shaded ? null : { ...shaded, color: fadedInk(theme, shaded.fade, moreContrast) }
+  const fade = shade?.color
   const looks = [...links].flatMap(([url, words]) => {
     const look = linkLook(url, words ?? '…', states, theme)
     // One piece doesn't wrap, so a link on many words stays among them.
-    return look && look.label.length <= longestLinkLabel ? [{ url, label: words === null ? undefined : look.label, iconUri: icons.file(look.symbol, look.isBold) ?? undefined, iconTintColor: look.color }] : []
+    return look && look.label.length <= longestLinkLabel ? [{ url, label: words === null ? undefined : look.label, iconUri: icons.file(look.symbol, look.isBold) ?? undefined, iconTintColor: shade?.links.has(url) && (look.color === theme.ink || look.color === theme.secondary) ? shade.color : look.color }] : []
   })
   const looksKey = JSON.stringify(looks)
   const labelled = useMemo(() => {
     if (looks.length === 0) return null
-    return { addresses: looks.map(({ url }) => escaped(url)).join('|'), content: Object.fromEntries(looks.map(({ url, ...look }) => [url, look])) }
+    const addresses = (isFaded: boolean) => looks.flatMap(({ url }) => ((shade?.links.has(url) ?? false) === isFaded ? [escaped(url)] : [])).join('|')
+    return { addresses: addresses(false), faded: addresses(true), content: Object.fromEntries(looks.map(({ url, ...look }) => [url, look])) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [looksKey])
+  }, [looksKey, shade?.links])
   const style = useMemo(
     () => ({
       ...markdownStyle(theme, letters),
       linkVariants: {
-        ...(labelled && { [`^(?:${labelled.addresses})$`]: { color: theme.ink, underline: true, pill: { paddingHorizontal: 0, paddingVertical: 0, borderRadius: 0, borderWidth: 0 } } }),
+        ...(labelled?.addresses && { [`^(?:${labelled.addresses})$`]: { color: theme.ink, ...pill } }),
+        ...(labelled?.faded && fade && { [`^(?:${labelled.faded})$`]: { color: fade, ...pill } }),
         // Quiet, in the words' own colour: a reply full of dates doesn't read as a page of links.
         ...(found && { [`^(?:${found.words})$`]: { color: theme.ink, underline: true } })
       }
     }),
-    [theme, letters, found, labelled]
+    [theme, letters, found, labelled, fade]
   )
   const press = useCallback(
     ({ url }: { url: string }) => {
@@ -127,14 +138,14 @@ export function Text({ text, items = none, selects = false, quote, letters: own 
     [found, source]
   )
   const pressLong = useCallback(({ url }: { url: string }) => (safeLink(url) && !found?.byWords.has(url) ? holdLink(url) : hold?.()), [found, hold])
-  const mark = useFound()
   const marked = useMemo(() => (mark ? markFound(text, mark.phrase) : text), [text, mark])
+  const highlight = mark ? { color: theme.ink, ...foundLook(mark, theme) } : fade ? { color: fade, backgroundColor: 'transparent' } : null
   const resolve = useCallback(async ({ url }: { url: string }) => (url.startsWith('/') && source ? pictureOf(source, decodedPath(url)) : { uri: '' }), [source])
   return (
     <EnrichedMarkdownText
-      markdown={marked}
-      markdownStyle={mark ? { ...style, highlight: { color: theme.ink, ...foundLook(mark, theme) } } : style}
-      md4cFlags={mark ? marks : undefined}
+      markdown={shade?.text ?? marked}
+      markdownStyle={highlight ? { ...style, highlight } : style}
+      md4cFlags={highlight ? marks : undefined}
       flavor="github"
       selectable={selects}
       enableLinkPreview={selects}

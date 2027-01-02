@@ -1,9 +1,10 @@
 // Which sentences of a long reply matter: how it's cut up, the levels its scores give, and who's asked when.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ScoringAnswers, ScoringRequest, ScoringService } from '@shared/scoring'
+import { makeDemoGateway } from '@/demo'
 import { ApiFailure } from '@/gateway/apiFailure'
 import { fewerLevels, type Level, levelsFrom, scoringRequest } from '@/model/chat/shades/replyLevels'
-import { replyOutline } from '@/model/chat/shades/replyOutline'
+import { replyOutline, segmentsByMarks } from '@/model/chat/shades/replyOutline'
 import { longReply, type LongReply, ReplyShades } from '@/model/chat/shades/ReplyShades'
 import { Labs } from '@/model/settings/labs'
 
@@ -28,6 +29,15 @@ describe('a reply’s outline', () => {
 
   it('counts the sentences in each piece a file splits it into', () => {
     expect(replyOutline(['One here. Two here.', 'Three here.']).counts).toEqual([2, 1])
+  })
+
+  it('is cut up the same without `Intl.Segmenter`, which iPhone’s engine lacks', () => {
+    const segmenter = new Intl.Segmenter('en', { granularity: 'sentence' })
+    const gateway = makeDemoGateway({ id: 'demo-work', name: 'Work', address: 'https://hermes.example.com', signedIn: true }, Date.now(), new URLSearchParams())
+    const said = gateway.contacts.flatMap(({ id }) => gateway.thread(id).state.items.flatMap(({ content }) => (content.kind === 'assistant' ? content.text.split('\n').filter((line) => line.trim() !== '') : [])))
+    expect(said.length).toBeGreaterThan(50)
+    const odd = ['你好。再见！好吗？', 'It said “no.” Then, e.g. this. OK', 'Version 1.2.3 is in README.md. Look!', 'Really?! Yes... maybe. No. 5 is next.', 'In the U.S. today? Yes! - or not. 3 left.', 'Is it (really?), yes. (So it is.) Done', 'No end']
+    for (const line of [...said, ...odd]) expect(segmentsByMarks(line)).toEqual([...segmenter.segment(line)].map(({ segment }) => segment))
   })
 })
 

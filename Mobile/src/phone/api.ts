@@ -6,7 +6,9 @@
 import { addCloudMachine } from '@server/cloud'
 import { GatewayError, GatewaySession } from '@server/gateway'
 import { accountOf, addGateway, removeGateway, renameGateway, saveShared, summaryOf } from '@server/gateways'
+import { removeKey, saveKey, savedKeys, score } from '@server/scoring'
 import type { AddCloudMachineRequest, AddGatewayRequest, AppInfo, PasswordSignInRequest, SharedSettings } from '@shared/api'
+import type { ScoringRequest, ScoringService } from '@shared/scoring'
 import { xPostAddress } from '@shared/xPosts'
 import { downloadPath } from '@/features/files/fileSource'
 import { ApiFailure } from '@/gateway/apiFailure'
@@ -66,6 +68,11 @@ export const api = {
   saveShared: (id: string, settings: SharedSettings) => call(() => saveShared(store, id, settings)),
   account: (id: string) => call(() => accountOf(session(id))),
   addCloudMachine: (homeId: string, request: AddCloudMachineRequest) => call(async () => summaryOf(await addCloudMachine(store, session(homeId), request))),
+  /** Scoring a long reply's sentences. The key is in the Keychain with the sign-ins, and this phone asks the service. */
+  scoringKeys: () => call(() => savedKeys(store)),
+  saveScoringKey: (service: ScoringService, key: string) => call(() => saveKey(store, service, key)),
+  removeScoringKey: (service: ScoringService) => call(() => removeKey(store, service)),
+  score: (service: ScoringService, request: ScoringRequest) => call(() => score(store, service, request)),
   /** A post on X. No server of ours is in the middle: this phone asks X. */
   xPost: async (id: string): Promise<unknown> => {
     const answer = await fetch(xPostAddress(id, deviceLanguage().split('-')[0]!.toLowerCase()), { headers: { accept: 'application/json' } })

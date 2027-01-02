@@ -43,13 +43,17 @@ const entities: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>
 const entity = /(&(?:amp|lt|gt|quot|#39|nbsp);)/
 const decoded = (text: string) => text.replace(/&(?:amp|lt|gt|quot|#39|nbsp);/g, (found) => entities[found]!)
 
-export function inlinePieces(markdown: string): Piece[] {
+/** Where bold, slanted or struck words, or a link, were written, with their marks. */
+export type Span = readonly [from: number, to: number]
+
+/** `spans` gets where its styled words are, each before those inside it. */
+export function inlinePieces(markdown: string, spans: Span[] = []): Piece[] {
   const pieces: Piece[] = []
-  read(markdown, 0, {}, undefined, pieces)
+  read(markdown, 0, {}, undefined, pieces, spans)
   return pieces
 }
 
-function read(markdown: string, start: number, look: Look, whole: Piece['whole'], pieces: Piece[]) {
+function read(markdown: string, start: number, look: Look, whole: Piece['whole'], pieces: Piece[], spans: Span[]) {
   const add = (text: string, at: number, more: Look = {}, own?: Piece['whole']) => {
     if (text !== '') pieces.push({ text, look: { ...look, ...more }, at, whole: whole ?? own })
   }
@@ -76,17 +80,18 @@ function read(markdown: string, start: number, look: Look, whole: Piece['whole']
     from = match.index + match[0].length
     const all: Piece['whole'] = [at, start + from]
     const [, escaped, ticks, code, line, picture, math, label, to, address, strong, strong2, struck, em, em2] = match
+    if (to !== undefined || (strong ?? strong2 ?? struck ?? em ?? em2) !== undefined) spans.push(all)
     if (escaped !== undefined) add(escaped, at, {}, all)
     else if (code !== undefined) {
       const isSpaced = /^ .* $/.test(code) && code.trim() !== ''
       add(isSpaced ? code.slice(1, -1) : code, at + ticks!.length + (isSpaced ? 1 : 0), { isCode: true }, all)
     } else if (line !== undefined) add('\n', at, {}, all)
     else if (picture !== undefined || math !== undefined) add(thing, at, {}, all)
-    else if (to !== undefined) read(label!, at + 1, { ...look, href: to }, whole ?? all, pieces)
+    else if (to !== undefined) read(label!, at + 1, { ...look, href: to }, whole ?? all, pieces, spans)
     else if (address !== undefined) add(address.replace('mailto:', ''), at + 1, { href: address }, all)
-    else if (strong ?? strong2) read((strong ?? strong2)!, at + 2, { ...look, isBold: true }, whole, pieces)
-    else if (struck !== undefined) read(struck, at + 2, { ...look, isStruck: true }, whole, pieces)
-    else read((em ?? em2)!, at + 1, { ...look, isItalic: true }, whole, pieces)
+    else if (strong ?? strong2) read((strong ?? strong2)!, at + 2, { ...look, isBold: true }, whole, pieces, spans)
+    else if (struck !== undefined) read(struck, at + 2, { ...look, isStruck: true }, whole, pieces, spans)
+    else read((em ?? em2)!, at + 1, { ...look, isItalic: true }, whole, pieces, spans)
   }
   plain(markdown.slice(from), start + from)
 }

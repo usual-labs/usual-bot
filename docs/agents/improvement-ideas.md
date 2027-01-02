@@ -6,6 +6,10 @@
   when sent empty; the edit form leaves empty fields out (`Web/src/model/vault/vaultEdit.ts`), so a "Remove
   authenticator key" switch would be the way in.
 
+- **More than two shades in a reply on iPhone** (Settings › Labs). Only the Markdown view is in the way; the choices and
+  what each costs are in `decisions.md`, Reply shading. Worth deciding once the two have been used for a while: a patch
+  for more greys, or something other than greys on both apps.
+
 - **Notifications that open at the message.** The plugin could seal the message's row into
   each notification; the jump a search result makes (`Web/src/model/search/MessageFinder.ts`) would then
   show it.

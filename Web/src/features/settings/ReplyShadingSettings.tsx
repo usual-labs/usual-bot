@@ -8,7 +8,8 @@ import { Input } from '@/components/ui/input'
 import { SettingsLink, SettingsNote, SettingsPicker, SettingsRow, SettingsToggle } from '@/features/settings/parts'
 import { MessageMarkdown } from '@/features/thread/MessageText'
 import type { Shading } from '@/features/thread/shadeMarks'
-import { fewerLevels, type Level } from '@/model/chat/shades/replyLevels'
+import { shadeExample } from '@/model/chat/shades/example'
+import { fewerLevels } from '@/model/chat/shades/replyLevels'
 import { replyShades } from '@/model/chat/shades/ReplyShades'
 import { useModel } from '@/model/observable'
 import { labsWords, type ShadeCount, shadeCounts, type ShadeFade, shadeFades, useLabs } from '@/model/settings/labs'
@@ -59,20 +60,12 @@ export function ReplyShadingRows() {
   )
 }
 
-const example: ReadonlyArray<[string, Level]> = [
-  ['Should I publish the new page today?', 'key'],
-  ['It loads in half the time.', 'useful'],
-  ['I made the pictures smaller.', 'plain'],
-  ['It was a fun one.', 'quiet']
-]
-const exampleText = example.map(([line]) => line).join(' ')
-
-/** What the two choices do, drawn as a reply is: a chat isn't in sight here. */
+/** What the two choices do, drawn as a reply is. */
 function Example({ count, fade }: { count: ShadeCount; fade: ShadeFade }) {
-  const shading = useMemo((): Shading => ({ sentences: example.map(([line]) => line), levels: example.map(([, level]) => fewerLevels(level, count)) }), [count])
+  const shading = useMemo((): Shading => ({ sentences: shadeExample.sentences, levels: shadeExample.levels.map((level) => fewerLevels(level, count)) }), [count])
   return (
     <div role="group" aria-label="Example reply" className="px-3.5 py-3">
-      <MessageMarkdown text={exampleText} shading={shading} className={`fade-${fade}`} />
+      <MessageMarkdown text={shadeExample.text} shading={shading} className={`fade-${fade}`} />
     </div>
   )
 }

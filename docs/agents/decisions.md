@@ -984,8 +984,25 @@ in ink and the rest in lighter greys. `Web/src/model/chat/shades/` has the rules
   over at once. A reply the service won't take, or that failed five times by itself, is left until then.
 - **A reply is shaded whole or not at all.** The marks are matched to the drawn words by letters and digits. A
   reply with maths can't be matched, and stays plain.
-- **Not on iPhone yet:** its Markdown view can't colour a sentence by itself. Not in the ⌥Space panel, the
-  Inbox or what Bots say to each other either, where little is long or none of it is to you.
+- **Two shades on iPhone, and why** (the owner's call, 2 January 2027). Its Markdown view
+  (`react-native-enriched-markdown` 1.2.0) lets us colour words in one way, the highlight `==words==`, and that has one
+  colour. So what matters is in ink and all else is the Mac's `plain` grey (`Mobile/src/chat/shade.ts`), and Settings has no
+  **Shades** there. All four levels are still kept, so more greys would ask the service nothing again. What's in the way is
+  only the drawing. The ways on, if two turn out too few:
+  - **Colours from a patch to the package:** a highlight that names one of several colours, in its parser's marks and
+    `HighlightRenderer.m`. About the smallest change, but a new install for every iPhone, and ours to carry
+    through each of its updates unless they take it.
+  - **Links as colours:** `linkVariants` gives each address a colour of its own, without a new install. Turned down: every
+    sentence would be a link to VoiceOver and to a finger.
+  - **Another view for replies,** in which a run of words has any colour. It would have to match this one's tables, code,
+    formulas, link labels and selection first, so only for more reasons than this.
+- **Other limits that come with it on iPhone:** Find has the same highlight, so a message it matches has no shades while
+  Find is open. Nothing is under a pointer, so the sheet where you select a message's words is where they're in ink.
+  A list's bullets stay as they are. A link around two sentences stays in ink when only one of them steps back.
+- **Each device asks for itself,** with a key pasted there, and keeps its own levels: read on both, a reply is paid for twice.
+- **The iPhone's engine has no `Intl.Segmenter`,** so `segmentsByMarks` cuts up sentences there. The two must agree, or the
+  demo's levels don't fit and the weights were fitted to other sentences.
+- **Not in the ⌥Space panel, the Inbox or what Bots say to each other,** where little is long or none of it is to you.
 - **How good it is isn't settled.** On 26 replies from the demo it found 76% of the lines a careful reader marked,
   and 72% of what it marked was right. That reader was another model, not a person. Long reports with several
   findings are its weak spot. OpenRouter was built from its documentation and never tried with a key.

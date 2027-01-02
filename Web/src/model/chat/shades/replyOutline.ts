@@ -84,14 +84,43 @@ function visible(line: string): string {
     .trim()
 }
 
-const segmenter = new Intl.Segmenter('en', { granularity: 'sentence' })
+// iPhone's engine has none.
+const segmenter = typeof Intl !== 'undefined' && 'Segmenter' in Intl ? new Intl.Segmenter('en', { granularity: 'sentence' }) : null
+const segments = (text: string) => (segmenter ? [...segmenter.segment(text)].map(({ segment }) => segment) : segmentsByMarks(text))
+
+/** A mark that can end a sentence, with what closes around it and the space after. */
+const sentenceEnd = /(?:\.|[!?。！？])[.!?。！？]*["'“”‘’()[\]{}«»]*\s*/gu
+/** After either: the sentence goes on. */
+const goesOnAfter = /^[,;:\-–—]/
+/** After a full stop: the next letter is a small one, as in "No. 5 is". */
+const goesOnSmall = /^[^\p{L}.!?。！？]*\p{Ll}/u
+/** Right after a full stop: a file's name, a number or an abbreviation. */
+const goesOnInside = /^[\p{L}\p{N}]/u
+
+/** What `Intl.Segmenter` makes of a line, near enough that both apps cut up a reply alike (`replyShades.test.ts`). */
+export function segmentsByMarks(text: string): string[] {
+  const found: string[] = []
+  let from = 0
+  for (const match of text.matchAll(sentenceEnd)) {
+    const to = match.index + match[0].length
+    const after = text.slice(to)
+    if (goesOnAfter.test(after)) continue
+    const isStop = /^\.+[^.!?。！？]*$/.test(match[0])
+    if (isStop && (goesOnSmall.test(after) || (match[0] === '.' && goesOnInside.test(after)))) continue
+    found.push(text.slice(from, to))
+    from = to
+  }
+  if (from < text.length) found.push(text.slice(from))
+  return found
+}
+
 const abbreviation = /(?:\b(?:e\.g|i\.e|vs|etc|approx|no|dr|mr|ms|st)|\b\p{L})\.\s*$/iu
 /** The segmenter wants a capital after the full stop; some Bots write without them. */
 const beforeLowercase = /(?<=[\p{L}\p{N})%][.!?]["”)]?\s+)(?=\p{Ll})/u
 
 function sentencesIn(text: string): string[] {
   const joined: string[] = []
-  for (const part of [...segmenter.segment(text)].flatMap(({ segment }) => segment.split(beforeLowercase))) {
+  for (const part of segments(text).flatMap((segment) => segment.split(beforeLowercase))) {
     const last = joined.at(-1)
     if (last !== undefined && (abbreviation.test(last) || part.replace(/[^\p{L}\p{N}]/gu, '').length < 4)) joined[joined.length - 1] += part
     else joined.push(part)

@@ -5,6 +5,7 @@
  */
 import type { AppInfo } from '@shared/api'
 import { createDemoApp } from '@/demo'
+import { leaveShadeDemo, shadeDemo } from '@/demo/shades'
 import { GatewayLink } from '@/gateway/link'
 import { AppModel } from '@/model/AppModel'
 import { GatewayModel } from '@/model/gateway/GatewayModel'
@@ -25,6 +26,7 @@ import { push } from './push/push'
 import { followSignIns } from './start/afterSignIn'
 
 async function startApp(): Promise<AppModel> {
+  leaveShadeDemo()
   const ms = stopwatch()
   const info = await api.app()
   watch('app.sign_ins', { ms: ms(), gateways: info.gateways.length })
@@ -81,6 +83,7 @@ export function startDemo(): AppModel {
   const app = createDemoApp(demoInfo, new URLSearchParams(''))
   watchApp(app)
   followSignIns(app)
+  shadeDemo()
   app.start()
   return app
 }
