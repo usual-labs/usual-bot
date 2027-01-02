@@ -68,7 +68,7 @@ function useWindowCommands({ gateway, openChat }: { gateway: GatewayModel; openC
   useShortcut('askHermes', () => askHermes(), desktop !== null)
   useShortcut('reportProblem', () => reportProblem(), desktop !== null)
   const { state: diagnostics } = useModel(desktopDiagnostics)
-  useShortcut('markSlowMoment', () => desktopDiagnostics.markSlowMoment() && void toast('Slow moment marked', { duration: 2_000 }), diagnostics?.records === true)
+  useShortcut('markSlowMoment', () => desktopDiagnostics.markSlowMoment() && void toast.success('Slow moment marked', { duration: 2_000 }), diagnostics?.records === true)
   useShortcut('copyChatLink', () => openChat !== null && copyChatLink(gateway, openChat), desktop !== null && openChat !== null)
   useShortcut('allowed', () => navigation.openProfile('allowed'), desktop !== null && contact?.kind === 'agent')
 

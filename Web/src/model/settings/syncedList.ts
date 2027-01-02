@@ -5,7 +5,7 @@
 import { labsWords } from '@/model/settings/labs'
 import type { SettingsDevice } from '@/model/settings/settingsMap'
 
-export type SyncedId = 'theme' | 'sendKey' | 'exportFormat' | 'speed' | 'language' | 'statusPlace' | 'replyBubbles' | 'clearBox' | 'routineCalendar' | 'xPosts' | 'shades'
+export type SyncedId = 'theme' | 'sendKey' | 'exportFormat' | 'speed' | 'language' | 'statusPlace' | 'replyBubbles' | 'clearBox' | 'popupLook' | 'routineCalendar' | 'xPosts' | 'shades'
 
 export interface SyncedSetting {
   /** Its name on the gateway, which must stay. */
@@ -31,6 +31,7 @@ export const syncedSettings: readonly SyncedSetting[] = [
   { id: 'statusPlace', label: labsWords.statusPlace, keys: ['labs.statusPlace'] },
   { id: 'replyBubbles', label: labsWords.replyBubbles, keys: ['labs.replyBubbles'] },
   { id: 'clearBox', label: labsWords.clearBox, keys: ['labs.clearBox'] },
+  { id: 'popupLook', label: labsWords.popupLook, keys: ['labs.popupLook'], only: 'mac' },
   { id: 'routineCalendar', label: labsWords.routineCalendar, keys: ['labs.routineCalendar'], only: 'mac' },
   { id: 'xPosts', label: labsWords.xPosts, keys: ['showXPosts'] },
   // iPhone draws two shades whatever the count says, and passes the Mac's on.

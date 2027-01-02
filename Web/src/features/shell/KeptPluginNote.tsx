@@ -17,7 +17,7 @@ export function KeptPluginNote({ gateway }: { gateway: GatewayModel }) {
   const keeping = isSaid ? undefined : kind
   const isRestarting = useModel(gatewayCheckup(gateway)).isRestarting
   useEffect(() => {
-    if (keeping === 'updating') toast.loading(keptPluginWords.updating, { id, icon: <Her scene={updateSteps[isRestarting ? 'restarting' : 'updating'].scene} size={32} className="-ml-2" />, description: updateSteps.updating.line, duration: Infinity })
+    if (keeping === 'updating') toast.loading(keptPluginWords.updating, { id, icon: <Her scene={updateSteps[isRestarting ? 'restarting' : 'updating'].scene} size={36} />, description: updateSteps.updating.line, duration: Infinity })
     else if (keeping === 'done') toast.success(keptPluginWords.done, { id, icon: undefined, description: undefined, duration: 6_000 })
     // It failed or was put off: the plugin's row in Settings says why.
     else if (!keeping) toast.dismiss(id)

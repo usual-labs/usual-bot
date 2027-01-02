@@ -975,6 +975,14 @@ the bars stay as they were without it.
 - **Of the past it shows only today's last run of each routine.** Earlier runs take a call per routine
   (`/api/cron/jobs/{id}/runs`), and a past time from the schedule isn't proof it ran.
 
+## Popups (Labs)
+
+- **Two looks for what the Mac app says in passing, a card or a pill,** to choose between by using them (the owner's call, 2 January
+  2027). When one is chosen, delete the other. Neither is Sonner's own box, which looked like another app's.
+- **The pill sits in the chat's bar, between the name and the buttons,** where it covers none of the chat, and under the bar when
+  they leave too little room (`popupPlace.ts`). It cuts a long message to one line, but never what went wrong.
+- iPhone has none: what happens in another chat is a notification there.
+
 ## Synced settings
 
 Settings stay each device's own, and the person picks which are the same everywhere (January 2027). The plugin keeps those
