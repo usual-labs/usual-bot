@@ -23,7 +23,16 @@
   <a href="https://scorecard.dev/viewer/?uri=github.com/usual-labs/usual-bot"><img alt="OpenSSF Scorecard" src="https://api.scorecard.dev/projects/github.com/usual-labs/usual-bot/badge"></a>
 </p>
 
-https://github.com/user-attachments/assets/3c48ca26-d8e7-4028-8acd-c5afce1ca191
+<picture>
+  <source media="(max-width: 600px) and (prefers-reduced-motion: reduce)" srcset="docs/media/tour-compact-poster.webp">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/tour-poster.webp">
+  <source media="(max-width: 600px)" srcset="docs/media/tour-compact.webp">
+  <img src="docs/media/tour.webp" width="960" alt="The Launch crew prepares for Thursday. Three Bots answer in a room, check the search index, ask for approval and report back in the same chat on Mac and iPhone.">
+</picture>
+
+<p align="center">
+  <a href="docs/media/tour.mp4?raw=true">Watch the 40-second product tour (MP4)</a> · <a href="#see-it-in-action">Explore the features</a>
+</p>
 
 Usual Bot connects to the Hermes gateway you already run and works with Hermes
 [Bot Mode](https://hermes-agent.nousresearch.com/docs/user-guide/bot-mode): each Bot is a contact
@@ -67,37 +76,55 @@ That opens a made-up team of Bots, a room and some routines. Nothing is sent any
 real app: enter your gateway's address, for example `https://hermes.example.com`, and sign in.
 [Contributing](CONTRIBUTING.md#getting-set-up) has the rest, the iPhone app too.
 
-## Screenshots
+## See it in action
 
-![Usual Bot on the Mac: the chat list, and a Bot asking to run a command](docs/screenshots/mac-approval.png)
+### Approving a command
 
-<table>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/mac-side-question.png" alt="A chat on the Mac, with a side question answered above the message box"></td>
-    <td width="50%"><img src="docs/screenshots/mac-room.png" alt="A room on the Mac where several Bots answer"></td>
-  </tr>
-  <tr>
-    <td>A chat, with a <code>/btw</code> side question answered while the Bot keeps working.</td>
-    <td>A room: messages go to every Bot, <code>@name</code> talks to one.</td>
-  </tr>
-  <tr>
-    <td><img src="docs/screenshots/mac-profile.png" alt="The side pane beside a chat, with tabs for the Bot's Space and its profile, which shows what's running and this chat's model, thinking and memory"></td>
-    <td><img src="docs/screenshots/mac-quick-message.png" alt="The quick message panel with requests waiting on you"></td>
-  </tr>
-  <tr>
-    <td>Every Bot has a side pane, with tabs for its files, profile, browser and more.</td>
-    <td>Press ⌥Space anywhere to message a Bot or answer an approval.</td>
-  </tr>
-</table>
+Forge needs your OK to run a database migration. Choose **Show Command** to check what will run,
+then **Allow Once** to let Forge run it just this time.
+
+<picture>
+  <source media="(max-width: 600px) and (prefers-reduced-motion: reduce)" srcset="docs/media/poster-narrow.webp">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/poster.webp">
+  <source media="(max-width: 600px)" srcset="docs/media/approval-compact.webp">
+  <img src="docs/media/approval.webp" width="880" alt="The command opens in the chat. After a one-time approval, Forge reports that search is live on staging and shares the test results.">
+</picture>
+
+[Watch the 12-second walkthrough (MP4)](docs/media/approval.mp4?raw=true) · [Read about approvals](docs/guides/user-guide.md#approvals-and-questions)
+
+### On Mac
+
+Ask a [side question](docs/guides/user-guide.md#side-questions-and-background-tasks) with `/btw` while a Bot keeps working.
+In a [room](docs/guides/user-guide.md#rooms), message everyone or use `@name` to ask one Bot.
 
 <p align="center">
-  <img src="docs/screenshots/iphone-list.png" width="200" alt="The chat list on iPhone">
-  <img src="docs/screenshots/iphone-approval.png" width="200" alt="An approval in a chat on iPhone">
-  <img src="docs/screenshots/iphone-slash-menu.png" width="200" alt="The slash menu with skills and commands on iPhone">
-  <img src="docs/screenshots/iphone-approval-dark.png" width="200" alt="An approval on iPhone in dark mode">
+  <img src="docs/media/mac-side-question.webp" width="400" alt="Atlas answers a side question about the size of the search index while comparing two search engines.">
+  <img src="docs/media/mac-room.webp" width="400" alt="Forge, Atlas and Scribe each report what’s ready for Thursday in the Launch crew room.">
 </p>
 
-The film and all screenshots come from the built-in demo, with made-up Bots. The film is of an earlier version.
+Open a Bot’s [profile](docs/guides/user-guide.md#the-side-pane-mac) to see its model, thinking level and chat memory.
+Press [⌥Space](docs/guides/user-guide.md#quick-message-mac) anywhere to send a message or answer an approval.
+
+<p align="center">
+  <img src="docs/media/mac-profile.webp" width="400" alt="The Ops profile shows a background task, the model, a thinking slider set to Medium and chat memory usage.">
+  <img src="docs/media/mac-quick-message.webp" width="400" alt="The quick message panel shows two requests from Scribe and buttons to allow or deny Forge’s command.">
+</p>
+
+### On iPhone
+
+**Waiting on you** lists requests across your chats. Open one to see what the Bot wants to do.
+Type `/` in a chat to find [skills and commands](docs/guides/user-guide.md#skills-and-commands).
+
+<p align="center">
+  <img src="docs/media/iphone-list.webp" width="324" alt="The chat list shows three requests waiting on you, with Atlas and Scribe pinned.">
+  <img src="docs/media/iphone-approval.webp" width="324" alt="Forge asks to run a command. You can inspect it, deny it or allow it once.">
+</p>
+<p align="center">
+  <img src="docs/media/iphone-slash-menu.webp" width="324" alt="Typing a slash brings up skills for research and release notes, and commands such as /btw.">
+  <img src="docs/media/iphone-approval-dark.webp" width="324" alt="In dark mode, Forge asks for permission to read and change the launch site folder.">
+</p>
+
+The illustrations and videos use made-up conversations with the demo Bots.
 
 ## Features
 

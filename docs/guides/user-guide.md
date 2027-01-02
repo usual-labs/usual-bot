@@ -1,7 +1,7 @@
 # User guide
 
 A tour of what Usual Bot does, in the order you'll meet it. Everything works the same on Mac and
-iPhone unless a section says otherwise.
+iPhone unless a section says otherwise. The illustrations use made-up conversations with the demo Bots.
 
 - [Contacts and the sidebar](#contacts-and-the-sidebar)
 - [Making and changing Bots](#making-and-changing-bots)
@@ -135,7 +135,7 @@ knows, so with a long chat it uses more than a short one would.
   Until you do, nothing from it goes there.
 - **Close its tab** to put it away. It's in **Space**, under **Side Chats**, until you delete it there.
 
-![A side chat with Tutor on the Mac, beside the main chat](../screenshots/mac-side-chat.png)
+![Tutor practises a café order in the main chat and explains a Dutch phrase in a side chat with an Add to Main Chat button.](../media/mac-side-chat.webp)
 
 Side chats are on your other Macs too. On iPhone they don't show yet: when one needs you, **Waiting on You**
 says so, and you answer it on your Mac. A side chat's reply doesn't notify your iPhone.
@@ -782,6 +782,8 @@ in the chat that says what it would do, such as "Deletes files":
 **Show Command** on the card shows the command itself. Allow Once is filled in, as the choice to make
 when in doubt, with Don't Allow beside it. **More** has the two wider allows, each saying what it covers.
 
+![Forge asks to run a database migration on the Mac. The same request arrives as an iPhone notification.](../media/mac-approval.webp)
+
 On the Mac, while a card waits and the message box is empty, **Return** or **1** allows once and
 **2** denies. The wider allows have no key, so a slip never allows more than this once. The buttons
 show their keys, and the message box says **Answer the card above** while a card waits (on iPhone
@@ -834,11 +836,11 @@ one-time code, and you can skip any of them. On that same kind of plain `http` g
 secret goes out until you tick **Send it anyway** for that send.
 
 <p align="center">
-  <img src="../screenshots/iphone-vault.png" width="240" alt="A Bot's Vault page on iPhone, with saved logins, a card, an address and password managers">
-  <img src="../screenshots/iphone-secret.png" width="240" alt="A card in a chat on iPhone asking for a secret in a masked field">
+  <img src="../media/iphone-vault.webp" width="297" alt="The iPhone Vault lists saved logins, a card and an address. Bitwarden is unlocked and 1Password isn’t installed on this gateway.">
+  <img src="../media/iphone-secret.webp" width="324" alt="Ledger asks for a Stripe key in a masked field with Skip and Send buttons.">
 </p>
 
-![Cards on the Mac asking for a one-time code and a sudo password, with a warning about plain http](../screenshots/mac-masked-prompts.png)
+![On the Mac, Ledger asks for a one-time code and a sudo password. Both cards warn that the gateway uses plain HTTP.](../media/mac-masked-prompts.webp)
 
 ### Connecting an app
 

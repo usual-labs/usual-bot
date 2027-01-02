@@ -177,7 +177,9 @@ Developers with write access release both apps with one command, on their own Ma
 
 ## Pictures
 
-`pnpm pictures` in `Desktop/` takes the guides' pictures of the Mac app, from the demo, without showing a window.
+The README and user guide use [Stageshow](https://benji.org/stageshow) illustrations of the demo Bots in
+[docs/media](docs/media). For reference screenshots of the Mac app, run `pnpm pictures <folder>` in
+`Desktop/`. It runs the demo without showing a window.
 
 ## The log
 
