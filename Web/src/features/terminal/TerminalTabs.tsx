@@ -70,7 +70,7 @@ export function ShellTab({ gateway, contact, id }: { gateway: GatewayModel; cont
             label="Copy All"
             onClick={() => {
               void navigator.clipboard.writeText(stripEscapes(terminal.text)).then(
-                () => toast('Copied the shell’s output'),
+                () => toast.success('Copied the shell’s output'),
                 () => toast.error('Couldn’t copy it. Select the text and copy it instead.')
               )
             }}

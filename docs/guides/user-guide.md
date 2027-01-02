@@ -1739,6 +1739,8 @@ same groups. Preferences stay on this device, except those you [sync](#the-same-
   for the post, so X sees its address.
   **Wake a Bot after you change its artifact** adds a switch to each [artifact](#artifacts)'s menu. It's off unless you
   turn it on, and each time a Bot is woken costs a turn.
+  On the Mac, **Popups** chooses how the app tells you something while you're in it, such as a Bot in another chat
+  needing you: a **Card on the right**, as usual, or a **Pill at the top**, beside the chat's name.
 
   On iPhone, **Dictate with TinyASR** has Telegram's own speech-to-text write down what you dictate, in place of
   what's chosen in **Voice**. It runs on the iPhone, so what you say stays there. Turning it on downloads 30 to 40 MB from
@@ -1807,7 +1809,7 @@ the gateway, and a change on one shows on the others: within seconds while you u
 You choose once: your other devices follow by themselves, and so does one you add later. The first device's value is the one they
 all get. After that the newest change wins.
 
-These can sync: the theme, how messages are sent and the routines calendar (Mac only), the export format, the voice's speed and language, and in
+These can sync: the theme, how messages are sent and the routines calendar and popups (Mac only), the export format, the voice's speed and language, and in
 Labs the Bot status, reply bubbles, nothing above the message box, posts from X and shading long replies.
 What depends on the device doesn't, such as zoom, the microphone, notifications and the lock.
 

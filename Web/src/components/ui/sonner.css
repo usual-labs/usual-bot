@@ -1,0 +1,125 @@
+/*
+ * The popups, in both of Labs' looks (sonner.tsx). Sonner adds its own styles when it starts, so these say
+ * `.popups` twice to win over them wherever they land.
+ */
+.popups.popups {
+  max-width: calc(100vw - 24px);
+  font-family: inherit;
+}
+.popups.popups [data-sonner-toast] {
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto 0;
+  padding: 8px 16px 8px 12px;
+  border: 1px solid var(--normal-border);
+  border-radius: 22px;
+  background: var(--normal-bg);
+  color: var(--normal-text);
+  box-shadow: var(--shadow-float);
+  font-size: 13px;
+  line-height: 18px;
+  /* The top of the window moves it, but not through a popup. */
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+.popups.popups [data-sonner-toast]:focus-visible {
+  box-shadow: var(--shadow-float), 0 0 0 2px var(--ring);
+}
+.popups.popups [data-content] {
+  flex: 1;
+  min-width: 0;
+}
+/* For what fills the whole popup, `ChatPopup`'s button. */
+.popups.popups :is([data-content], [data-title]) {
+  border-radius: inherit;
+}
+.popups.popups [data-title] {
+  font-weight: 500;
+}
+.popups.popups [data-sonner-toast] [data-description] {
+  color: var(--secondary-ink);
+}
+.popups.popups [data-icon] {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.popups.popups [data-type='error'] [data-icon] {
+  color: var(--danger);
+}
+.popups.popups .sonner-loader {
+  position: static;
+  transform: none;
+}
+/* Its ✕, on the corner while the pointer or the keyboard is there. */
+.popups.popups [data-sonner-toast] .popup-close {
+  position: absolute;
+  top: -7px;
+  left: -7px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--normal-border);
+  border-radius: 50%;
+  background: var(--normal-bg);
+  color: var(--normal-text);
+  box-shadow: var(--shadow-float);
+  opacity: 0;
+}
+.popups.popups [data-sonner-toast]:is(:hover, :focus-within) .popup-close {
+  opacity: 1;
+}
+@media (hover: none) {
+  .popups.popups [data-sonner-toast] .popup-close {
+    opacity: 1;
+  }
+}
+
+/* Cards: one that says more than a few words has the whole width and a picture. */
+.popups-card {
+  --window: var(--popover);
+}
+.popups-card.popups [data-sonner-toast]:has([data-description], .chat-popup) {
+  width: 100%;
+  padding: 10px 14px 10px 10px;
+  gap: 12px;
+}
+.popups-card.popups [data-type='error']:has([data-description]) [data-icon] {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--danger) 13%, transparent);
+}
+.popups-card.popups [data-sonner-toast][data-mounted='false'] {
+  --y: translateX(40px);
+}
+
+/* The pill: ink in light, near-white in dark, so its colours are the other theme's. */
+.popups-pill {
+  --window: var(--primary);
+  --danger: #f97066;
+  --needs-you-ink: #f5c36b;
+  --secondary-ink: #b0b0b0;
+}
+.dark .popups-pill {
+  --danger: #b42318;
+  --needs-you-ink: #8a5300;
+  --secondary-ink: #5c5c5c;
+}
+.popups-pill.popups [data-sonner-toast] {
+  min-height: 36px;
+  max-width: min(100%, 480px);
+  margin-inline: auto;
+  padding-block: 6px;
+  border-radius: 20px;
+}
+.popups-pill.popups [data-sonner-toast]:has(.chat-popup) {
+  padding: 4px;
+}

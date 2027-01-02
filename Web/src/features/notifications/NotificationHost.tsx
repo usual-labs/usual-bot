@@ -6,13 +6,13 @@ import { useCallback, useEffect } from 'react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { drawBotPicture } from '@/components/avatar/botPicture'
+import { ChatPopup } from '@/features/notifications/ChatPopup'
 import { openInMain, staysInOwnWindow } from '@/features/shell/ownWindows'
 import { contactPath, gatewayPath, routinesPath } from '@/features/shell/routes'
 import { isOwnWindow } from '@/lib/ownWindow'
-import { bodyLine } from '@/model/notifications/alerts'
 import { notificationCenter } from '@/model/notifications/center'
 import { useModel } from '@/model/observable'
-import { useApp } from '@/model/react'
+import { AppProvider, useApp } from '@/model/react'
 
 /** How long an in-window alert stays. One that needs you stays until it's answered or its chat is opened. */
 const alertMs = 6_000
@@ -34,14 +34,21 @@ export function NotificationHost() {
     const offs = [
       center.events.on('inTab', ({ gatewayId, contact, alert, words }) => {
         const needsYou = alert.kind === 'needsYou'
-        toast(words.title, {
-          id: alert.id,
-          description: bodyLine(words),
-          duration: needsYou ? Infinity : alertMs,
-          // Amber, as the sidebar's needs-you dot.
-          style: needsYou ? { background: 'var(--needs-you-fill)', color: 'var(--needs-you-ink)' } : undefined,
-          action: { label: needsYou ? 'Answer' : 'Open', onClick: () => navigate(alert.inboxResult === undefined ? contactPath(gatewayId, contact.id) : routinesPath(gatewayId, 'inbox')) }
-        })
+        const close = () => void toast.dismiss(alert.id)
+        const open = () => {
+          close()
+          navigate(alert.inboxResult === undefined ? contactPath(gatewayId, contact.id) : routinesPath(gatewayId, 'inbox'))
+        }
+        const members = contact.memberIds.flatMap((id) => app.active?.contact(id) ?? [])
+        toast.custom(
+          // The toaster is outside the app's provider.
+          () => (
+            <AppProvider app={app}>
+              <ChatPopup contact={contact} members={members} words={words} needsYou={needsYou} onOpen={open} onClose={close} />
+            </AppProvider>
+          ),
+          { id: alert.id, duration: needsYou ? Infinity : alertMs }
+        )
         const ids = shown.get(key(gatewayId, contact.id)) ?? new Set<string>()
         shown.set(key(gatewayId, contact.id), ids.add(alert.id))
       }),

@@ -13,6 +13,14 @@ export const statusPlaces: ReadonlyArray<{ value: StatusPlace; label: string }> 
 ]
 const usualPlace: StatusPlace = 'row'
 
+/** How the app says something in passing. The Mac only: iPhone has no popups of its own. */
+export type PopupLook = 'card' | 'pill'
+
+export const popupLooks: ReadonlyArray<{ value: PopupLook; label: string }> = [
+  { value: 'card', label: 'Card on the right' },
+  { value: 'pill', label: 'Pill at the top' }
+]
+
 /** How many shades a long reply is drawn in, the ink of what matters included. */
 export type ShadeCount = 2 | 3 | 4
 
@@ -39,6 +47,7 @@ export const labsWords = {
   replyBubbles: 'Reply bubbles',
   clearBox: 'Nothing above the message box',
   clearBoxNote: 'Goals, queues and notices go in the chat and the chat list.',
+  popupLook: 'Popups',
   routineCalendar: 'Routines calendar',
   liveScreen: 'Bot’s screen in its chat',
   liveScreenNote: 'Uses more data.',
@@ -60,6 +69,7 @@ export const labsWords = {
 const placeKey = 'labs.statusPlace'
 const bubblesKey = 'labs.replyBubbles'
 const clearBoxKey = 'labs.clearBox'
+const popupKey = 'labs.popupLook'
 const calendarKey = 'labs.routineCalendar'
 const screenKey = 'labs.liveScreen'
 const tinyKey = 'labs.tinyDictation'
@@ -73,7 +83,7 @@ export class Labs extends Observable {
   constructor() {
     super()
     // A chat in a window of its own follows too.
-    for (const key of [placeKey, bubblesKey, clearBoxKey, calendarKey, screenKey, wakesKey, tinyKey, shadesKey, servicesKey, countKey, fadeKey]) local.onChange(key, () => this.changed())
+    for (const key of [placeKey, bubblesKey, clearBoxKey, popupKey, calendarKey, screenKey, wakesKey, tinyKey, shadesKey, servicesKey, countKey, fadeKey]) local.onChange(key, () => this.changed())
   }
 
   get statusPlace(): StatusPlace {
@@ -111,6 +121,16 @@ export class Labs extends Observable {
   setClearBox(on: boolean) {
     if (this.clearBox === on) return
     local.set(clearBoxKey, on ? 'on' : null)
+    this.changed()
+  }
+
+  get popupLook(): PopupLook {
+    return local.get(popupKey) === 'pill' ? 'pill' : 'card'
+  }
+
+  setPopupLook(look: PopupLook) {
+    if (this.popupLook === look) return
+    local.set(popupKey, look === 'card' ? null : look)
     this.changed()
   }
 
